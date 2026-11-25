@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Area, Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { Kpis, Overview } from '../lib/api';
 import { useDash } from '../lib/context';
 import { bucketLabel, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
@@ -121,10 +121,37 @@ export function OverviewCard({ data }: { data: Overview | null }) {
                       <Row color="bg-stone-300" label={t('common.pageviews')} value={fmtNumber(d.pageviews)} />
                       <Row color="bg-revenue" label={t('common.revenue')} value={money(d.revenue)} />
                       {d.payments > 0 && <Row color="bg-revenueSoft" label={t('visitor.payments')} value={String(d.payments)} />}
+                      {!!d.cambios?.length && (
+                        <div className="mt-2 max-w-[280px] border-t border-stone-100 pt-2">
+                          <div className="mb-1 text-xs font-medium text-violet-600">
+                            {d.cambios.length === 1 ? '1 cambio' : `${d.cambios.length} cambios`}
+                          </div>
+                          {d.cambios.slice(0, 5).map((c) => (
+                            <div key={c.ts + c.titulo} className="truncate text-xs text-stone-600">
+                              {c.area ? `${c.area} · ` : ''}
+                              {c.titulo}
+                            </div>
+                          ))}
+                          {d.cambios.length > 5 && <div className="text-xs text-stone-400">+{d.cambios.length - 5} más</div>}
+                        </div>
+                      )}
                     </div>
                   );
                 }}
               />
+              {data.series
+                .filter((d) => d.cambios?.length)
+                .map((d) => (
+                  <ReferenceLine
+                    key={'cambio-' + d.bucket}
+                    x={d.bucket}
+                    yAxisId="v"
+                    stroke="#8b5cf6"
+                    strokeOpacity={0.55}
+                    strokeDasharray="3 3"
+                    ifOverflow="extendDomain"
+                  />
+                ))}
               {!hidden.revenue && (
                 <Bar yAxisId="r" dataKey="revenue" fill="#e07b5f" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
               )}

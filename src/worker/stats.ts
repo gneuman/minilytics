@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { AppEnv, Site } from './env';
 import { bucketLabels, bucketSql, resolveRange, tzOffset, type Range } from './lib/time';
+import { cambiosPorBucket, type CambioRow } from './lib/cambios';
 import { normalizePath } from './collect';
 import { currencyDecimals } from './payments';
 
@@ -156,7 +157,8 @@ export async function overview(ctx: Ctx) {
   const pb = bucketSql('p.ts', range.granularity, ctx.offset);
   const now = Date.now();
 
-  const [k1, k0, r1, r0, online, ts, tr] = await db.batch([
+  const eb = bucketSql('e.ts', range.granularity, ctx.offset);
+  const [k1, k0, r1, r0, online, ts, tr, ch] = await db.batch([
     db.prepare(KPI_SQL(cur.sql)).bind(...cur.params),
     db.prepare(KPI_SQL(prev.sql)).bind(...prev.params),
     db.prepare(REVENUE_SQL(curPay.sql)).bind(...curPay.params),
@@ -176,8 +178,16 @@ export async function overview(ctx: Ctx) {
          FROM ${curPay.sql} GROUP BY b`,
       )
       .bind(...curPay.params),
+    db
+      .prepare(
+        `SELECT ${eb} AS b, e.ts AS ts, e.props AS props FROM events e
+         WHERE e.site_id = ? AND e.name = 'cambio' AND e.ts >= ? AND e.ts < ?
+         ORDER BY e.ts DESC LIMIT 500`,
+      )
+      .bind(site.id, range.from, range.to),
   ]);
 
+  const cambiosBy = cambiosPorBucket(ch.results as unknown as CambioRow[]);
   const visitorsBy = new Map((ts.results as any[]).map((r) => [r.b, r]));
   const revenueBy = new Map((tr.results as any[]).map((r) => [r.b, r]));
   const labels = bucketLabels(range, ctx.offset);
@@ -187,6 +197,7 @@ export async function overview(ctx: Ctx) {
     pageviews: visitorsBy.get(b)?.pageviews ?? 0,
     revenue: revenueBy.get(b)?.revenue ?? 0,
     payments: revenueBy.get(b)?.payments ?? 0,
+    cambios: cambiosBy.get(b) ?? [],
   }));
 
   return {
