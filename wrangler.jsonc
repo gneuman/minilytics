@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "minilytics",
   "main": "src/worker/index.ts",
+  "account_id": "7319e1407c76c9f424de66da8311f534",
   "compatibility_date": "2025-09-01",
   "observability": { "enabled": true },
   "assets": {
