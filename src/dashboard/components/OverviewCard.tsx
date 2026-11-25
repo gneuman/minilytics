@@ -147,7 +147,8 @@ export function OverviewCard({ data }: { data: Overview | null }) {
                     x={d.bucket}
                     yAxisId="v"
                     stroke="#8b5cf6"
-                    strokeOpacity={0.55}
+                    strokeOpacity={0.9}
+                    strokeWidth={1.5}
                     strokeDasharray="3 3"
                     ifOverflow="extendDomain"
                   />

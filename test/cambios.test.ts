@@ -21,3 +21,41 @@ describe('cambiosPorBucket', () => {
     expect(m.get('a')![1].titulo).toBe('(sin título)');
   });
 });
+
+import { impacto, listaCambios, sumarDias } from '../src/worker/lib/cambios';
+
+describe('listaCambios (changelog)', () => {
+  it('keeps every field, newest first, and picks the origin', () => {
+    const l = listaCambios([
+      { id: 1, dia: '2026-11-20', ts: 10, props: JSON.stringify({ platform: 'cambios', titulo: 'Post en LinkedIn', origen: 'd100', link: 'https://x.y/1' }) },
+      { id: 2, dia: '2026-11-21', ts: 20, props: JSON.stringify({ platform: 'cambios', titulo: 'gnb-website #9', repo: 'gnb-website', detalle: 'nuevo título' }) },
+      { id: 3, dia: '2026-11-21', ts: 20, props: JSON.stringify({ platform: 'cambios', titulo: 'Regla', area: 'redes' }) },
+    ]);
+    expect(l.map((c) => c.id)).toEqual([3, 2, 1]);
+    expect(l[1]).toMatchObject({ origen: 'gnb-website', detalle: 'nuevo título', area: null });
+    expect(l[2]).toMatchObject({ origen: 'd100', link: 'https://x.y/1' });
+    expect(l[0]).toMatchObject({ origen: null, area: 'redes' });
+  });
+});
+
+describe('impacto', () => {
+  const porDia = new Map<string, number>();
+  for (let i = 1; i <= 7; i++) porDia.set(sumarDias('2026-11-10', -i), 10);
+  for (let i = 1; i <= 7; i++) porDia.set(sumarDias('2026-11-10', i), 20);
+  porDia.set('2026-11-10', 999);
+
+  it('compares 7 days before vs 7 after, leaving the change day out', () => {
+    expect(impacto('2026-11-10', porDia, '2026-12-01')).toEqual({ antes: 10, despues: 20, diasDespues: 7 });
+  });
+  it('only counts days that already ended', () => {
+    expect(impacto('2026-11-10', porDia, '2026-11-13')).toEqual({ antes: 10, despues: 20, diasDespues: 2 });
+    expect(impacto('2026-11-10', porDia, '2026-11-11')).toEqual({ antes: 10, despues: null, diasDespues: 0 });
+  });
+  it('counts missing days as zero visitors', () => {
+    expect(impacto('2026-01-10', porDia, '2026-12-01')).toEqual({ antes: 0, despues: 0, diasDespues: 7 });
+  });
+  it('crosses month ends', () => {
+    expect(sumarDias('2026-11-30', 1)).toBe('2026-12-01');
+    expect(sumarDias('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});

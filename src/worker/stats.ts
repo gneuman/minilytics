@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import type { AppEnv, Site } from './env';
 import { bucketLabels, bucketSql, resolveRange, tzOffset, type Range } from './lib/time';
-import { cambiosPorBucket, type CambioRow } from './lib/cambios';
+import { cambiosPorBucket, impacto, listaCambios, type CambioDbRow, type CambioRow } from './lib/cambios';
 import { normalizePath } from './collect';
 import { currencyDecimals } from './payments';
 
@@ -208,6 +208,44 @@ export async function overview(ctx: Ctx) {
     previous: kpis(k0.results[0] as KpiRow, r0.results[0] as RevRow),
     online: (online.results[0] as { n: number }).n,
     series,
+  };
+}
+
+/**
+ * The changelog: every `cambio` event of the site in the period, newest first, each with
+ * visitors per day in the 7 days before vs after it. A change is site-wide, so the
+ * dashboard filters do not apply; synthetic `ext:` visitors are left out of the traffic.
+ */
+export async function cambios(ctx: Ctx) {
+  const { db, range, site } = ctx;
+  const DAY = 86_400_000;
+  const now = Date.now();
+  const db1 = bucketSql('e.ts', 'day', ctx.offset);
+  const sb = bucketSql('s.started_at', 'day', ctx.offset);
+  const [ev, vis] = await db.batch([
+    db
+      .prepare(
+        `SELECT e.id AS id, ${db1} AS dia, e.ts AS ts, e.props AS props FROM events e
+         WHERE e.site_id = ? AND e.name = 'cambio' AND e.ts >= ? AND e.ts < ?
+         ORDER BY e.ts DESC LIMIT 2000`,
+      )
+      .bind(site.id, range.from, range.to),
+    db
+      .prepare(
+        `SELECT ${sb} AS dia, COUNT(DISTINCT s.visitor_id) AS visitors FROM sessions s
+         WHERE s.site_id = ? AND s.started_at >= ? AND s.started_at < ? AND s.visitor_id NOT LIKE 'ext:%'
+         GROUP BY dia`,
+      )
+      .bind(site.id, range.from - 8 * DAY, Math.min(range.to + 9 * DAY, now)),
+  ]);
+  const porDia = new Map((vis.results as { dia: string; visitors: number }[]).map((r) => [r.dia, Number(r.visitors)]));
+  const hoy = new Date(now + ctx.offset).toISOString().slice(0, 10);
+  const lista = listaCambios(ev.results as unknown as CambioDbRow[]);
+  return {
+    range,
+    total: lista.length,
+    truncated: lista.length >= 2000,
+    cambios: lista.map((c) => ({ ...c, impacto: impacto(c.dia, porDia, hoy) })),
   };
 }
 
