@@ -56,7 +56,15 @@ export interface Overview {
   current: Kpis;
   previous: Kpis;
   online: number;
-  series: { bucket: string; visitors: number; pageviews: number; revenue: number; payments: number }[];
+  series: {
+    bucket: string;
+    visitors: number;
+    pageviews: number;
+    revenue: number;
+    payments: number;
+    /** Change markers (rules, merged PRs) that fall in this bucket; see POST /api/v1/events. */
+    cambios?: { ts: number; titulo: string; area: string | null; link: string | null }[];
+  }[];
 }
 
 export interface BreakdownRow {
