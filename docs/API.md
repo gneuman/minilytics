@@ -142,6 +142,16 @@ Search; there is no way to tell them apart from the browser. The channel is set 
 recorded, so new sources only count from the day they were added. `/api/v1/summary` carries the same
 numbers, shorter, under `aiTraffic`.
 
+### `GET /api/v1/read/cambios`
+
+The changelog: every event named `cambio` in the period (see `POST /api/v1/events`), newest
+first, up to 2,000. Each row has `dia` (site timezone), `titulo`, `area`, `origen`
+(`props.origen`, else `props.repo`), `link`, `detalle` and `impacto`: average visitors per day
+the 7 days before the change day vs the days after it that already ended (`despues` is `null`
+and `diasDespues` 0 when none has). The change day itself is left out, synthetic `ext:`
+visitors are not counted, and dashboard `filters` do not apply. The dashboard shows it as the
+"Cambios" card under the chart, with search, origin filter and CSV download.
+
 ### `GET /api/v1/read/customers`
 Up to 200 recent payments with attribution: who paid, how much, the source/channel credited, and how
 the payment was matched (`matched_by`).
