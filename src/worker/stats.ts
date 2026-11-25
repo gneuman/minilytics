@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import type { AppEnv, Site } from './env';
 import { bucketLabels, bucketSql, resolveRange, tzOffset, type Range } from './lib/time';
-import { CAMBIOS_VISITOR, cambiosPorBucket, type CambioRow } from './lib/cambios';
+import { cambiosPorBucket, type CambioRow } from './lib/cambios';
 import { normalizePath } from './collect';
 import { currencyDecimals } from './payments';
 
@@ -181,10 +181,10 @@ export async function overview(ctx: Ctx) {
     db
       .prepare(
         `SELECT ${eb} AS b, e.ts AS ts, e.props AS props FROM events e
-         WHERE e.site_id = ? AND e.visitor_id = ? AND e.name = 'cambio' AND e.ts >= ? AND e.ts < ?
+         WHERE e.site_id = ? AND e.name = 'cambio' AND e.ts >= ? AND e.ts < ?
          ORDER BY e.ts DESC LIMIT 500`,
       )
-      .bind(site.id, CAMBIOS_VISITOR, range.from, range.to),
+      .bind(site.id, range.from, range.to),
   ]);
 
   const cambiosBy = cambiosPorBucket(ch.results as unknown as CambioRow[]);

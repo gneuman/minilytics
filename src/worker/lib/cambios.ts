@@ -1,10 +1,10 @@
 /**
  * Change markers ("cambios"): things the team changed (a new posting rule, a merged
- * PR on the site) stored as external events `name = 'cambio'` on the synthetic
- * visitor `ext:cambios` (see POST /api/v1/events). The overview chart draws one
- * line per bucket that has changes, so traffic can be read against them.
+ * PR on the site), sent as `POST /api/v1/events` with `name: "cambio"` and
+ * `props: { platform: "cambios", titulo, area?, link? }`. Any event named `cambio`
+ * counts, whatever visitor it was filed under. The overview chart draws one line
+ * per bucket that has changes, so traffic can be read against them.
  */
-export const CAMBIOS_VISITOR = 'ext:cambios';
 
 export interface CambioRow {
   b: string;
