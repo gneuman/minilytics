@@ -202,6 +202,18 @@ curl -X POST https://minilytics.gneuman.workers.dev/api/v1/goals \
 ```
 Returns `404` if the visitor has no session yet.
 
+If the goal happens on another tool that only knows the person's email (a
+booking page, a CRM), send `email` instead of `visitor_id`. It matches the
+visitor your site identified with `minilytics('identify', { email })`:
+
+```bash
+curl -X POST https://minilytics.gneuman.workers.dev/api/v1/goals \
+  -H "Authorization: Bearer ml_xxxxxxxxxxxxxxxx" -H "Content-Type: application/json" \
+  -d '{"email":"jane@acme.com","name":"reserva_completada"}'
+# {"ok":true,"visitor_id":"...","matched_by":"email"}
+```
+Returns `404` if no identified visitor has that email.
+
 ### `POST /api/v1/payments` — generic payment
 For any payment provider without a native webhook. Amount in **major units**.
 

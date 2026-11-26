@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { parseGoalInput } from './lib/goal-input';
 import { getSite, siteFromApiKey, type AppEnv, type Site } from './env';
 import { verifyStandardWebhook, verifyStripeWebhook } from './lib/crypto';
 
@@ -476,10 +477,16 @@ export async function handlePaymentApi(c: Context<AppEnv>) {
 export async function handleGoalApi(c: Context<AppEnv>) {
   const site = await siteFromApiKey(c);
   if (!site) return c.json({ error: 'invalid api key' }, 401);
-  const b = await c.req.json<Record<string, unknown>>().catch(() => null);
-  const vid = str(b?.visitor_id);
-  const name = str(b?.name)?.slice(0, 64);
-  if (!vid || !name) return c.json({ error: 'visitor_id and name are required' }, 400);
+  const g = parseGoalInput(await c.req.json<Record<string, unknown>>().catch(() => null));
+  if (!g.ok) return c.json({ error: g.error }, 400);
+  let vid = g.visitorId;
+  if (!vid && g.email) {
+    const v = await c.env.DB.prepare('SELECT id FROM visitors WHERE site_id = ? AND email = ? ORDER BY first_seen DESC LIMIT 1')
+      .bind(site.id, g.email)
+      .first<{ id: string }>();
+    vid = v?.id ?? null;
+  }
+  if (!vid) return c.json({ error: 'visitor not found' }, 404);
   const s = await c.env.DB.prepare(
     'SELECT id, exit_page FROM sessions WHERE site_id = ? AND visitor_id = ? ORDER BY started_at DESC LIMIT 1',
   )
@@ -491,7 +498,7 @@ export async function handleGoalApi(c: Context<AppEnv>) {
     c.env.DB.prepare('UPDATE sessions SET goals = goals + 1 WHERE site_id = ? AND id = ?').bind(site.id, s.id),
     c.env.DB.prepare(
       "INSERT INTO events (site_id, session_id, visitor_id, ts, type, name, path, props) VALUES (?, ?, ?, ?, 'goal', ?, ?, ?)",
-    ).bind(site.id, s.id, vid, now, name, s.exit_page, b?.props ? JSON.stringify(b.props).slice(0, 1000) : null),
+    ).bind(site.id, s.id, vid, now, g.name, s.exit_page, g.props),
   ]);
-  return c.json({ ok: true });
+  return c.json({ ok: true, visitor_id: vid, matched_by: g.visitorId ? 'visitor_id' : 'email' });
 }
