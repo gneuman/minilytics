@@ -13,7 +13,7 @@ import { handleAiApi } from './ai';
 import { collectBot, botStats } from './bots';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
-import { borrarAtribucion, guardarAtribucion, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
+import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
 const app = new Hono<AppEnv>();
@@ -285,6 +285,8 @@ app.get('/api/sites/:id/atribucion', async (c) =>
 app.get('/api/sites/:id/atribucion/piezas', async (c) =>
   c.json(await piezasAntes(c.env.DB, c.get('site'), Number(c.req.query('antes')) || Date.now(), Number(c.req.query('dias')) || 120)),
 );
+// Sales of a chart bucket (?bucket=2026-11-17 with the dashboard's period) or of the whole period, with client LTV and source.
+app.get('/api/sites/:id/ventas', async (c) => c.json(await ventas(makeCtx(c), c.req.query('bucket') || null)));
 app.get('/api/sites/:id/atribucion/reporte', async (c) => c.json(await reporteAtribucion(makeCtx(c))));
 app.put('/api/sites/:id/atribucion/:pid', async (c) => {
   const r = await guardarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), await c.req.json().catch(() => ({})));

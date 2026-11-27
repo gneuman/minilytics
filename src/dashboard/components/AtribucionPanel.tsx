@@ -4,7 +4,7 @@ import { useDash } from '../lib/context';
 import { useApi } from '../lib/useApi';
 
 /** Where the period's revenue came from: linked to a visit, attributed by hand (channel and piece), unknown, pending. */
-export function AtribucionPanel() {
+export function AtribucionPanel({ onVerVentas }: { onVerVentas?: () => void }) {
   const { site, q, reloadKey, money } = useDash();
   const { data } = useApi<ReporteAtribucion>(`/api/sites/${site.id}/atribucion/reporte?${qs({ ...q, filters: {} })}`, reloadKey);
   if (!data) return null;
@@ -26,6 +26,12 @@ export function AtribucionPanel() {
           <div className="font-semibold">¿De dónde salieron los ingresos?</div>
           <div className="text-xs text-stone-500">Ventas del periodo que no se ligaron a una visita, atribuidas por ti a un canal y a piezas de D100.</div>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {onVerVentas && (
+          <button className="btn" onClick={onVerVentas}>
+            Ver ventas y clientes
+          </button>
+        )}
         {r.pendientes > 0 && (
           <button className="btn-dark" onClick={() => navigate(`/site/${site.id}/atribuir`)}>
             {r.pendientes} {r.pendientes === 1 ? 'venta' : 'ventas'} por atribuir →
@@ -36,6 +42,7 @@ export function AtribucionPanel() {
             Ver atribuciones
           </button>
         )}
+        </div>
       </div>
 
       <div className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-stone-100">

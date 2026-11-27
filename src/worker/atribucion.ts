@@ -6,6 +6,7 @@
  */
 import type { Site } from './env';
 import type { Ctx } from './stats';
+import { bucketSql } from './lib/time';
 
 const DAY = 86_400_000;
 
@@ -126,18 +127,19 @@ export async function listaAtribucion(db: D1Database, site: Site, estado: string
       .prepare(`SELECT ${cols} FROM payments p WHERE p.site_id = ? AND ${PENDIENTE} ORDER BY p.ts DESC LIMIT ?`)
       .bind(site.id, Math.min(500, limit))
       .all<any>();
-    return { ...base, cobros: res.results.map((r) => ({ ...r, claves: clientKeys(r) })) };
+    const cli = await clientes(db, site);
+    return { ...base, cobros: res.results.map((r) => ({ ...r, claves: clientKeys(r), cliente: cli.get(r.id) ?? null })) };
   }
   const res = await db
     .prepare(`SELECT ${cols} FROM payments p WHERE p.site_id = ? AND p.kind = 'payment' AND p.visitor_id IS NULL ORDER BY p.ts DESC LIMIT 2000`)
     .bind(site.id)
     .all<any>();
-  const dec = await decisiones(db, site, res.results);
+  const [dec, cli] = await Promise.all([decisiones(db, site, res.results), clientes(db, site)]);
   const cobros = res.results
     .filter((r) => dec.has(r.id))
     .map((r) => {
       const d = dec.get(r.id)!;
-      return { ...r, claves: clientKeys(r), status: d.status, channel: d.channel, pieces: parsePiezas(d.pieces), note: d.note, decided_at: d.decided_at, via: d.via, client_key: d.client_key };
+      return { ...r, claves: clientKeys(r), cliente: cli.get(r.id) ?? null, status: d.status, channel: d.channel, pieces: parsePiezas(d.pieces), note: d.note, decided_at: d.decided_at, via: d.via, client_key: d.client_key };
     })
     .sort((a, b) => b.decided_at - a.decided_at || b.ts - a.ts)
     .slice(0, Math.min(500, limit));
@@ -293,4 +295,102 @@ export async function preguntar(db: D1Database, site: Site, dias = 14) {
   }
   const total = await db.prepare(`SELECT COUNT(*) AS n FROM payments p WHERE p.site_id = ? AND ${PENDIENTE}`).bind(site.id).first<{ n: number }>();
   return { path: `/site/${site.id}/atribuir`, pendientes: total?.n ?? 0, nuevos: res.results };
+}
+
+export interface Cliente {
+  nombre: string;
+  ltv: number;
+  ventas: number;
+  desde: number;
+}
+
+/**
+ * Groups every payment of the site into clients and sums their lifetime value (LTV).
+ * Two payments are the same client when they share any identifier (client id, HubSpot deal,
+ * email or company name), so a client paid by Zoho with an email and by Deel with only the
+ * company name still adds up as long as some identifier links them. Refunds count negative.
+ */
+export async function clientes(db: D1Database, site: Site): Promise<Map<string, Cliente>> {
+  const res = await db
+    .prepare('SELECT id, ts, amount, kind, customer_id, deal_id, email, name FROM payments WHERE site_id = ? ORDER BY ts')
+    .bind(site.id)
+    .all<PayRow & { ts: number; amount: number; kind: string }>();
+  const parent = new Map<string, string>();
+  const find = (x: string): string => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    let c = x;
+    while (c !== r) {
+      const n = parent.get(c)!;
+      parent.set(c, r);
+      c = n;
+    }
+    return r;
+  };
+  const union = (a: string, b: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  for (const p of res.results) {
+    const node = `pago:${p.id}`;
+    parent.set(node, node);
+    for (const k of clientKeys(p)) {
+      if (!parent.has(k.key)) parent.set(k.key, k.key);
+      union(node, k.key);
+    }
+  }
+  const grupos = new Map<string, Cliente>();
+  for (const p of res.results) {
+    const g = find(`pago:${p.id}`);
+    const c = grupos.get(g) ?? { nombre: '', ltv: 0, ventas: 0, desde: p.ts };
+    c.ltv += p.amount;
+    if (p.kind === 'payment') c.ventas++;
+    c.desde = Math.min(c.desde, p.ts);
+    // Prefer a company name over an email as the client's name.
+    if (p.name && (!c.nombre || (c.nombre.includes('@') && !p.name.includes('@')))) c.nombre = p.name;
+    else if (!c.nombre && p.email) c.nombre = p.email;
+    grupos.set(g, c);
+  }
+  const out = new Map<string, Cliente>();
+  for (const p of res.results) out.set(p.id, grupos.get(find(`pago:${p.id}`))!);
+  return out;
+}
+
+/**
+ * The sales of a chart bucket (or of the whole range): client with LTV, and where the sale came
+ * from: the visit it was linked to, the manual attribution, or nothing yet.
+ */
+export async function ventas(ctx: Ctx, bucket: string | null) {
+  const { db, site, range } = ctx;
+  const where = bucket ? `AND ${bucketSql('p.ts', range.granularity, ctx.offset)} = ?` : '';
+  const res = await db
+    .prepare(
+      `SELECT p.id, p.ts, p.amount, p.currency, p.name, p.email, p.provider, p.customer_id, p.deal_id, p.visitor_id, p.matched_by,
+              s.source AS visit_source, s.channel AS visit_channel, s.utm_campaign AS visit_campaign
+       FROM payments p LEFT JOIN sessions s ON s.site_id = p.site_id AND s.id = p.session_id
+       WHERE p.site_id = ? AND p.kind = 'payment' AND p.ts >= ? AND p.ts < ? ${where}
+       ORDER BY p.amount DESC LIMIT 300`,
+    )
+    .bind(site.id, range.from, range.to, ...(bucket ? [bucket] : []))
+    .all<any>();
+  const [dec, cli] = await Promise.all([decisiones(db, site, res.results.filter((r) => !r.visitor_id)), clientes(db, site)]);
+  return {
+    canales: CANALES,
+    total: res.results.reduce((a, r) => a + r.amount, 0),
+    ventas: res.results.map((r) => {
+      const d = dec.get(r.id);
+      return {
+        ...r,
+        claves: clientKeys(r),
+        cliente: cli.get(r.id) ?? null,
+        status: d?.status,
+        channel: d?.channel ?? null,
+        pieces: d ? parsePiezas(d.pieces) : [],
+        note: d?.note ?? null,
+        via: d?.via,
+        client_key: d?.client_key,
+      };
+    }),
+  };
 }

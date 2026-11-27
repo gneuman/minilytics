@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { navigate } from '../App';
 import { Favicon } from '../components/Icons';
-import { api, type CobroAtribucion, type Pieza, type Site } from '../lib/api';
+import { api, type Cliente, type CobroAtribucion, type Pieza, type Site } from '../lib/api';
 import { currencyDecimals, fmtDateTime, fmtMoney } from '../lib/format';
 import { useApi } from '../lib/useApi';
 
@@ -94,6 +94,7 @@ function Cobro({
       <button className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-stone-50" onClick={onToggle}>
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{c.name || c.email || 'Sin nombre'}</div>
+          {c.cliente && <LtvLinea cliente={c.cliente} currency={c.currency} />}
           <div className="text-xs text-stone-500">
             {fmtDateTime(c.ts, site?.timezone ?? 'UTC')} · {c.provider}
             {c.email && c.email !== c.name ? ` · ${c.email}` : ''}
@@ -128,7 +129,7 @@ function Cobro({
 
 const TIPO_CLAVE: Record<string, string> = { cliente: 'Cliente', deal: 'Deal HubSpot', email: 'Correo', empresa: 'Empresa' };
 
-function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: string[]; siteId: string; onDone: () => void }) {
+export function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: string[]; siteId: string; onDone: () => void }) {
   const { data: piezas } = useApi<(Pieza & { ts: number })[]>(`/api/sites/${siteId}/atribucion/piezas?antes=${c.ts}&dias=120`);
   const [canal, setCanal] = useState<string>(c.channel ?? '');
   const [elegidas, setElegidas] = useState<Pieza[]>(c.pieces ?? []);
@@ -278,6 +279,17 @@ function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: s
           Guardar
         </button>
       </div>
+    </div>
+  );
+}
+
+/** "LTV 245,000 MXN · 7 ventas desde mar 2025" */
+export function LtvLinea({ cliente, currency }: { cliente: Cliente; currency: string }) {
+  if (cliente.ventas < 1) return null;
+  return (
+    <div className="text-xs text-emerald-700">
+      LTV {fmtMoney(cliente.ltv, currency, currencyDecimals(currency))} · {cliente.ventas} {cliente.ventas === 1 ? 'venta' : 'ventas'} desde{' '}
+      {new Date(cliente.desde).toLocaleDateString('es-MX', { month: 'short', year: 'numeric' })}
     </div>
   );
 }

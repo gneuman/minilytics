@@ -20,7 +20,7 @@ function Change({ cur, prev, invert = false }: { cur: number; prev: number; inve
   );
 }
 
-export function OverviewCard({ data }: { data: Overview | null }) {
+export function OverviewCard({ data, onBucketClick }: { data: Overview | null; onBucketClick?: (bucket: string) => void }) {
   const { money } = useDash();
   const t = useT();
   const [hidden, setHidden] = useState<Record<Metric, boolean>>({ visitors: false, revenue: false });
@@ -97,7 +97,15 @@ export function OverviewCard({ data }: { data: Overview | null }) {
       <div className="h-[340px] px-2 pb-3 pt-2 sm:px-4">
         {data && (
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data.series} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
+            <ComposedChart
+              data={data.series}
+              margin={{ top: 5, right: 5, left: 0, bottom: 0 }}
+              style={{ cursor: onBucketClick ? 'pointer' : undefined }}
+              onClick={(e: any) => {
+                const b = e?.activeLabel ?? e?.activePayload?.[0]?.payload?.bucket;
+                if (b && onBucketClick) onBucketClick(String(b));
+              }}
+            >
               <defs>
                 <linearGradient id="vis" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#8dbdf0" stopOpacity={0.35} />
@@ -149,6 +157,7 @@ export function OverviewCard({ data }: { data: Overview | null }) {
                       <Row color="bg-stone-300" label={t('common.pageviews')} value={fmtNumber(d.pageviews)} />
                       <Row color="bg-revenue" label={t('common.revenue')} value={money(d.revenue)} />
                       {d.payments > 0 && <Row color="bg-revenueSoft" label={t('visitor.payments')} value={String(d.payments)} />}
+                      {d.payments > 0 && onBucketClick && <div className="mt-1 text-xs text-stone-400">Clic para ver quién pagó</div>}
                       {!!d.cambios?.length && (
                         <div className="mt-2 max-w-[280px] border-t border-stone-100 pt-2">
                           <div className="mb-1 text-xs font-medium text-violet-600">

@@ -218,6 +218,14 @@ export interface Pieza {
   ts?: number;
 }
 
+export interface Cliente {
+  nombre: string;
+  /** Sum of every payment of the client (minor units, refunds subtracted). */
+  ltv: number;
+  ventas: number;
+  desde: number;
+}
+
 export interface CobroAtribucion {
   id: string;
   ts: number;
@@ -230,6 +238,7 @@ export interface CobroAtribucion {
   deal_id?: string | null;
   /** Client identifiers a decision can be remembered by (cliente, deal, email, empresa). */
   claves: { key: string; label: string }[];
+  cliente?: Cliente | null;
   /** 'cliente' when the decision comes from a rule remembered for the client. */
   via?: 'venta' | 'cliente';
   client_key?: string;
@@ -244,4 +253,12 @@ export interface ReporteAtribucion {
   resumen: { ligado: number; atribuido: number; desconocido: number; pendiente: number; pendientes: number };
   porCanal: { canal: string; ingresos: number; ventas: number }[];
   porPieza: (Pieza & { ingresos: number; ventas: number })[];
+}
+
+export interface Venta extends CobroAtribucion {
+  visitor_id: string | null;
+  matched_by: string | null;
+  visit_source: string | null;
+  visit_channel: string | null;
+  visit_campaign: string | null;
 }
