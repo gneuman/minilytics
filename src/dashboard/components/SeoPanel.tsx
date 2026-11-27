@@ -1,0 +1,359 @@
+import { useState } from 'react';
+import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { navigate } from '../App';
+import { api, qs, type Seo, type SeoTopRow } from '../lib/api';
+import { useDash } from '../lib/context';
+import { bucketLabel, fmtNumber, fmtPct } from '../lib/format';
+import { useT } from '../lib/i18n';
+import { useApi } from '../lib/useApi';
+import { Delta, DeltaAbs } from './Delta';
+
+type Metric = 'clicks' | 'impressions' | 'ctr' | 'position';
+const COLORS: Record<Metric, string> = { clicks: '#8b5cf6', impressions: '#7cb1ea', ctr: '#10b981', position: '#e07b5f' };
+
+/** Google Search Console + Ahrefs Domain Rating for this site, for the dashboard's period. */
+export function SeoPanel() {
+  const { site, q, reloadKey } = useDash();
+  const t = useT();
+  const [bump, setBump] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const range = qs({ ...q, filters: {} });
+  const { data } = useApi<Seo>(`/api/sites/${site.id}/seo?${range}`, reloadKey + bump);
+  const [metric, setMetric] = useState<Metric>('clicks');
+  const [tab, setTab] = useState<'query' | 'page'>('query');
+
+  async function sync() {
+    setSyncing(true);
+    await api(`/api/sites/${site.id}/seo/sync`, { method: 'POST' }).catch(() => {});
+    setSyncing(false);
+    setBump((b) => b + 1);
+  }
+
+  if (!data) return <div className="card h-[120px] animate-pulse bg-stone-50" />;
+  const g = data.gsc;
+  const hasData = g.series.some((d) => d.impressions !== null);
+
+  const tiles: { key: Metric; label: string; value: string; delta: React.ReactNode }[] = [
+    { key: 'clicks', label: t('seo.clicks'), value: fmtNumber(g.current.clicks), delta: <Delta cur={g.current.clicks} prev={g.previous.clicks} /> },
+    { key: 'impressions', label: t('seo.impressions'), value: fmtNumber(g.current.impressions), delta: <Delta cur={g.current.impressions} prev={g.previous.impressions} /> },
+    { key: 'ctr', label: 'CTR', value: fmtPct(g.current.ctr, 2), delta: <DeltaAbs cur={g.current.ctr * 100} prev={g.previous.ctr * 100} digits={2} /> },
+    {
+      key: 'position',
+      label: t('seo.avgPosition'),
+      value: g.current.position ? g.current.position.toFixed(1) : '—',
+      delta: <DeltaAbs cur={g.current.position || null} prev={g.previous.position || null} invert />,
+    },
+  ];
+
+  return (
+    <div className="card overflow-hidden">
+      <div className="flex flex-wrap items-center gap-3 border-b border-stone-100 px-5 py-3">
+        <GoogleG />
+        <div className="font-semibold">{t('seo.title')}</div>
+        {g.property && <span className="truncate text-xs text-stone-400">{g.property}</span>}
+        <div className="flex-1" />
+        {g.lastDate && (
+          <span className="text-xs text-stone-400">
+            {t('seo.dataUntil', { date: bucketLabel(g.lastDate, 'day', true) })}
+            {g.firstDate && ` · ${t('seo.historyFrom', { date: bucketLabel(g.firstDate.slice(0, 7), 'month', true) })}`}
+          </span>
+        )}
+        {g.configured && (
+          <button className="btn px-2.5 py-1 text-xs" onClick={sync} disabled={syncing}>
+            {syncing ? t('seo.syncing') : t('seo.sync')}
+          </button>
+        )}
+      </div>
+
+      <div className="grid lg:grid-cols-[1fr_300px]">
+        <div className="min-w-0 border-stone-100 lg:border-r">
+          {!g.configured ? (
+            <Setup kind="gsc" />
+          ) : g.error === 'no-property' ? (
+            <div className="p-6 text-sm text-stone-600">
+              {t('seo.noProperty', { domain: site.domain })}{' '}
+              <button className="underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
+                {t('seo.chooseProperty')}
+              </button>
+            </div>
+          ) : g.error && !hasData ? (
+            <div className="p-6 text-sm text-red-600">{g.error}</div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4">
+                {tiles.map((k) => (
+                  <button key={k.key} className={`border-b border-r border-stone-100 px-5 py-3 text-left hover:bg-stone-50 ${metric === k.key ? 'bg-stone-50/70' : ''}`} onClick={() => setMetric(k.key)}>
+                    <div className="flex items-center gap-1.5 text-sm text-stone-500">
+                      <span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLORS[k.key], opacity: metric === k.key ? 1 : 0.3 }} />
+                      {k.label}
+                    </div>
+                    <div className="mt-0.5 text-2xl font-semibold tracking-tight">{k.value}</div>
+                    {k.delta}
+                  </button>
+                ))}
+              </div>
+              <SeoChart data={data} metric={metric} />
+            </>
+          )}
+        </div>
+        <DrCard dr={data.dr} />
+      </div>
+
+      {g.configured && !g.error && (
+        <div className="border-t border-stone-100">
+          <div className="flex items-center justify-between px-5 pt-3">
+            <div className="tabs">
+              <button className={`tab ${tab === 'query' ? 'tab-active' : ''}`} onClick={() => setTab('query')}>
+                {t('seo.queries')}
+              </button>
+              <button className={`tab ${tab === 'page' ? 'tab-active' : ''}`} onClick={() => setTab('page')}>
+                {t('seo.pages')}
+              </button>
+            </div>
+          </div>
+          <TopTable dim={tab} range={range} reload={reloadKey + bump} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SeoChart({ data, metric }: { data: Seo; metric: Metric }) {
+  const t = useT();
+  const prevKey = metric === 'clicks' ? 'prevClicks' : metric === 'impressions' ? 'prevImpressions' : null;
+  const fmt = (v: number) => (metric === 'ctr' ? fmtPct(v, 1) : metric === 'position' ? v.toFixed(1) : fmtNumber(v));
+  return (
+    <div className="h-[260px] px-2 pb-3 pt-4 sm:px-4">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data.gsc.series} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="seo" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={COLORS[metric]} stopOpacity={0.25} />
+              <stop offset="100%" stopColor={COLORS[metric]} stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke="#efedea" strokeDasharray="4 4" />
+          <XAxis dataKey="date" tickFormatter={(b) => bucketLabel(b, 'day')} tick={{ fill: '#a8a29e', fontSize: 12 }} axisLine={false} tickLine={false} minTickGap={28} />
+          <YAxis
+            tick={{ fill: '#a8a29e', fontSize: 12 }}
+            axisLine={false}
+            tickLine={false}
+            width={44}
+            reversed={metric === 'position'}
+            domain={metric === 'position' ? ['dataMin', 'dataMax'] : [0, 'auto']}
+            tickFormatter={(v) => fmt(v)}
+          />
+          <Tooltip
+            content={({ active, payload }) => {
+              if (!active || !payload?.length) return null;
+              const d = payload[0].payload as Seo['gsc']['series'][0];
+              return (
+                <div className="card min-w-[190px] px-4 py-3 text-sm">
+                  <div className="mb-1 font-medium">{bucketLabel(d.date, 'day', true)}</div>
+                  <TipRow label={t('seo.clicks')} value={d.clicks === null ? '—' : fmtNumber(d.clicks)} prev={d.prevClicks} />
+                  <TipRow label={t('seo.impressions')} value={d.impressions === null ? '—' : fmtNumber(d.impressions)} prev={d.prevImpressions} />
+                  <TipRow label="CTR" value={d.ctr === null ? '—' : fmtPct(d.ctr, 2)} />
+                  <TipRow label={t('seo.position')} value={d.position === null ? '—' : d.position.toFixed(1)} />
+                </div>
+              );
+            }}
+          />
+          {prevKey && <Line type="monotone" dataKey={prevKey} stroke="#a8a29e" strokeWidth={1.5} strokeDasharray="5 4" dot={false} connectNulls isAnimationActive={false} />}
+          <Area type="monotone" dataKey={metric} stroke={COLORS[metric]} strokeWidth={2.5} fill="url(#seo)" dot={false} connectNulls isAnimationActive={false} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function TipRow({ label, value, prev }: { label: string; value: string; prev?: number | null }) {
+  return (
+    <div className="flex items-center justify-between gap-6 py-0.5">
+      <span className="text-stone-500">{label}</span>
+      <span className="font-medium">
+        {value}
+        {prev != null && <span className="ml-1.5 text-xs font-normal text-stone-400">({fmtNumber(prev)})</span>}
+      </span>
+    </div>
+  );
+}
+
+function DrCard({ dr }: { dr: Seo['dr'] }) {
+  const t = useT();
+  const v = dr.dr4 ?? dr.dr3;
+  return (
+    <div className="flex flex-col border-t border-stone-100 p-5 lg:border-t-0">
+      <div className="flex items-center justify-between text-sm text-stone-500">
+        <span>{t('seo.drTitle')}</span>
+        <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-500">Ahrefs</span>
+      </div>
+      {v === null ? (
+        dr.error ? (
+          <div className="mt-3 text-sm text-stone-600">
+            <div className="text-red-600">{dr.error}</div>
+            {!dr.configured && <Setup kind="ahrefs" compact />}
+          </div>
+        ) : !dr.configured ? (
+          <Setup kind="ahrefs" compact />
+        ) : (
+          <div className="mt-3 text-sm text-stone-400">{t('seo.drPending')}</div>
+        )
+      ) : (
+        <>
+          <div className="mt-2 flex items-end gap-4">
+            <div>
+              <div className="text-[11px] font-medium uppercase tracking-wide text-orange-600">DR4</div>
+              <div className="text-5xl font-semibold leading-none tracking-tight">{dr.dr4 ?? '—'}</div>
+              <DeltaAbs cur={dr.dr4} prev={dr.dr4Before} digits={0} />
+            </div>
+            <div className="pb-1">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-stone-400">DR3</div>
+              <div className="text-2xl font-semibold leading-none text-stone-500">{dr.dr3 ?? '—'}</div>
+              <DeltaAbs cur={dr.dr3} prev={dr.dr3Before} digits={0} />
+            </div>
+          </div>
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+            <div className="h-full rounded-full bg-gradient-to-r from-orange-300 to-orange-500" style={{ width: `${Math.min(100, v)}%` }} />
+          </div>
+          {dr.history.length > 1 && (
+            <div className="mt-3 h-[70px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={dr.history} margin={{ top: 4, right: 2, left: 2, bottom: 2 }}>
+                  <YAxis hide domain={['dataMin - 2', 'dataMax + 2']} />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const d = payload[0].payload as Seo['dr']['history'][0];
+                      return (
+                        <div className="card px-3 py-2 text-xs">
+                          <div className="font-medium">{bucketLabel(d.date, 'day', true)}</div>
+                          DR4 {d.dr4 ?? '—'} · DR3 {d.dr3 ?? '—'}
+                        </div>
+                      );
+                    }}
+                  />
+                  <Line type="stepAfter" dataKey="dr3" stroke="#c4c0bb" strokeWidth={1.5} dot={false} connectNulls isAnimationActive={false} />
+                  <Line type="stepAfter" dataKey="dr4" stroke="#f97316" strokeWidth={2} dot={false} connectNulls isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+          <p className="mt-3 text-xs leading-relaxed text-stone-500">{t('seo.drExplain')}</p>
+          {dr.updated && <p className="mt-1 text-xs text-stone-400">{t('seo.drUpdated', { date: bucketLabel(dr.updated, 'day', true) })}</p>}
+        </>
+      )}
+      <div className="flex-1" />
+      <a className="mt-3 text-[11px] text-stone-400 underline-offset-2 hover:underline" href="https://ahrefs.com/website-authority-checker" target="_blank" rel="noreferrer">
+        Domain Rating by Ahrefs
+      </a>
+    </div>
+  );
+}
+
+function TopTable({ dim, range, reload }: { dim: 'query' | 'page'; range: string; reload: number }) {
+  const { site, addFilter } = useDash();
+  const t = useT();
+  const [all, setAll] = useState(false);
+  const [search, setSearch] = useState('');
+  const { data, loading } = useApi<{ rows: SeoTopRow[]; error?: string }>(`/api/sites/${site.id}/seo/top?dim=${dim}&${range}`, reload);
+  const rows = (data?.rows ?? []).filter((r) => !search || r.key.toLowerCase().includes(search.toLowerCase()));
+  const shown = all ? rows : rows.slice(0, 12);
+  const max = Math.max(1, ...rows.map((r) => r.clicks));
+  return (
+    <div className="px-5 pb-4">
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <input className="input max-w-[260px] py-1.5" placeholder={t('portfolio.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <span className="text-xs text-stone-400">{dim === 'page' ? t('seo.pageHint') : t('seo.queryHint')}</span>
+      </div>
+      {data?.error && <div className="mt-3 text-sm text-red-600">{data.error}</div>}
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="text-left text-xs text-stone-500">
+            <tr>
+              <th className="py-2 font-medium">{dim === 'query' ? t('seo.query') : t('seo.page')}</th>
+              <th className="w-[110px] py-2 text-right font-medium">{t('seo.clicks')}</th>
+              <th className="w-[110px] py-2 text-right font-medium">{t('seo.impr')}</th>
+              <th className="w-[80px] py-2 text-right font-medium">CTR</th>
+              <th className="w-[100px] py-2 text-right font-medium">{t('seo.position')}</th>
+            </tr>
+          </thead>
+          <tbody className={loading ? 'opacity-50' : ''}>
+            {shown.map((r) => (
+              <tr
+                key={r.key}
+                className={`border-t border-stone-50 ${dim === 'page' ? 'cursor-pointer hover:bg-stone-50' : ''}`}
+                onClick={() => dim === 'page' && addFilter('page', r.key.split('?')[0])}
+                title={dim === 'page' ? t('seo.filterPage') : undefined}
+              >
+                <td className="relative py-1.5 pr-3">
+                  <div className="absolute inset-y-1 left-0 rounded bg-violet-50" style={{ width: `${(r.clicks / max) * 100}%` }} />
+                  <span className="relative block truncate px-1.5" style={{ maxWidth: 520 }}>
+                    {r.key}
+                    {r.prevImpressions === 0 && <span className="ml-2 rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700">{t('seo.newBadge')}</span>}
+                  </span>
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {fmtNumber(r.clicks)} <Delta cur={r.clicks} prev={r.prevClicks} className="ml-1 inline-block w-[46px]" />
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {fmtNumber(r.impressions)} <Delta cur={r.impressions} prev={r.prevImpressions} className="ml-1 inline-block w-[46px]" />
+                </td>
+                <td className="py-1.5 text-right tabular-nums">{fmtPct(r.ctr, 1)}</td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {r.position.toFixed(1)} <span className="ml-1 inline-block w-[36px]"><DeltaAbs cur={r.position} prev={r.prevPosition} invert /></span>
+                </td>
+              </tr>
+            ))}
+            {data && !rows.length && (
+              <tr>
+                <td colSpan={5} className="py-6 text-center text-stone-400">
+                  {t('seo.noRows')}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 12 && (
+        <button className="mt-2 w-full text-center text-xs font-medium uppercase tracking-wide text-stone-500 hover:text-ink" onClick={() => setAll((a) => !a)}>
+          {all ? t('seo.showLess') : t('seo.showAll', { n: rows.length })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function Setup({ kind, compact = false }: { kind: 'gsc' | 'ahrefs'; compact?: boolean }) {
+  const t = useT();
+  if (kind === 'ahrefs') {
+    return (
+      <div className={`${compact ? 'mt-3' : 'p-6'} text-sm text-stone-600`}>
+        <p>{t('seo.setupAhrefs')}</p>
+        <code className="code mt-2 text-[12px]">npx wrangler secret put AHREFS_API_KEY</code>
+      </div>
+    );
+  }
+  return (
+    <div className="p-6 text-sm text-stone-600">
+      <p className="font-medium text-ink">{t('seo.setupGscTitle')}</p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>{t('seo.setupGsc1')}</li>
+        <li>{t('seo.setupGsc2')}</li>
+        <li>{t('seo.setupGsc3')}</li>
+      </ol>
+      <code className="code mt-3 text-[12px]">npx wrangler secret put GSC_SERVICE_ACCOUNT &lt; service-account.json</code>
+      <p className="mt-2 text-xs text-stone-400">{t('seo.setupGscNote')}</p>
+    </div>
+  );
+}
+
+function GoogleG() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}

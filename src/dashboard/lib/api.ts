@@ -31,6 +31,7 @@ export interface Site {
   api_key: string;
   dodo_webhook_secret: string | null;
   stripe_webhook_secret: string | null;
+  gsc_property?: string | null;
   created_at: number;
   visitors24h?: number;
   online?: number;
@@ -59,6 +60,8 @@ export interface Overview {
   series: {
     bucket: string;
     visitors: number;
+    /** Visitors in the matching bucket of the previous period. */
+    prevVisitors?: number;
     pageviews: number;
     revenue: number;
     payments: number;
@@ -95,4 +98,101 @@ export function qs(q: Query, extra: Record<string, string | number> = {}) {
   if (Object.keys(q.filters).length) p.set('filters', JSON.stringify(q.filters));
   for (const [k, v] of Object.entries(extra)) p.set(k, String(v));
   return p.toString();
+}
+
+export interface Pair {
+  cur: number;
+  prev: number;
+}
+
+export interface GscKpis {
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+export interface PortfolioPoint {
+  date: string;
+  visitors: number;
+  prevVisitors: number;
+  clicks: number | null;
+  prevClicks: number | null;
+  impressions: number | null;
+}
+
+export type Trend = 'growing' | 'steady' | 'declining' | 'new';
+
+export interface PortfolioSite {
+  id: string;
+  name: string;
+  domain: string;
+  currency: string;
+  decimals: number;
+  online: number;
+  visitors: Pair;
+  pageviews: Pair;
+  revenue: Pair;
+  trend: Trend;
+  mainMetric: 'visitors' | 'clicks';
+  better: number;
+  trackingSilent: boolean;
+  gsc: { current: GscKpis; previous: GscKpis } | null;
+  dr: { dr4: number | null; dr3: number | null; dr4First: number | null; date: string | null } | null;
+  series: PortfolioPoint[];
+}
+
+export interface Portfolio {
+  period: string;
+  days: number;
+  range: { from: string; to: string; prevFrom: string; prevTo: string };
+  granularity: 'day' | 'week';
+  totals: { visitors: Pair; pageviews: Pair; clicks: Pair; impressions: Pair; online: number; hasGsc: boolean };
+  series: PortfolioPoint[];
+  sites: PortfolioSite[];
+}
+
+export interface DrInfo {
+  configured: boolean;
+  error: string | null;
+  dr4: number | null;
+  dr3: number | null;
+  dr4Before: number | null;
+  dr3Before: number | null;
+  updated: string | null;
+  history: { date: string; dr3: number | null; dr4: number | null }[];
+}
+
+export interface Seo {
+  gsc: {
+    configured: boolean;
+    property: string | null;
+    error: string | null;
+    syncedAt: number | null;
+    firstDate: string | null;
+    lastDate: string | null;
+    current: GscKpis;
+    previous: GscKpis;
+    series: {
+      date: string;
+      clicks: number | null;
+      impressions: number | null;
+      ctr: number | null;
+      position: number | null;
+      prevClicks: number | null;
+      prevImpressions: number | null;
+    }[];
+  };
+  dr: DrInfo;
+}
+
+export interface SeoTopRow {
+  key: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+  prevClicks: number;
+  prevImpressions: number;
+  prevPosition: number | null;
 }

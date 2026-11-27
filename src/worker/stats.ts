@@ -158,7 +158,7 @@ export async function overview(ctx: Ctx) {
   const now = Date.now();
 
   const eb = bucketSql('e.ts', range.granularity, ctx.offset);
-  const [k1, k0, r1, r0, online, ts, tr, ch] = await db.batch([
+  const [k1, k0, r1, r0, online, ts, tr, ch, tp] = await db.batch([
     db.prepare(KPI_SQL(cur.sql)).bind(...cur.params),
     db.prepare(KPI_SQL(prev.sql)).bind(...prev.params),
     db.prepare(REVENUE_SQL(curPay.sql)).bind(...curPay.params),
@@ -185,14 +185,22 @@ export async function overview(ctx: Ctx) {
          ORDER BY e.ts DESC LIMIT 500`,
       )
       .bind(site.id, range.from, range.to),
+    db
+      .prepare(`SELECT ${sb} AS b, COUNT(DISTINCT s.visitor_id) AS visitors FROM sessions s WHERE ${prev.sql} GROUP BY b`)
+      .bind(...prev.params),
   ]);
 
+  // The previous period, aligned bucket by bucket, so the chart can draw it as a dashed line.
+  const prevLabels = bucketLabels({ ...range, from: prevFrom, to: range.from }, ctx.offset);
+  const prevBy = new Map((tp.results as any[]).map((r) => [r.b, r.visitors as number]));
   const cambiosBy = cambiosPorBucket(ch.results as unknown as CambioRow[]);
   const visitorsBy = new Map((ts.results as any[]).map((r) => [r.b, r]));
   const revenueBy = new Map((tr.results as any[]).map((r) => [r.b, r]));
   const labels = bucketLabels(range, ctx.offset);
-  const series = labels.map((b) => ({
+  const shift = prevLabels.length - labels.length;
+  const series = labels.map((b, i) => ({
     bucket: b,
+    prevVisitors: prevBy.get(prevLabels[i + shift]) ?? 0,
     visitors: visitorsBy.get(b)?.visitors ?? 0,
     pageviews: visitorsBy.get(b)?.pageviews ?? 0,
     revenue: revenueBy.get(b)?.revenue ?? 0,

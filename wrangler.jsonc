@@ -5,6 +5,8 @@
   "account_id": "7319e1407c76c9f424de66da8311f534",
   "compatibility_date": "2025-09-01",
   "observability": { "enabled": true },
+  // Once a day: refresh Search Console data and the Ahrefs Domain Rating of every site.
+  "triggers": { "crons": ["23 7 * * *"] },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
