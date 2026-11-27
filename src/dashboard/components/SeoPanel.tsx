@@ -58,7 +58,7 @@ export function SeoPanel() {
             {g.firstDate && ` · ${t('seo.historyFrom', { date: bucketLabel(g.firstDate.slice(0, 7), 'month', true) })}`}
           </span>
         )}
-        {g.configured && (
+        {(g.configured || data.dr.configured) && (
           <button className="btn px-2.5 py-1 text-xs" onClick={sync} disabled={syncing}>
             {syncing ? t('seo.syncing') : t('seo.sync')}
           </button>
