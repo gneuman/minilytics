@@ -246,6 +246,8 @@ export interface CobroAtribucion {
   channel?: string | null;
   pieces?: Pieza[];
   note?: string | null;
+  /** Who referred the sale (Referido) or where it came from (Otro). */
+  referido?: string | null;
   decided_at?: number;
 }
 
@@ -253,6 +255,7 @@ export interface ReporteAtribucion {
   resumen: { ligado: number; atribuido: number; desconocido: number; pendiente: number; pendientes: number };
   porCanal: { canal: string; ingresos: number; ventas: number }[];
   porPieza: (Pieza & { ingresos: number; ventas: number })[];
+  porReferido: { referido: string; ingresos: number; ventas: number; auto: number }[];
 }
 
 export interface Venta extends CobroAtribucion {
@@ -261,4 +264,7 @@ export interface Venta extends CobroAtribucion {
   visit_source: string | null;
   visit_channel: string | null;
   visit_campaign: string | null;
+  visit_ref: string | null;
+  /** Referrer taken from the visit's ?ref= or referral UTM. */
+  referido_auto: string | null;
 }

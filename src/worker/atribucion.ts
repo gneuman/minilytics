@@ -65,14 +65,15 @@ interface Decision {
   channel: string | null;
   pieces: string;
   note: string | null;
+  referido: string | null;
   decided_at: number;
 }
 
 /** The decision that applies to a payment: its own, else the first matching client rule. */
 async function decisiones(db: D1Database, site: Site, pays: PayRow[]) {
   const [own, rules] = await db.batch([
-    db.prepare('SELECT payment_id, status, channel, pieces, note, decided_at FROM payment_attribution WHERE site_id = ?').bind(site.id),
-    db.prepare('SELECT client_key, status, channel, pieces, note, decided_at FROM client_attribution WHERE site_id = ?').bind(site.id),
+    db.prepare('SELECT payment_id, status, channel, pieces, note, referido, decided_at FROM payment_attribution WHERE site_id = ?').bind(site.id),
+    db.prepare('SELECT client_key, status, channel, pieces, note, referido, decided_at FROM client_attribution WHERE site_id = ?').bind(site.id),
   ]);
   const byPay = new Map((own.results as (Decision & { payment_id: string })[]).map((r) => [r.payment_id, r]));
   const byKey = new Map((rules.results as (Decision & { client_key: string })[]).map((r) => [r.client_key, r]));
@@ -117,10 +118,34 @@ function parsePiezas(json: string | null): Pieza[] {
   }
 }
 
+/**
+ * Who referred a sale that came through a visit: the `?ref=` tag, or utm_source when the link
+ * was tagged as a referral (utm_medium=referral / referido / afiliado / partner).
+ */
+export function referidoDeVisita(v: { ref?: string | null; utm_source?: string | null; utm_medium?: string | null }): string | null {
+  if (v.ref) return v.ref;
+  if (v.utm_source && /referral|referido|referencia|afiliad|affiliate|partner|socio/i.test(v.utm_medium ?? '')) return v.utm_source;
+  return null;
+}
+
+/** Names already used as referrers (manual and from ?ref= links), for the autocomplete. */
+async function referidosConocidos(db: D1Database, site: Site): Promise<string[]> {
+  const res = await db
+    .prepare(
+      `SELECT referido AS r FROM payment_attribution WHERE site_id = ?1 AND referido IS NOT NULL
+       UNION SELECT referido FROM client_attribution WHERE site_id = ?1 AND referido IS NOT NULL
+       UNION SELECT ref FROM sessions WHERE site_id = ?1 AND ref IS NOT NULL
+       LIMIT 300`,
+    )
+    .bind(site.id)
+    .all<{ r: string }>();
+  return [...new Set(res.results.map((x) => x.r.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
 /** Payments waiting for attribution (estado=pendientes) or already decided (estado=hechas). */
 export async function listaAtribucion(db: D1Database, site: Site, estado: string, limit = 100) {
   const total = await db.prepare(`SELECT COUNT(*) AS n FROM payments p WHERE p.site_id = ? AND ${PENDIENTE}`).bind(site.id).first<{ n: number }>();
-  const base = { pendientes: total?.n ?? 0, canales: CANALES };
+  const base = { pendientes: total?.n ?? 0, canales: CANALES, referidos: await referidosConocidos(db, site) };
   const cols = 'p.id, p.ts, p.amount, p.currency, p.name, p.email, p.provider, p.customer_id, p.deal_id';
   if (estado !== 'hechas') {
     const res = await db
@@ -139,7 +164,7 @@ export async function listaAtribucion(db: D1Database, site: Site, estado: string
     .filter((r) => dec.has(r.id))
     .map((r) => {
       const d = dec.get(r.id)!;
-      return { ...r, claves: clientKeys(r), cliente: cli.get(r.id) ?? null, status: d.status, channel: d.channel, pieces: parsePiezas(d.pieces), note: d.note, decided_at: d.decided_at, via: d.via, client_key: d.client_key };
+      return { ...r, claves: clientKeys(r), cliente: cli.get(r.id) ?? null, status: d.status, channel: d.channel, pieces: parsePiezas(d.pieces), note: d.note, referido: d.referido, decided_at: d.decided_at, via: d.via, client_key: d.client_key };
     })
     .sort((a, b) => b.decided_at - a.decided_at || b.ts - a.ts)
     .slice(0, Math.min(500, limit));
@@ -187,13 +212,15 @@ export async function guardarAtribucion(db: D1Database, site: Site, paymentId: s
   const pieces = status === 'unknown' ? [] : cleanPiezas(b?.pieces);
   const channel = status === 'unknown' ? null : s(b?.channel, 60) ?? pieces[0]?.canal ?? null;
   if (status === 'attributed' && !channel && !pieces.length) return { error: 'Elige un canal o al menos una pieza', status: 400 as const };
+  // Who referred it (Referido) or where it came from (Otro), e.g. "Moshe Drezner".
+  const referido = status === 'unknown' ? null : s(b?.referido, 120);
   await db
     .prepare(
-      `INSERT INTO payment_attribution (site_id, payment_id, status, channel, pieces, note, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO payment_attribution (site_id, payment_id, status, channel, pieces, note, referido, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(site_id, payment_id) DO UPDATE SET status = excluded.status, channel = excluded.channel, pieces = excluded.pieces,
-         note = excluded.note, decided_at = excluded.decided_at`,
+         note = excluded.note, referido = excluded.referido, decided_at = excluded.decided_at`,
     )
-    .bind(site.id, paymentId, status, channel, JSON.stringify(pieces), s(b?.note, 500), Date.now())
+    .bind(site.id, paymentId, status, channel, JSON.stringify(pieces), s(b?.note, 500), referido, Date.now())
     .run();
   const own = new Set(clientKeys(pay).map((k) => k.key));
   const claves: string[] = Array.isArray(b?.claves) ? b.claves.filter((k: unknown) => typeof k === 'string' && own.has(k)) : [];
@@ -202,11 +229,11 @@ export async function guardarAtribucion(db: D1Database, site: Site, paymentId: s
       claves.map((k) =>
         db
           .prepare(
-            `INSERT INTO client_attribution (site_id, client_key, status, channel, pieces, note, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO client_attribution (site_id, client_key, status, channel, pieces, note, referido, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(site_id, client_key) DO UPDATE SET status = excluded.status, channel = excluded.channel, pieces = excluded.pieces,
-               note = excluded.note, decided_at = excluded.decided_at`,
+               note = excluded.note, referido = excluded.referido, decided_at = excluded.decided_at`,
           )
-          .bind(site.id, k, status, channel, JSON.stringify(pieces), s(b?.note, 500), Date.now()),
+          .bind(site.id, k, status, channel, JSON.stringify(pieces), s(b?.note, 500), referido, Date.now()),
       ),
     );
   }
@@ -227,19 +254,32 @@ export async function reporteAtribucion(ctx: Ctx) {
   const { db, site, range } = ctx;
   const res = await db
     .prepare(
-      `SELECT p.id, p.amount, p.visitor_id, p.customer_id, p.deal_id, p.email, p.name FROM payments p
+      `SELECT p.id, p.amount, p.visitor_id, p.customer_id, p.deal_id, p.email, p.name, s.ref, s.utm_source, s.utm_medium
+       FROM payments p LEFT JOIN sessions s ON s.site_id = p.site_id AND s.id = p.session_id
        WHERE p.site_id = ? AND p.kind = 'payment' AND p.ts >= ? AND p.ts < ?`,
     )
     .bind(site.id, range.from, range.to)
-    .all<PayRow & { amount: number; visitor_id: string | null }>();
+    .all<PayRow & { amount: number; visitor_id: string | null; ref: string | null; utm_source: string | null; utm_medium: string | null }>();
   const sinVisita = res.results.filter((p) => !p.visitor_id);
   const dec = await decisiones(db, site, sinVisita);
   const resumen = { ligado: 0, atribuido: 0, desconocido: 0, pendiente: 0, pendientes: 0 };
   const porCanal = new Map<string, { canal: string; ingresos: number; ventas: number }>();
   const porPieza = new Map<string, Pieza & { ingresos: number; ventas: number }>();
+  // Who brings sales: manual referrers plus ?ref= / referral UTMs on the visit.
+  const porReferido = new Map<string, { referido: string; ingresos: number; ventas: number; auto: number }>();
+  const sumaReferido = (nombre: string, monto: number, auto: boolean) => {
+    const k = nombre.trim().toLowerCase();
+    const e = porReferido.get(k) ?? { referido: nombre.trim(), ingresos: 0, ventas: 0, auto: 0 };
+    e.ingresos += monto;
+    e.ventas++;
+    if (auto) e.auto++;
+    porReferido.set(k, e);
+  };
   for (const p of res.results) {
     if (p.visitor_id) {
       resumen.ligado += p.amount;
+      const r = referidoDeVisita(p);
+      if (r) sumaReferido(r, p.amount, true);
       continue;
     }
     const d = dec.get(p.id);
@@ -253,6 +293,7 @@ export async function reporteAtribucion(ctx: Ctx) {
       continue;
     }
     resumen.atribuido += p.amount;
+    if (d.referido) sumaReferido(d.referido, p.amount, false);
     const canal = d.channel ?? 'Sin canal';
     const c = porCanal.get(canal) ?? { canal, ingresos: 0, ventas: 0 };
     c.ingresos += p.amount;
@@ -270,6 +311,7 @@ export async function reporteAtribucion(ctx: Ctx) {
     resumen,
     porCanal: [...porCanal.values()].sort((a, b) => b.ingresos - a.ingresos),
     porPieza: [...porPieza.values()].map((p) => ({ ...p, ingresos: Math.round(p.ingresos) })).sort((a, b) => b.ingresos - a.ingresos),
+    porReferido: [...porReferido.values()].sort((a, b) => b.ingresos - a.ingresos),
   };
 }
 
@@ -367,16 +409,22 @@ export async function ventas(ctx: Ctx, bucket: string | null) {
   const res = await db
     .prepare(
       `SELECT p.id, p.ts, p.amount, p.currency, p.name, p.email, p.provider, p.customer_id, p.deal_id, p.visitor_id, p.matched_by,
-              s.source AS visit_source, s.channel AS visit_channel, s.utm_campaign AS visit_campaign
+              s.source AS visit_source, s.channel AS visit_channel, s.utm_campaign AS visit_campaign,
+              s.ref AS visit_ref, s.utm_source AS visit_utm_source, s.utm_medium AS visit_utm_medium
        FROM payments p LEFT JOIN sessions s ON s.site_id = p.site_id AND s.id = p.session_id
        WHERE p.site_id = ? AND p.kind = 'payment' AND p.ts >= ? AND p.ts < ? ${where}
        ORDER BY p.amount DESC LIMIT 300`,
     )
     .bind(site.id, range.from, range.to, ...(bucket ? [bucket] : []))
     .all<any>();
-  const [dec, cli] = await Promise.all([decisiones(db, site, res.results.filter((r) => !r.visitor_id)), clientes(db, site)]);
+  const [dec, cli, referidos] = await Promise.all([
+    decisiones(db, site, res.results.filter((r) => !r.visitor_id)),
+    clientes(db, site),
+    referidosConocidos(db, site),
+  ]);
   return {
     canales: CANALES,
+    referidos,
     total: res.results.reduce((a, r) => a + r.amount, 0),
     ventas: res.results.map((r) => {
       const d = dec.get(r.id);
@@ -388,6 +436,8 @@ export async function ventas(ctx: Ctx, bucket: string | null) {
         channel: d?.channel ?? null,
         pieces: d ? parsePiezas(d.pieces) : [],
         note: d?.note ?? null,
+        referido: d?.referido ?? null,
+        referido_auto: r.visitor_id ? referidoDeVisita({ ref: r.visit_ref, utm_source: r.visit_utm_source, utm_medium: r.visit_utm_medium }) : null,
         via: d?.via,
         client_key: d?.client_key,
       };

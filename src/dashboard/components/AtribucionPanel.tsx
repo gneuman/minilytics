@@ -57,6 +57,24 @@ export function AtribucionPanel({ onVerVentas }: { onVerVentas?: () => void }) {
         ))}
       </div>
 
+      {data.porReferido.length > 0 && (
+        <div className="mt-5">
+          <div className="mb-2 text-sm text-stone-500">Quién te refiere ventas</div>
+          <div className="grid gap-x-5 lg:grid-cols-2">
+            {data.porReferido.map((r) => (
+              <Fila
+                key={r.referido}
+                label={r.referido}
+                value={money(r.ingresos, true)}
+                sub={`${r.ventas} ${r.ventas === 1 ? 'venta' : 'ventas'}${r.auto ? ` · ${r.auto} por ?ref= o UTM` : ''}`}
+                pct={r.ingresos / Math.max(1, ...data.porReferido.map((x) => x.ingresos))}
+                color="bg-emerald-100"
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {(data.porCanal.length > 0 || data.porPieza.length > 0) && (
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <div>

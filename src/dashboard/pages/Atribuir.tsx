@@ -14,7 +14,7 @@ export function Atribuir({ siteId }: { siteId: string }) {
   const site = sites?.find((s) => s.id === siteId);
   const [tab, setTab] = useState<'pendientes' | 'hechas'>('pendientes');
   const [reload, setReload] = useState(0);
-  const { data, loading } = useApi<{ pendientes: number; canales: string[]; cobros: CobroAtribucion[] }>(
+  const { data, loading } = useApi<{ pendientes: number; canales: string[]; referidos: string[]; cobros: CobroAtribucion[] }>(
     `/api/sites/${siteId}/atribucion?estado=${tab}`,
     reload,
   );
@@ -55,6 +55,7 @@ export function Atribuir({ siteId }: { siteId: string }) {
             c={c}
             site={site}
             canales={data.canales}
+            referidos={data.referidos}
             open={open === c.id}
             onToggle={() => setOpen(open === c.id ? null : c.id)}
             onDone={() => {
@@ -76,6 +77,7 @@ function Cobro({
   c,
   site,
   canales,
+  referidos,
   open,
   onToggle,
   onDone,
@@ -83,6 +85,7 @@ function Cobro({
   c: CobroAtribucion;
   site?: Site;
   canales: string[];
+  referidos: string[];
   open: boolean;
   onToggle: () => void;
   onDone: () => void;
@@ -106,7 +109,12 @@ function Cobro({
                 <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-stone-600">No sé</span>
               ) : (
                 <>
-                  {c.channel && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-violet-700">{c.channel}</span>}
+                  {c.channel && (
+                    <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-violet-700">
+                      {c.channel}
+                      {c.referido ? ` · ${c.referido}` : ''}
+                    </span>
+                  )}
                   {c.pieces?.map((p) => (
                     <span key={p.ref} className="max-w-[260px] truncate rounded-md bg-orange-50 px-1.5 py-0.5 text-orange-700" title={p.titulo}>
                       {p.titulo}
@@ -122,14 +130,34 @@ function Cobro({
           <div className="text-xs text-stone-500">{open ? 'Cerrar' : hecha ? 'Cambiar' : 'Atribuir →'}</div>
         </div>
       </button>
-      {open && <Editor c={c} canales={canales} siteId={site?.id ?? ''} onDone={onDone} />}
+      {open && <Editor c={c} canales={canales} referidos={referidos} siteId={site?.id ?? ''} onDone={onDone} />}
     </div>
   );
 }
 
 const TIPO_CLAVE: Record<string, string> = { cliente: 'Cliente', deal: 'Deal HubSpot', email: 'Correo', empresa: 'Empresa' };
 
-export function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: string[]; siteId: string; onDone: () => void }) {
+/** Channels that ask who: the person who referred the sale, or where it came from. */
+const PREGUNTA_QUIEN: Record<string, { label: string; placeholder: string }> = {
+  Referido: { label: '¿Quién te refirió?', placeholder: 'Ej. Moshe Drezner' },
+  Otro: { label: '¿De dónde vino?', placeholder: 'Ej. directorio de proveedores, grupo de WhatsApp…' },
+  'Evento o plática': { label: '¿Qué evento o quién te invitó?', placeholder: 'Ej. plática en Canacintra' },
+};
+
+export function Editor({
+  c,
+  canales,
+  referidos = [],
+  siteId,
+  onDone,
+}: {
+  c: CobroAtribucion;
+  canales: string[];
+  referidos?: string[];
+  siteId: string;
+  onDone: () => void;
+}) {
+  const [referido, setReferido] = useState(c.referido ?? '');
   const { data: piezas } = useApi<(Pieza & { ts: number })[]>(`/api/sites/${siteId}/atribucion/piezas?antes=${c.ts}&dias=120`);
   const [canal, setCanal] = useState<string>(c.channel ?? '');
   const [elegidas, setElegidas] = useState<Pieza[]>(c.pieces ?? []);
@@ -162,7 +190,7 @@ export function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; can
     try {
       await api(`/api/sites/${siteId}/atribucion/${encodeURIComponent(c.id)}`, {
         method: 'PUT',
-        json: { status, channel: canal || null, pieces: elegidas, note: nota, claves },
+        json: { status, channel: canal || null, pieces: elegidas, note: nota, claves, referido: PREGUNTA_QUIEN[canal] ? referido.trim() || null : null },
       });
       onDone();
     } catch (e) {
@@ -196,6 +224,26 @@ export function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; can
           ))}
         </div>
       </div>
+
+      {PREGUNTA_QUIEN[canal] && (
+        <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3">
+          <label className="label">{PREGUNTA_QUIEN[canal].label}</label>
+          <input
+            className="input"
+            list={`referidos-${c.id}`}
+            placeholder={PREGUNTA_QUIEN[canal].placeholder}
+            value={referido}
+            onChange={(e) => setReferido(e.target.value)}
+            autoFocus
+          />
+          <datalist id={`referidos-${c.id}`}>
+            {referidos.map((r) => (
+              <option key={r} value={r} />
+            ))}
+          </datalist>
+          <p className="mt-1 text-xs text-stone-500">Así ves cuánto te genera cada persona. Si la venta llegó con ?ref= o una UTM de referido, se pone solo.</p>
+        </div>
+      )}
 
       <div>
         <div className="flex items-end justify-between gap-3">

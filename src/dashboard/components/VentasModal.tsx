@@ -16,7 +16,7 @@ export function VentasModal({ bucket, granularity, onClose, onChanged }: { bucke
   const [abierta, setAbierta] = useState<string | null>(null);
   const open = bucket !== undefined;
   const url = open ? `/api/sites/${site.id}/ventas?${qs({ ...q, filters: {} }, bucket ? { bucket } : {})}` : null;
-  const { data, loading } = useApi<{ canales: string[]; total: number; ventas: Venta[] }>(url, reload);
+  const { data, loading } = useApi<{ canales: string[]; referidos: string[]; total: number; ventas: Venta[] }>(url, reload);
   const money = (v: number, cur = site.currency) => fmtMoney(v, cur, currencyDecimals(cur));
 
   return (
@@ -55,6 +55,7 @@ export function VentasModal({ bucket, granularity, onClose, onChanged }: { bucke
               <Editor
                 c={v}
                 canales={data.canales}
+                referidos={data.referidos}
                 siteId={site.id}
                 onDone={() => {
                   setAbierta(null);
@@ -78,6 +79,7 @@ function Fuente({ v }: { v: Venta }) {
       <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-700" title={v.matched_by ? `Ligada por ${v.matched_by}` : undefined}>
         Visita · {v.visit_source ?? v.visit_channel ?? 'Directo'}
         {v.visit_campaign ? ` · ${v.visit_campaign}` : ''}
+        {v.referido_auto ? ` · referido por ${v.referido_auto}` : ''}
       </span>
     );
   }
@@ -86,7 +88,12 @@ function Fuente({ v }: { v: Venta }) {
   return (
     <>
       {v.via === 'cliente' && <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-700">Por cliente</span>}
-      {v.channel && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-violet-700">{v.channel}</span>}
+      {v.channel && (
+        <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-violet-700">
+          {v.channel}
+          {v.referido ? ` · ${v.referido}` : ''}
+        </span>
+      )}
       {v.pieces?.map((p) => (
         <span key={p.ref} className="max-w-[240px] truncate rounded-md bg-orange-50 px-1.5 py-0.5 text-orange-700" title={p.titulo}>
           {p.titulo}
