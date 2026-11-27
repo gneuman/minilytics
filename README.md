@@ -78,6 +78,25 @@ git stash pop
 npm run deploy
 ```
 
+### Deploy on every push (Cloudflare Git integration)
+
+Instead of running `npm run deploy` from your computer, Cloudflare can build and deploy each push to `main`:
+
+1. Cloudflare → Workers & Pages → **minilytics** → Settings → **Build** → connect your GitHub repo.
+2. Fill in:
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Root directory | `/` (leave empty) |
+| Build command | `npm run build` |
+| Deploy command | `npm run deploy:ci` |
+
+`deploy:ci` applies new database migrations (from `migrations/`) and then deploys, so you never run migrations by
+hand. Migrations that already ran are skipped. If the build fails at the migrations step with a permissions error,
+give the build's API token the **D1: Edit** permission (My Profile → API Tokens). Secrets such as `ADMIN_PASSWORD`
+stay in the Worker's Settings → Variables and Secrets; they don't go in these commands.
+
 ### What the free plan covers
 
 | Cloudflare free limit | What it means here |
