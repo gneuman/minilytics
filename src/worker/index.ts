@@ -14,7 +14,8 @@ import { collectBot, botStats } from './bots';
 import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
-import { seoDr, seoGasto, seoPosiciones, seoResumen, seoSerp, seoVolumen } from './seo-api';
+import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
+import { seoDr, seoGasto, seoPosiciones, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, syncRankingsAll } from './rankings';
 import { gastoDelMes } from './lib/dataforseo';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
@@ -60,6 +61,7 @@ app.get('/api/v1/seo/volumen', seoVolumen);
 app.get('/api/v1/seo/dr', seoDr);
 app.get('/api/v1/seo/posiciones', seoPosiciones);
 app.get('/api/v1/seo/gasto', seoGasto);
+app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
 // For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
 app.use('/api/v1/atribucion/*', requireApiKey);
 app.post('/api/v1/atribucion/preguntar', async (c) => c.json(await preguntar(c.env.DB, c.get('site'), Number(c.req.query('dias')) || 14)));
@@ -70,6 +72,12 @@ app.get('/api/v1/read/visitors/:vid', async (c) =>
   c.json(await visitorProfile(c.env.DB, c.get('site'), c.req.param('vid'))),
 );
 app.post('/api/v1/bots', bodyLimit({ maxSize: 4096, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
+
+// The referrer's own page (/r/<token>): their link and their results. Public by its token.
+app.get('/api/public/referidor/:token', async (c) => {
+  const r = await paginaReferidor(c.env.DB, c.req.param('token'));
+  return r ? c.json(r) : c.json({ error: 'not found' }, 404);
+});
 
 // ---------- login
 
@@ -377,7 +385,7 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
 app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
-    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -397,6 +405,27 @@ app.get('/api/sites/:id/atribucion/piezas', async (c) =>
 );
 // Sales of a chart bucket (?bucket=2026-11-17 with the dashboard's period) or of the whole period, with client LTV and source.
 app.get('/api/sites/:id/ventas', async (c) => c.json(await ventas(makeCtx(c), c.req.query('bucket') || null)));
+// Referrers: who brings business (all time), each with their code/link and private page.
+app.get('/api/sites/:id/referidores', requireAdmin, async (c) => c.json({ dominio: c.get('site').domain, ranking: await ranking(c.env.DB, c.get('site')) }));
+app.post('/api/sites/:id/referidores', requireAdmin, async (c) => {
+  const b = await c.req.json<{ name?: string; code?: string }>().catch(() => ({}) as { name?: string; code?: string });
+  const r = await crearReferidor(c.env.DB, c.get('site'), String(b.name ?? ''), b.code);
+  return 'error' in r ? c.json({ error: r.error }, 400) : c.json(r.referidor);
+});
+app.patch('/api/sites/:id/referidores/:rid', requireAdmin, async (c) => {
+  const b = await c.req.json<{ name?: string; code?: string }>().catch(() => ({}) as { name?: string; code?: string });
+  const code = b.code !== undefined ? slug(b.code) : undefined;
+  if (code === '') return c.json({ error: 'Clave vacía' }, 400);
+  await c.env.DB.prepare('UPDATE referrers SET name = COALESCE(?, name), code = COALESCE(?, code) WHERE id = ? AND site_id = ?')
+    .bind(b.name?.trim() || null, code ?? null, c.req.param('rid'), c.get('site').id)
+    .run()
+    .catch(() => null);
+  return c.json({ ok: true });
+});
+app.delete('/api/sites/:id/referidores/:rid', requireAdmin, async (c) => {
+  await c.env.DB.prepare('DELETE FROM referrers WHERE id = ? AND site_id = ?').bind(c.req.param('rid'), c.get('site').id).run();
+  return c.json({ ok: true });
+});
 app.get('/api/sites/:id/atribucion/reporte', async (c) => c.json(await reporteAtribucion(makeCtx(c))));
 app.put('/api/sites/:id/atribucion/:pid', async (c) => {
   const r = await guardarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), await c.req.json().catch(() => ({})));

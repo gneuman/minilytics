@@ -12,10 +12,12 @@ import { useApi } from '../lib/useApi';
 export function Atribuir({ siteId }: { siteId: string }) {
   const { data: sites } = useApi<Site[]>('/api/sites');
   const site = sites?.find((s) => s.id === siteId);
-  const [tab, setTab] = useState<'pendientes' | 'hechas'>('pendientes');
+  const [tab, setTab] = useState<'pendientes' | 'hechas' | 'referidores'>('pendientes');
+  // Several sales of the same client go together; open the client to see each one.
+  const [agrupar, setAgrupar] = useState(true);
   const [reload, setReload] = useState(0);
   const { data, loading } = useApi<{ pendientes: number; canales: string[]; referidos: string[]; cobros: CobroAtribucion[] }>(
-    `/api/sites/${siteId}/atribucion?estado=${tab}`,
+    tab === 'referidores' ? null : `/api/sites/${siteId}/atribucion?estado=${tab}&limit=500`,
     reload,
   );
   const [open, setOpen] = useState<string | null>(null);
@@ -46,28 +48,56 @@ export function Atribuir({ siteId }: { siteId: string }) {
         <button className={`tab ${tab === 'hechas' ? 'tab-active' : ''}`} onClick={() => setTab('hechas')}>
           Ya atribuidas
         </button>
+        <button className={`tab ${tab === 'referidores' ? 'tab-active' : ''}`} onClick={() => setTab('referidores')}>
+          Referidores
+        </button>
       </div>
 
       <div className={`space-y-3 ${loading ? 'opacity-60' : ''}`}>
-        {data?.cobros.map((c) => (
-          <Cobro
-            key={c.id}
-            c={c}
-            site={site}
-            canales={data.canales}
-            referidos={data.referidos}
-            open={open === c.id}
-            onToggle={() => setOpen(open === c.id ? null : c.id)}
-            onDone={() => {
-              setOpen(null);
-              setReload((r) => r + 1);
-            }}
-          />
-        ))}
-        {data && !data.cobros.length && (
+        {tab !== 'referidores' && data && data.cobros.length > 1 && (
+          <label className="flex items-center gap-2 text-sm text-stone-600">
+            <input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} /> Juntar las ventas de cada cliente
+          </label>
+        )}
+        {tab !== 'referidores' &&
+          data &&
+          (agrupar ? agruparPorCliente(data.cobros) : data.cobros.map((c) => ({ clave: c.id, nombre: '', cobros: [c] }))).map((g) =>
+            g.cobros.length === 1 ? (
+              <Cobro
+                key={g.clave}
+                c={g.cobros[0]}
+                site={site}
+                canales={data.canales}
+                referidos={data.referidos}
+                open={open === g.cobros[0].id}
+                onToggle={() => setOpen(open === g.cobros[0].id ? null : g.cobros[0].id)}
+                onDone={() => {
+                  setOpen(null);
+                  setReload((r) => r + 1);
+                }}
+              />
+            ) : (
+              <Grupo
+                key={g.clave}
+                nombre={g.nombre}
+                cobros={g.cobros}
+                site={site}
+                canales={data.canales}
+                referidos={data.referidos}
+                open={open}
+                setOpen={setOpen}
+                onDone={() => {
+                  setOpen(null);
+                  setReload((r) => r + 1);
+                }}
+              />
+            ),
+          )}
+        {tab === 'referidores' && <Referidores siteId={siteId} />}
+        {tab !== 'referidores' && data && !data.cobros.length && (
           <div className="card p-10 text-center text-stone-500">{tab === 'pendientes' ? 'No hay ventas por atribuir. 🎉' : 'Aún no atribuyes ninguna venta.'}</div>
         )}
-        {!data && <div className="card h-24 animate-pulse bg-stone-50" />}
+        {tab !== 'referidores' && !data && <div className="card h-24 animate-pulse bg-stone-50" />}
       </div>
     </div>
   );
@@ -338,6 +368,198 @@ export function LtvLinea({ cliente, currency }: { cliente: Cliente; currency: st
     <div className="text-xs text-emerald-700">
       LTV {fmtMoney(cliente.ltv, currency, currencyDecimals(currency))} · {cliente.ventas} {cliente.ventas === 1 ? 'venta' : 'ventas'} desde{' '}
       {new Date(cliente.desde).toLocaleDateString('es-MX', { month: 'short', year: 'numeric' })}
+    </div>
+  );
+}
+
+/** Sales grouped by client (same client = same LTV group), biggest total first. */
+function agruparPorCliente(cobros: CobroAtribucion[]) {
+  const grupos = new Map<string, { clave: string; nombre: string; cobros: CobroAtribucion[]; total: number }>();
+  for (const c of cobros) {
+    const nombre = c.cliente?.nombre || c.name || c.email || 'Sin nombre';
+    const clave = nombre.toLowerCase();
+    const g = grupos.get(clave) ?? { clave, nombre, cobros: [], total: 0 };
+    g.cobros.push(c);
+    g.total += c.amount;
+    grupos.set(clave, g);
+  }
+  return [...grupos.values()].sort((a, b) => b.total - a.total);
+}
+
+function Grupo({
+  nombre,
+  cobros,
+  site,
+  canales,
+  referidos,
+  open,
+  setOpen,
+  onDone,
+}: {
+  nombre: string;
+  cobros: CobroAtribucion[];
+  site?: Site;
+  canales: string[];
+  referidos: string[];
+  open: string | null;
+  setOpen: (id: string | null) => void;
+  onDone: () => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const cur = cobros[0].currency;
+  const total = cobros.reduce((a, c) => a + c.amount, 0);
+  const primero = cobros[0];
+  return (
+    <div className="card overflow-hidden">
+      <button className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-stone-50" onClick={() => setAbierto((a) => !a)}>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">
+            {nombre} <span className="ml-1 rounded-md bg-stone-100 px-1.5 py-0.5 text-xs font-normal text-stone-600">{cobros.length} ventas</span>
+          </div>
+          {primero.cliente && <LtvLinea cliente={primero.cliente} currency={cur} />}
+        </div>
+        <div className="text-right">
+          <div className="font-semibold tabular-nums">{fmtMoney(total, cur, currencyDecimals(cur))}</div>
+          <div className="text-xs text-stone-500">{abierto ? 'Cerrar' : 'Ver cada una →'}</div>
+        </div>
+      </button>
+      {abierto && (
+        <div className="space-y-2 border-t border-stone-100 bg-stone-50/40 p-3">
+          {!primero.status && (
+            <button className="btn-dark w-full" onClick={() => setOpen(open === 'g:' + primero.id ? null : 'g:' + primero.id)}>
+              Atribuir todo el cliente
+            </button>
+          )}
+          {open === 'g:' + primero.id && <Editor c={primero} canales={canales} referidos={referidos} siteId={site?.id ?? ''} onDone={onDone} />}
+          {cobros.map((c) => (
+            <Cobro
+              key={c.id}
+              c={c}
+              site={site}
+              canales={canales}
+              referidos={referidos}
+              open={open === c.id}
+              onToggle={() => setOpen(open === c.id ? null : c.id)}
+              onDone={onDone}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface FilaRanking {
+  referidor: { id: string; name: string; code: string; token: string } | null;
+  nombre: string;
+  codigo: string;
+  ventas: number;
+  ingresos: number;
+  clientes: number;
+  ultima: number | null;
+}
+
+/** Who brings business: ranking by money and clients, with each referrer's link and private page. */
+function Referidores({ siteId }: { siteId: string }) {
+  const [reload, setReload] = useState(0);
+  const { data: sites } = useApi<Site[]>('/api/sites');
+  const site = sites?.find((x) => x.id === siteId);
+  const { data } = useApi<{ dominio: string; ranking: FilaRanking[] }>(`/api/sites/${siteId}/referidores`, reload);
+  const [nombre, setNombre] = useState('');
+  const [error, setError] = useState('');
+  const [copiado, setCopiado] = useState('');
+  const cur = site?.currency ?? 'MXN';
+  const money = (v: number) => fmtMoney(v, cur, currencyDecimals(cur));
+
+  async function alta(n: string, code?: string) {
+    setError('');
+    try {
+      await api(`/api/sites/${siteId}/referidores`, { method: 'POST', json: { name: n, code } });
+      setNombre('');
+      setReload((r) => r + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function baja(id: string) {
+    if (!confirm('¿Quitar a este referidor? Sus ventas siguen contando por su nombre.')) return;
+    await api(`/api/sites/${siteId}/referidores/${id}`, { method: 'DELETE' });
+    setReload((r) => r + 1);
+  }
+  const copiar = (texto: string) => {
+    navigator.clipboard.writeText(texto);
+    setCopiado(texto);
+    setTimeout(() => setCopiado(''), 1500);
+  };
+  const max = Math.max(1, ...(data?.ranking ?? []).map((f) => f.ingresos));
+
+  return (
+    <div className="space-y-4">
+      <form
+        className="card flex flex-wrap items-end gap-3 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (nombre.trim()) alta(nombre);
+        }}
+      >
+        <div className="min-w-[240px] flex-1">
+          <label className="label">Nuevo referidor</label>
+          <input className="input" placeholder="Ej. Moshe Drezner" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        </div>
+        <button className="btn-dark" disabled={!nombre.trim()}>
+          Darle su liga
+        </button>
+        {error && <p className="w-full text-sm text-red-600">{error}</p>}
+        <p className="w-full text-xs text-stone-500">
+          Cada referidor recibe su liga (<code>?ref=su-clave</code>) y una página privada donde ve cuántos clientes y cuánto dinero te ha traído. Las
+          ventas cuentan si llegan por su liga o si las atribuyes a su nombre.
+        </p>
+      </form>
+
+      {data?.ranking.map((f, i) => {
+        const liga = `https://${data.dominio}/?ref=${f.codigo}`;
+        const privada = f.referidor ? `${window.location.origin}/r/${f.referidor.token}` : null;
+        return (
+          <div key={f.referidor?.id ?? f.codigo} className="card relative overflow-hidden p-4">
+            <div className="absolute inset-y-0 left-0 bg-emerald-50" style={{ width: `${(f.ingresos / max) * 100}%` }} />
+            <div className="relative flex flex-wrap items-start gap-4">
+              <div className="w-6 pt-0.5 text-sm font-semibold text-stone-400">{i + 1}</div>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">
+                  {f.nombre}
+                  {!f.referidor && <span className="ml-2 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-normal text-amber-700">sin registrar</span>}
+                </div>
+                <div className="text-xs text-stone-500">
+                  {f.clientes} {f.clientes === 1 ? 'cliente' : 'clientes'} · {f.ventas} {f.ventas === 1 ? 'venta' : 'ventas'}
+                  {f.ultima ? ` · la última el ${new Date(f.ultima).toLocaleDateString('es-MX')}` : ''}
+                </div>
+                {f.referidor ? (
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                    <button className="btn px-2 py-1 text-xs" onClick={() => copiar(liga)}>
+                      {copiado === liga ? '¡Copiada!' : 'Copiar su liga'}
+                    </button>
+                    {privada && (
+                      <button className="btn px-2 py-1 text-xs" onClick={() => copiar(privada)}>
+                        {copiado === privada ? '¡Copiada!' : 'Copiar su página privada'}
+                      </button>
+                    )}
+                    <span className="self-center font-mono text-stone-500">{liga}</span>
+                    <button className="ml-auto text-stone-400 hover:text-red-600" onClick={() => baja(f.referidor!.id)}>
+                      Quitar
+                    </button>
+                  </div>
+                ) : (
+                  <button className="btn mt-2 px-2 py-1 text-xs" onClick={() => alta(f.nombre)}>
+                    Registrarlo y darle su liga
+                  </button>
+                )}
+              </div>
+              <div className="text-right text-lg font-semibold tabular-nums">{money(f.ingresos)}</div>
+            </div>
+          </div>
+        );
+      })}
+      {data && !data.ranking.length && <div className="card p-8 text-center text-sm text-stone-500">Aún nadie te ha referido una venta.</div>}
     </div>
   );
 }

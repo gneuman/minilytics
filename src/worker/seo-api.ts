@@ -88,3 +88,43 @@ export async function seoDr(c: Context<AppEnv>) {
 
 export const seoPosiciones = async (c: Context<AppEnv>) => c.json(await posiciones(c.env, c.get('site')));
 export const seoGasto = async (c: Context<AppEnv>) => c.json(await gastoDelMes(c.env));
+
+/**
+ * Weekly SEO report of every site in one call (for the Monday flow in n8n). Only a key of one of
+ * the admin's own sites can read it: a client site's key gets 403.
+ */
+export async function seoReporteTodos(c: Context<AppEnv>) {
+  if (c.get('site').client_id) return c.json({ error: 'Solo con la llave de un sitio propio' }, 403);
+  const { DB } = c.env;
+  const sites = await DB.prepare(
+    'SELECT s.*, cl.name AS cliente, cl.email AS cliente_email FROM sites s LEFT JOIN clients cl ON cl.id = s.client_id ORDER BY s.client_id IS NOT NULL, s.name',
+  ).all<any>();
+  const dias = Math.min(90, Math.max(7, Number(c.req.query('dias')) || 7));
+  const out = [];
+  for (const site of sites.results) {
+    const range = resolveRange({ period: dias === 7 ? '7d' : '30d' }, site.timezone, site.created_at);
+    const [res, top, pos] = await Promise.all([seoSummary(c.env, site, range), gscTop(c.env, site, range, 'query'), posiciones(c.env, site)]);
+    const g = res.gsc;
+    const cambio = (r: { clicks: number; prevClicks: number }) => r.clicks - r.prevClicks;
+    const conMovimiento = top.rows.filter((r) => r.clicks || r.prevClicks);
+    out.push({
+      sitio: { id: site.id, nombre: site.name, dominio: site.domain },
+      cliente: site.client_id ? { nombre: site.cliente, correo: site.cliente_email } : null,
+      searchConsole: g.lastDate ? { actual: g.current, anterior: g.previous, datosHasta: g.lastDate } : null,
+      subieron: [...conMovimiento].sort((a, b) => cambio(b) - cambio(a)).filter((r) => cambio(r) > 0).slice(0, 3).map((r) => ({ busqueda: r.key, clics: r.clicks, antes: r.prevClicks })),
+      bajaron: [...conMovimiento].sort((a, b) => cambio(a) - cambio(b)).filter((r) => cambio(r) < 0).slice(0, 3).map((r) => ({ busqueda: r.key, clics: r.clicks, antes: r.prevClicks })),
+      dr: res.dr.dr4 ?? res.dr.dr3 ? { dr4: res.dr.dr4, dr3: res.dr.dr3, antes: res.dr.dr4Before } : null,
+      posiciones: pos.fecha
+        ? {
+            fecha: pos.fecha,
+            top3: pos.busquedas.filter((b) => b.posicion && b.posicion <= 3).length,
+            top10: pos.busquedas.filter((b) => b.posicion && b.posicion <= 10).length,
+            subieron: pos.busquedas.filter((b) => b.antes != null && b.posicion != null && b.posicion < b.antes).length,
+            bajaron: pos.busquedas.filter((b) => b.antes != null && b.posicion != null && b.posicion > b.antes).length,
+          }
+        : null,
+      dashboard: `${new URL(c.req.url).origin}/site/${site.id}`,
+    });
+  }
+  return c.json({ dias, sitios: out });
+}
