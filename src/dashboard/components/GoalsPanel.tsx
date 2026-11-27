@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { navigate } from '../App';
+import { useEsAdmin } from '../lib/yo';
 import { api, qs, type BreakdownRow } from '../lib/api';
 import { useDash } from '../lib/context';
 import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtNumber, fmtPct, shortId } from '../lib/format';
@@ -290,6 +292,7 @@ const MATCH_KEYS: Record<string, string> = {
 function Journey({ search }: { search: string }) {
   const { site, q, reloadKey, money, openVisitor } = useDash();
   const t = useT();
+  const esAdmin = useEsAdmin();
   const [all, setAll] = useState(false);
   const [version, setVersion] = useState(0);
   const [rematch, setRematch] = useState<string | null>(null);
@@ -374,7 +377,19 @@ function Journey({ search }: { search: string }) {
                   />
                 </td>
                 <td className="py-4">
-                  {r.session_id ? (
+                  {r.manual ? (
+                    <div>
+                      {r.manual.status === 'unknown' ? (
+                        <span className="text-stone-500">No sé</span>
+                      ) : (
+                        <div>
+                          {r.manual.channel ?? 'Piezas de contenido'}
+                          {r.manual.referido ? ` · ${r.manual.referido}` : ''}
+                        </div>
+                      )}
+                      <div className="text-xs text-stone-400">{r.manual.via === 'cliente' ? 'A mano, por cliente' : 'A mano'}</div>
+                    </div>
+                  ) : r.session_id ? (
                     <div className="flex items-center gap-2">
                       <SourceIcon source={r.source} domain={r.referrer_domain} />
                       <div>
@@ -388,9 +403,16 @@ function Journey({ search }: { search: string }) {
                       </div>
                     </div>
                   ) : (
-                    <span className="text-stone-400" title={t('goals.journey.notAttributedHint')}>
-                      {t('goals.journey.notAttributed')}
-                    </span>
+                    <div>
+                      <span className="text-stone-400" title={t('goals.journey.notAttributedHint')}>
+                        {t('goals.journey.notAttributed')}
+                      </span>
+                      {esAdmin && (
+                        <button className="block text-xs text-stone-500 underline-offset-2 hover:underline" onClick={() => navigate(`/site/${site.id}/atribuir`)}>
+                          Poner fuente →
+                        </button>
+                      )}
+                    </div>
                   )}
                 </td>
                 <td className="py-4 font-medium">{money(r.amount)}</td>
@@ -411,6 +433,7 @@ function Journey({ search }: { search: string }) {
 function Users({ search }: { search: string }) {
   const { site, q, reloadKey, money, openVisitor } = useDash();
   const t = useT();
+  const esAdmin = useEsAdmin();
   const [all, setAll] = useState(false);
   const { data } = useApi<any[]>(`/api/sites/${site.id}/visitors?${qs(q)}`, reloadKey);
   if (!data) return <div className="h-40 animate-pulse" />;

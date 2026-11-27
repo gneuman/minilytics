@@ -347,7 +347,7 @@ export function Editor({
       <div className="flex flex-wrap justify-end gap-2">
         {c.status && (
           <button className="btn mr-auto" onClick={quitar}>
-            {c.via === 'cliente' ? 'Quitar la regla del cliente' : 'Regresar a por atribuir'}
+            {c.via === 'cliente' ? 'Quitar la regla del cliente' : 'visitor_id' in c && c.visitor_id ? 'Usar otra vez la visita' : 'Regresar a por atribuir'}
           </button>
         )}
         <button className="btn" onClick={() => guardar('unknown')} disabled={saving}>

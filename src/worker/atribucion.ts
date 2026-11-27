@@ -3,6 +3,9 @@
  * only a company name) wait in a "Por atribuir" list. Someone picks the channel and the content
  * pieces (D100 posts and newsletters, stored as `cambio` events with a `ref`) the sale came from.
  * Revenue is split equally between the chosen pieces.
+ *
+ * A manual decision also wins over a sale linked to a visit: the visit is a guess (the last
+ * thing the buyer did on the site), and the person who knows the client can correct it.
  */
 import type { Site } from './env';
 import type { Ctx } from './stats';
@@ -156,7 +159,7 @@ export async function listaAtribucion(db: D1Database, site: Site, estado: string
     return { ...base, cobros: res.results.map((r) => ({ ...r, claves: clientKeys(r), cliente: cli.get(r.id) ?? null })) };
   }
   const res = await db
-    .prepare(`SELECT ${cols} FROM payments p WHERE p.site_id = ? AND p.kind = 'payment' AND p.visitor_id IS NULL ORDER BY p.ts DESC LIMIT 2000`)
+    .prepare(`SELECT ${cols} FROM payments p WHERE p.site_id = ? AND p.kind = 'payment' ORDER BY p.ts DESC LIMIT 2000`)
     .bind(site.id)
     .all<any>();
   const [dec, cli] = await Promise.all([decisiones(db, site, res.results), clientes(db, site)]);
@@ -260,8 +263,7 @@ export async function reporteAtribucion(ctx: Ctx) {
     )
     .bind(site.id, range.from, range.to)
     .all<PayRow & { amount: number; visitor_id: string | null; ref: string | null; utm_source: string | null; utm_medium: string | null }>();
-  const sinVisita = res.results.filter((p) => !p.visitor_id);
-  const dec = await decisiones(db, site, sinVisita);
+  const dec = await decisiones(db, site, res.results);
   const resumen = { ligado: 0, atribuido: 0, desconocido: 0, pendiente: 0, pendientes: 0 };
   const porCanal = new Map<string, { canal: string; ingresos: number; ventas: number }>();
   const porPieza = new Map<string, Pieza & { ingresos: number; ventas: number }>();
@@ -276,13 +278,14 @@ export async function reporteAtribucion(ctx: Ctx) {
     porReferido.set(k, e);
   };
   for (const p of res.results) {
-    if (p.visitor_id) {
+    const d = dec.get(p.id);
+    // Linked to a visit and nobody corrected it: the visit says where it came from.
+    if (p.visitor_id && !d) {
       resumen.ligado += p.amount;
       const r = referidoDeVisita(p);
       if (r) sumaReferido(r, p.amount, true);
       continue;
     }
-    const d = dec.get(p.id);
     if (!d) {
       resumen.pendiente += p.amount;
       resumen.pendientes++;
@@ -418,7 +421,7 @@ export async function ventas(ctx: Ctx, bucket: string | null) {
     .bind(site.id, range.from, range.to, ...(bucket ? [bucket] : []))
     .all<any>();
   const [dec, cli, referidos] = await Promise.all([
-    decisiones(db, site, res.results.filter((r) => !r.visitor_id)),
+    decisiones(db, site, res.results),
     clientes(db, site),
     referidosConocidos(db, site),
   ]);
