@@ -70,7 +70,7 @@ interface Decision {
 }
 
 /** The decision that applies to a payment: its own, else the first matching client rule. */
-async function decisiones(db: D1Database, site: Site, pays: PayRow[]) {
+export async function decisiones(db: D1Database, site: Site, pays: PayRow[]) {
   const [own, rules] = await db.batch([
     db.prepare('SELECT payment_id, status, channel, pieces, note, referido, decided_at FROM payment_attribution WHERE site_id = ?').bind(site.id),
     db.prepare('SELECT client_key, status, channel, pieces, note, referido, decided_at FROM client_attribution WHERE site_id = ?').bind(site.id),

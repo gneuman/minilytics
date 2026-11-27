@@ -281,3 +281,7 @@ Console, Ahrefs or DataForSEO directly. Same `Authorization: Bearer <site api ke
 DataForSEO needs `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` as **Secrets in Runtime** variables
 (not Build). `DATAFORSEO_MONTHLY_BUDGET` (USD, default 20) caps the month: past it, paid calls answer
 429. Without credentials they answer 503 and the free parts keep working.
+
+`GET /api/v1/seo/reporte-todos?dias=7` returns the weekly SEO summary of **every** site (clicks and
+impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the
+Monday report. Only the key of one of the admin's own sites can read it; a client site's key gets 403.

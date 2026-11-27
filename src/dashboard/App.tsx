@@ -3,6 +3,7 @@ import { api } from './lib/api';
 import { YoContext, type Yo } from './lib/yo';
 import { Atribuir } from './pages/Atribuir';
 import { Clientes } from './pages/Clientes';
+import { Referidor } from './pages/Referidor';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { Settings } from './pages/Settings';
@@ -44,6 +45,9 @@ export function App() {
     return () => window.removeEventListener('ml:logout', out);
   }, []);
 
+  // A referrer's private page needs no login.
+  const ref = /^\/r\/([\w-]+)\/?$/.exec(path);
+  if (ref) return <Referidor token={ref[1]} />;
   if (auth === null) return null;
   if (!auth) return <Login onLogin={cargar} />;
   return (
