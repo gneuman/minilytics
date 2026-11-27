@@ -35,3 +35,13 @@ describe('clientKeys', () => {
     expect(clientKeys({ id: 'x', customer_id: null, deal_id: null, email: null, name: 'nick@x.com' })).toEqual([]);
   });
 });
+
+import { referidoDeVisita } from '../src/worker/atribucion';
+
+describe('referidoDeVisita', () => {
+  it('takes ?ref= first, then utm_source when the medium is a referral', () => {
+    expect(referidoDeVisita({ ref: 'moshe', utm_source: 'x', utm_medium: 'referral' })).toBe('moshe');
+    expect(referidoDeVisita({ ref: null, utm_source: 'Moshe Drezner', utm_medium: 'referido' })).toBe('Moshe Drezner');
+    expect(referidoDeVisita({ ref: null, utm_source: 'linkedin', utm_medium: 'social' })).toBeNull();
+  });
+});
