@@ -453,26 +453,33 @@ export async function handlePaymentApi(c: Context<AppEnv>) {
   const currency = (str(b.currency) ?? site.currency).toUpperCase();
   const minor = Math.round((b.amount as number) * 10 ** currencyDecimals(currency));
   const refunded = b.refunded === true;
-  const res = await recordPayment(c.env.DB, site, {
-    id: `${site.id}:${b.transaction_id}${refunded ? ':refund' : ''}`,
-    provider: 'api',
-    ts: typeof b.timestamp === 'string' ? Date.parse(b.timestamp) || Date.now() : Date.now(),
-    amount: refunded ? -Math.abs(minor) : minor,
-    kind: refunded ? 'refund' : 'payment',
-    currency,
-    visitorId: str(b.visitor_id),
-    sessionId: str(b.session_id),
-    customerId: str(b.customer_id),
-    email: str(b.email)?.toLowerCase() ?? null,
-    name: str(b.name),
-    renewal: b.renewal === true,
-  });
+  const id = `${site.id}:${b.transaction_id}${refunded ? ':refund' : ''}`;
+  // Sent again (the daily money flow re-sends 60 days): don't look for the visitor again, that reads a lot.
+  const ya = await c.env.DB.prepare('SELECT visitor_id, session_id FROM payments WHERE id = ?')
+    .bind(id)
+    .first<{ visitor_id: string | null; session_id: string | null }>();
+  const res = ya
+    ? { visitorId: ya.visitor_id, sessionId: ya.session_id }
+    : await recordPayment(c.env.DB, site, {
+        id,
+        provider: 'api',
+        ts: typeof b.timestamp === 'string' ? Date.parse(b.timestamp) || Date.now() : Date.now(),
+        amount: refunded ? -Math.abs(minor) : minor,
+        kind: refunded ? 'refund' : 'payment',
+        currency,
+        visitorId: str(b.visitor_id),
+        sessionId: str(b.session_id),
+        customerId: str(b.customer_id),
+        email: str(b.email)?.toLowerCase() ?? null,
+        name: str(b.name),
+        renewal: b.renewal === true,
+      });
   // Sent again (e.g. the daily money flow re-sends recent payments): fill identifiers it didn't have.
   await c.env.DB.prepare(
     `UPDATE payments SET customer_id = COALESCE(customer_id, ?), email = COALESCE(email, ?), name = COALESCE(name, ?), deal_id = COALESCE(deal_id, ?)
      WHERE id = ?`,
   )
-    .bind(str(b.customer_id), str(b.email)?.toLowerCase() ?? null, str(b.name), str(b.deal_id), `${site.id}:${b.transaction_id}${refunded ? ':refund' : ''}`)
+    .bind(str(b.customer_id), str(b.email)?.toLowerCase() ?? null, str(b.name), str(b.deal_id), id)
     .run();
   return c.json({ ok: true, attributed: !!res.sessionId, visitor_id: res.visitorId });
 }
