@@ -11,6 +11,11 @@ export interface Env {
   GSC_SERVICE_ACCOUNT?: string;
   /** Optional: Ahrefs API v3 key for the free Domain Rating endpoint (`wrangler secret put AHREFS_API_KEY`). */
   AHREFS_API_KEY?: string;
+  /** Optional: DataForSEO API login and password (secrets). Only Minilytics talks to DataForSEO. */
+  DATAFORSEO_LOGIN?: string;
+  DATAFORSEO_PASSWORD?: string;
+  /** Optional: monthly DataForSEO spend cap in USD (default 20). */
+  DATAFORSEO_MONTHLY_BUDGET?: string;
 }
 
 export interface Site {

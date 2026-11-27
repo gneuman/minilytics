@@ -262,3 +262,22 @@ curl -X POST https://minilytics.gneuman.workers.dev/api/v1/payments \
 | `400` | `{"error":"..."}` | Bad input (missing required field, unknown `dim`). |
 | `401` | `{"error":"invalid api key"}` | Missing or wrong Bearer key. |
 | `404` | `{"error":"..."}` | Visitor not found / unknown route under `/api`. |
+
+## SEO: the single source (`/api/v1/seo/*`)
+
+Agents (the daily SEO, Grok, n8n, the prospect file) read SEO **only from here**: never from Search
+Console, Ahrefs or DataForSEO directly. Same `Authorization: Bearer <site api key>`. Add
+`x-quien: simon` (or `?quien=`) so the spend report says who asked.
+
+| Call | What you get | Cost |
+|---|---|---|
+| `GET /api/v1/seo/resumen?period=30d` | Search Console (clicks, impressions, CTR, position vs previous period, top 50 searches and pages), Domain Rating DR4/DR3 with history, weekly Google positions. `&series=1` adds the daily series; `&limite=N` changes the top size. | free |
+| `GET /api/v1/seo/serp?q=<search>&profundidad=20` | Google México organic results + "people also ask". | DataForSEO, cached 7 days |
+| `POST /api/v1/seo/volumen` `{"keywords":["…"]}` | Monthly search volume in Mexico, CPC and competition. Only keywords not cached in the last 30 days are paid. | DataForSEO, cached 30 days |
+| `GET /api/v1/seo/dr?dominio=empresa.com` | DR4 and DR3 of any domain (prospects). Show "Domain Rating by Ahrefs" next to it. | free, cached 7 days |
+| `GET /api/v1/seo/posiciones` | Latest weekly position per search (Mondays) and the one before. | (paid by the Monday cron) |
+| `GET /api/v1/seo/gasto` | DataForSEO spend this month, budget, calls served from cache, by caller. | free |
+
+DataForSEO needs `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` as **Secrets in Runtime** variables
+(not Build). `DATAFORSEO_MONTHLY_BUDGET` (USD, default 20) caps the month: past it, paid calls answer
+429. Without credentials they answer 503 and the free parts keep working.
