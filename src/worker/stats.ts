@@ -4,6 +4,7 @@ import { bucketLabels, bucketSql, resolveRange, tzOffset, type Range } from './l
 import { cambiosPorBucket, impacto, listaCambios, type CambioDbRow, type CambioRow } from './lib/cambios';
 import { normalizePath } from './collect';
 import { currencyDecimals } from './payments';
+import { decisiones } from './atribucion';
 
 /** Filters that live on the session row (clicking a row in the dashboard adds one of these). */
 const SESSION_FILTERS = [
@@ -401,6 +402,7 @@ export async function customers(ctx: Ctx) {
   const res = await db
     .prepare(
       `SELECT p.id, p.ts, p.amount, p.currency, p.renewal, p.matched_by, p.email AS pay_email, p.name AS pay_name, p.visitor_id, p.session_id,
+              p.customer_id, p.deal_id,
               v.first_seen, v.name, v.email, v.user_id,
               s.source, s.channel, s.referrer_domain, s.utm_campaign, s.ref, s.country, s.city, s.device, s.os, s.browser, s.entry_page,
               (SELECT COUNT(*) FROM sessions s2 WHERE s2.site_id = p.site_id AND s2.visitor_id = p.visitor_id AND s2.started_at <= p.ts) AS visits
@@ -411,8 +413,13 @@ export async function customers(ctx: Ctx) {
        ORDER BY p.ts DESC LIMIT 200`,
     )
     .bind(site.id, range.from, range.to, ...f.params)
-    .all();
-  return res.results;
+    .all<any>();
+  // The source set by hand (Por atribuir) wins over the visit, as everywhere else.
+  const dec = await decisiones(db, site, res.results.map((r) => ({ id: r.id, customer_id: r.customer_id, deal_id: r.deal_id, email: r.pay_email, name: r.pay_name })));
+  return res.results.map((r) => {
+    const d = dec.get(r.id);
+    return { ...r, manual: d ? { status: d.status, channel: d.channel, referido: d.referido, via: d.via } : null };
+  });
 }
 
 /** Recent visitors in the period (the "Users" tab). */
