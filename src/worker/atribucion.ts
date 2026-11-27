@@ -33,8 +33,65 @@ export interface Pieza {
   link: string | null;
 }
 
+/** SQL: the client identifiers of payment `p` (NULL parts drop out of the IN list). Mirrors clientKeys(). */
+const CLAVES_SQL = `('cliente:' || p.customer_id, 'deal:' || p.deal_id, 'email:' || p.email,
+  CASE WHEN p.name IS NOT NULL AND instr(p.name, '@') = 0 THEN 'empresa:' || lower(trim(p.name)) END)`;
+
 const PENDIENTE = `p.kind = 'payment' AND p.visitor_id IS NULL
-  AND NOT EXISTS (SELECT 1 FROM payment_attribution a WHERE a.site_id = p.site_id AND a.payment_id = p.id)`;
+  AND NOT EXISTS (SELECT 1 FROM payment_attribution a WHERE a.site_id = p.site_id AND a.payment_id = p.id)
+  AND NOT EXISTS (SELECT 1 FROM client_attribution ca WHERE ca.site_id = p.site_id AND ca.client_key IN ${CLAVES_SQL})`;
+
+interface PayRow {
+  id: string;
+  customer_id: string | null;
+  deal_id: string | null;
+  email: string | null;
+  name: string | null;
+}
+
+/** A payment's client identifiers, strongest first: client id, HubSpot deal, email, company name. */
+export function clientKeys(p: PayRow): { key: string; label: string }[] {
+  const out: { key: string; label: string }[] = [];
+  if (p.customer_id) out.push({ key: `cliente:${p.customer_id}`, label: p.customer_id });
+  if (p.deal_id) out.push({ key: `deal:${p.deal_id}`, label: p.deal_id });
+  if (p.email) out.push({ key: `email:${p.email.toLowerCase()}`, label: p.email.toLowerCase() });
+  if (p.name && !p.name.includes('@')) out.push({ key: `empresa:${p.name.trim().toLowerCase()}`, label: p.name.trim() });
+  return out;
+}
+
+interface Decision {
+  status: string;
+  channel: string | null;
+  pieces: string;
+  note: string | null;
+  decided_at: number;
+}
+
+/** The decision that applies to a payment: its own, else the first matching client rule. */
+async function decisiones(db: D1Database, site: Site, pays: PayRow[]) {
+  const [own, rules] = await db.batch([
+    db.prepare('SELECT payment_id, status, channel, pieces, note, decided_at FROM payment_attribution WHERE site_id = ?').bind(site.id),
+    db.prepare('SELECT client_key, status, channel, pieces, note, decided_at FROM client_attribution WHERE site_id = ?').bind(site.id),
+  ]);
+  const byPay = new Map((own.results as (Decision & { payment_id: string })[]).map((r) => [r.payment_id, r]));
+  const byKey = new Map((rules.results as (Decision & { client_key: string })[]).map((r) => [r.client_key, r]));
+  const out = new Map<string, Decision & { via: 'venta' | 'cliente'; client_key?: string }>();
+  for (const p of pays) {
+    const d = byPay.get(p.id);
+    if (d) {
+      out.set(p.id, { ...d, via: 'venta' });
+      continue;
+    }
+    for (const k of clientKeys(p)) {
+      const r = byKey.get(k.key);
+      if (r) {
+        out.set(p.id, { ...r, via: 'cliente', client_key: k.key });
+        break;
+      }
+    }
+  }
+  return out;
+}
 
 const s = (v: unknown, max = 300) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
@@ -61,25 +118,30 @@ function parsePiezas(json: string | null): Pieza[] {
 
 /** Payments waiting for attribution (estado=pendientes) or already decided (estado=hechas). */
 export async function listaAtribucion(db: D1Database, site: Site, estado: string, limit = 100) {
-  const hechas = estado === 'hechas';
-  const res = await db
-    .prepare(
-      hechas
-        ? `SELECT p.id, p.ts, p.amount, p.currency, p.name, p.email, p.provider,
-                  a.status, a.channel, a.pieces, a.note, a.decided_at
-           FROM payments p JOIN payment_attribution a ON a.site_id = p.site_id AND a.payment_id = p.id
-           WHERE p.site_id = ? ORDER BY a.decided_at DESC LIMIT ?`
-        : `SELECT p.id, p.ts, p.amount, p.currency, p.name, p.email, p.provider FROM payments p
-           WHERE p.site_id = ? AND ${PENDIENTE} ORDER BY p.ts DESC LIMIT ?`,
-    )
-    .bind(site.id, Math.min(500, limit))
-    .all<any>();
   const total = await db.prepare(`SELECT COUNT(*) AS n FROM payments p WHERE p.site_id = ? AND ${PENDIENTE}`).bind(site.id).first<{ n: number }>();
-  return {
-    pendientes: total?.n ?? 0,
-    canales: CANALES,
-    cobros: res.results.map((r) => ({ ...r, pieces: hechas ? parsePiezas(r.pieces) : undefined })),
-  };
+  const base = { pendientes: total?.n ?? 0, canales: CANALES };
+  const cols = 'p.id, p.ts, p.amount, p.currency, p.name, p.email, p.provider, p.customer_id, p.deal_id';
+  if (estado !== 'hechas') {
+    const res = await db
+      .prepare(`SELECT ${cols} FROM payments p WHERE p.site_id = ? AND ${PENDIENTE} ORDER BY p.ts DESC LIMIT ?`)
+      .bind(site.id, Math.min(500, limit))
+      .all<any>();
+    return { ...base, cobros: res.results.map((r) => ({ ...r, claves: clientKeys(r) })) };
+  }
+  const res = await db
+    .prepare(`SELECT ${cols} FROM payments p WHERE p.site_id = ? AND p.kind = 'payment' AND p.visitor_id IS NULL ORDER BY p.ts DESC LIMIT 2000`)
+    .bind(site.id)
+    .all<any>();
+  const dec = await decisiones(db, site, res.results);
+  const cobros = res.results
+    .filter((r) => dec.has(r.id))
+    .map((r) => {
+      const d = dec.get(r.id)!;
+      return { ...r, claves: clientKeys(r), status: d.status, channel: d.channel, pieces: parsePiezas(d.pieces), note: d.note, decided_at: d.decided_at, via: d.via, client_key: d.client_key };
+    })
+    .sort((a, b) => b.decided_at - a.decided_at || b.ts - a.ts)
+    .slice(0, Math.min(500, limit));
+  return { ...base, cobros };
 }
 
 /** Content pieces published in the `dias` days before a sale (newest first). */
@@ -109,8 +171,15 @@ export async function piezasAntes(db: D1Database, site: Site, antes: number, dia
   return out;
 }
 
+/**
+ * Saves the decision for one payment. With `claves` (client identifiers of that payment), it is
+ * also remembered for the client: every other sale with any of those identifiers inherits it.
+ */
 export async function guardarAtribucion(db: D1Database, site: Site, paymentId: string, b: any) {
-  const pay = await db.prepare("SELECT id FROM payments WHERE site_id = ? AND id = ? AND kind = 'payment'").bind(site.id, paymentId).first();
+  const pay = await db
+    .prepare("SELECT id, customer_id, deal_id, email, name FROM payments WHERE site_id = ? AND id = ? AND kind = 'payment'")
+    .bind(site.id, paymentId)
+    .first<PayRow>();
   if (!pay) return { error: 'payment not found', status: 404 as const };
   const status = b?.status === 'unknown' ? 'unknown' : 'attributed';
   const pieces = status === 'unknown' ? [] : cleanPiezas(b?.pieces);
@@ -124,56 +193,79 @@ export async function guardarAtribucion(db: D1Database, site: Site, paymentId: s
     )
     .bind(site.id, paymentId, status, channel, JSON.stringify(pieces), s(b?.note, 500), Date.now())
     .run();
-  return { ok: true };
+  const own = new Set(clientKeys(pay).map((k) => k.key));
+  const claves: string[] = Array.isArray(b?.claves) ? b.claves.filter((k: unknown) => typeof k === 'string' && own.has(k)) : [];
+  if (claves.length) {
+    await db.batch(
+      claves.map((k) =>
+        db
+          .prepare(
+            `INSERT INTO client_attribution (site_id, client_key, status, channel, pieces, note, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(site_id, client_key) DO UPDATE SET status = excluded.status, channel = excluded.channel, pieces = excluded.pieces,
+               note = excluded.note, decided_at = excluded.decided_at`,
+          )
+          .bind(site.id, k, status, channel, JSON.stringify(pieces), s(b?.note, 500), Date.now()),
+      ),
+    );
+  }
+  return { ok: true, recordado: claves.length };
 }
 
-export async function borrarAtribucion(db: D1Database, site: Site, paymentId: string) {
-  await db.prepare('DELETE FROM payment_attribution WHERE site_id = ? AND payment_id = ?').bind(site.id, paymentId).run();
+/** Back to pending: drops the payment's decision and, if given, the client rule it came from. */
+export async function borrarAtribucion(db: D1Database, site: Site, paymentId: string, clientKey?: string | null) {
+  await db.batch([
+    db.prepare('DELETE FROM payment_attribution WHERE site_id = ? AND payment_id = ?').bind(site.id, paymentId),
+    ...(clientKey ? [db.prepare('DELETE FROM client_attribution WHERE site_id = ? AND client_key = ?').bind(site.id, clientKey)] : []),
+  ]);
   return { ok: true };
 }
 
 /** Revenue in the period: linked automatically, attributed by hand (by channel and by piece), unknown, pending. */
 export async function reporteAtribucion(ctx: Ctx) {
   const { db, site, range } = ctx;
-  const [sum, manual] = await db.batch([
-    db
-      .prepare(
-        `SELECT
-           COALESCE(SUM(CASE WHEN p.visitor_id IS NOT NULL THEN p.amount END), 0) AS ligado,
-           COALESCE(SUM(CASE WHEN p.visitor_id IS NULL AND a.status = 'attributed' THEN p.amount END), 0) AS atribuido,
-           COALESCE(SUM(CASE WHEN p.visitor_id IS NULL AND a.status = 'unknown' THEN p.amount END), 0) AS desconocido,
-           COALESCE(SUM(CASE WHEN p.visitor_id IS NULL AND a.status IS NULL THEN p.amount END), 0) AS pendiente,
-           COUNT(CASE WHEN p.visitor_id IS NULL AND a.status IS NULL THEN 1 END) AS pendientes
-         FROM payments p LEFT JOIN payment_attribution a ON a.site_id = p.site_id AND a.payment_id = p.id
-         WHERE p.site_id = ? AND p.kind = 'payment' AND p.ts >= ? AND p.ts < ?`,
-      )
-      .bind(site.id, range.from, range.to),
-    db
-      .prepare(
-        `SELECT p.amount, a.channel, a.pieces FROM payments p
-         JOIN payment_attribution a ON a.site_id = p.site_id AND a.payment_id = p.id
-         WHERE p.site_id = ? AND p.kind = 'payment' AND a.status = 'attributed' AND p.ts >= ? AND p.ts < ?`,
-      )
-      .bind(site.id, range.from, range.to),
-  ]);
+  const res = await db
+    .prepare(
+      `SELECT p.id, p.amount, p.visitor_id, p.customer_id, p.deal_id, p.email, p.name FROM payments p
+       WHERE p.site_id = ? AND p.kind = 'payment' AND p.ts >= ? AND p.ts < ?`,
+    )
+    .bind(site.id, range.from, range.to)
+    .all<PayRow & { amount: number; visitor_id: string | null }>();
+  const sinVisita = res.results.filter((p) => !p.visitor_id);
+  const dec = await decisiones(db, site, sinVisita);
+  const resumen = { ligado: 0, atribuido: 0, desconocido: 0, pendiente: 0, pendientes: 0 };
   const porCanal = new Map<string, { canal: string; ingresos: number; ventas: number }>();
   const porPieza = new Map<string, Pieza & { ingresos: number; ventas: number }>();
-  for (const r of manual.results as { amount: number; channel: string | null; pieces: string }[]) {
-    const canal = r.channel ?? 'Sin canal';
+  for (const p of res.results) {
+    if (p.visitor_id) {
+      resumen.ligado += p.amount;
+      continue;
+    }
+    const d = dec.get(p.id);
+    if (!d) {
+      resumen.pendiente += p.amount;
+      resumen.pendientes++;
+      continue;
+    }
+    if (d.status === 'unknown') {
+      resumen.desconocido += p.amount;
+      continue;
+    }
+    resumen.atribuido += p.amount;
+    const canal = d.channel ?? 'Sin canal';
     const c = porCanal.get(canal) ?? { canal, ingresos: 0, ventas: 0 };
-    c.ingresos += r.amount;
+    c.ingresos += p.amount;
     c.ventas++;
     porCanal.set(canal, c);
-    const piezas = parsePiezas(r.pieces);
-    for (const p of piezas) {
-      const e = porPieza.get(p.ref) ?? { ...p, ingresos: 0, ventas: 0 };
-      e.ingresos += r.amount / piezas.length; // equal split
+    const piezas = parsePiezas(d.pieces);
+    for (const pz of piezas) {
+      const e = porPieza.get(pz.ref) ?? { ...pz, ingresos: 0, ventas: 0 };
+      e.ingresos += p.amount / piezas.length; // equal split
       e.ventas++;
-      porPieza.set(p.ref, e);
+      porPieza.set(pz.ref, e);
     }
   }
   return {
-    resumen: sum.results[0],
+    resumen,
     porCanal: [...porCanal.values()].sort((a, b) => b.ingresos - a.ingresos),
     porPieza: [...porPieza.values()].map((p) => ({ ...p, ingresos: Math.round(p.ingresos) })).sort((a, b) => b.ingresos - a.ingresos),
   };

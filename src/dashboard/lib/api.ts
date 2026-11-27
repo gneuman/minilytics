@@ -226,6 +226,13 @@ export interface CobroAtribucion {
   name: string | null;
   email: string | null;
   provider: string;
+  customer_id?: string | null;
+  deal_id?: string | null;
+  /** Client identifiers a decision can be remembered by (cliente, deal, email, empresa). */
+  claves: { key: string; label: string }[];
+  /** 'cliente' when the decision comes from a rule remembered for the client. */
+  via?: 'venta' | 'cliente';
+  client_key?: string;
   status?: 'attributed' | 'unknown';
   channel?: string | null;
   pieces?: Pieza[];

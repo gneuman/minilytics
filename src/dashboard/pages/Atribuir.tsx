@@ -100,6 +100,7 @@ function Cobro({
           </div>
           {hecha && (
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+              {c.via === 'cliente' && <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-700">Por cliente</span>}
               {c.status === 'unknown' ? (
                 <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-stone-600">No sé</span>
               ) : (
@@ -125,12 +126,16 @@ function Cobro({
   );
 }
 
+const TIPO_CLAVE: Record<string, string> = { cliente: 'Cliente', deal: 'Deal HubSpot', email: 'Correo', empresa: 'Empresa' };
+
 function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: string[]; siteId: string; onDone: () => void }) {
   const { data: piezas } = useApi<(Pieza & { ts: number })[]>(`/api/sites/${siteId}/atribucion/piezas?antes=${c.ts}&dias=120`);
   const [canal, setCanal] = useState<string>(c.channel ?? '');
   const [elegidas, setElegidas] = useState<Pieza[]>(c.pieces ?? []);
   const [buscar, setBuscar] = useState('');
   const [nota, setNota] = useState(c.note ?? '');
+  // Remember for the client by default, so recurring payments don't need to be attributed again.
+  const [claves, setClaves] = useState<string[]>(c.status ? [] : c.claves.map((k) => k.key));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -156,7 +161,7 @@ function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: s
     try {
       await api(`/api/sites/${siteId}/atribucion/${encodeURIComponent(c.id)}`, {
         method: 'PUT',
-        json: { status, channel: canal || null, pieces: elegidas, note: nota },
+        json: { status, channel: canal || null, pieces: elegidas, note: nota, claves },
       });
       onDone();
     } catch (e) {
@@ -167,7 +172,8 @@ function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: s
   }
 
   async function quitar() {
-    await api(`/api/sites/${siteId}/atribucion/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+    const regla = c.via === 'cliente' && c.client_key ? `?cliente=${encodeURIComponent(c.client_key)}` : '';
+    await api(`/api/sites/${siteId}/atribucion/${encodeURIComponent(c.id)}${regla}`, { method: 'DELETE' });
     onDone();
   }
 
@@ -240,11 +246,29 @@ function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: s
         <input className="input" placeholder="Ej. nos conoció en la plática de Canacintra" value={nota} onChange={(e) => setNota(e.target.value)} />
       </div>
 
+      {c.claves.length > 0 && (
+        <div>
+          <div className="label">Aplicar a todas las ventas de este cliente</div>
+          <p className="mb-2 text-xs text-stone-500">Las ventas pasadas y futuras que coincidan en cualquiera de estos datos quedan atribuidas igual, sin volver a preguntar.</p>
+          <div className="flex flex-wrap gap-1.5">
+            {c.claves.map((k) => {
+              const on = claves.includes(k.key);
+              return (
+                <label key={k.key} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm ${on ? 'border-sky-300 bg-sky-50' : 'border-stone-200 bg-white'}`}>
+                  <input type="checkbox" checked={on} onChange={() => setClaves((x) => (on ? x.filter((y) => y !== k.key) : [...x, k.key]))} />
+                  <span className="text-stone-400">{TIPO_CLAVE[k.key.split(':')[0]] ?? k.key.split(':')[0]}</span> {k.label}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {c.status && (
           <button className="btn mr-auto" onClick={quitar}>
-            Regresar a por atribuir
+            {c.via === 'cliente' ? 'Quitar la regla del cliente' : 'Regresar a por atribuir'}
           </button>
         )}
         <button className="btn" onClick={() => guardar('unknown')} disabled={saving}>

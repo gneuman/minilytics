@@ -467,6 +467,13 @@ export async function handlePaymentApi(c: Context<AppEnv>) {
     name: str(b.name),
     renewal: b.renewal === true,
   });
+  // Sent again (e.g. the daily money flow re-sends recent payments): fill identifiers it didn't have.
+  await c.env.DB.prepare(
+    `UPDATE payments SET customer_id = COALESCE(customer_id, ?), email = COALESCE(email, ?), name = COALESCE(name, ?), deal_id = COALESCE(deal_id, ?)
+     WHERE id = ?`,
+  )
+    .bind(str(b.customer_id), str(b.email)?.toLowerCase() ?? null, str(b.name), str(b.deal_id), `${site.id}:${b.transaction_id}${refunded ? ':refund' : ''}`)
+    .run();
   return c.json({ ok: true, attributed: !!res.sessionId, visitor_id: res.visitorId });
 }
 

@@ -18,3 +18,20 @@ CREATE TABLE payment_questions (
   asked_at INTEGER NOT NULL,
   PRIMARY KEY (site_id, payment_id)
 );
+
+-- HubSpot deal the payment belongs to (sent by the money flow from financial_log).
+ALTER TABLE payments ADD COLUMN deal_id TEXT;
+
+-- "Apply to every sale of this client": the attribution is remembered per client identifier
+-- (cliente:<negocioId>, deal:<hubspot deal id>, email:<email>, empresa:<name lowercased>), so recurring
+-- payments from the same client are attributed without asking again. A per-payment choice wins.
+CREATE TABLE client_attribution (
+  site_id TEXT NOT NULL,
+  client_key TEXT NOT NULL,
+  status TEXT NOT NULL,
+  channel TEXT,
+  pieces TEXT NOT NULL DEFAULT '[]',
+  note TEXT,
+  decided_at INTEGER NOT NULL,
+  PRIMARY KEY (site_id, client_key)
+);

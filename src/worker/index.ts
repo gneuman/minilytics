@@ -267,7 +267,7 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
 app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
-    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -290,7 +290,9 @@ app.put('/api/sites/:id/atribucion/:pid', async (c) => {
   const r = await guardarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), await c.req.json().catch(() => ({})));
   return 'error' in r ? c.json({ error: r.error }, r.status) : c.json(r);
 });
-app.delete('/api/sites/:id/atribucion/:pid', async (c) => c.json(await borrarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'))));
+app.delete('/api/sites/:id/atribucion/:pid', async (c) =>
+  c.json(await borrarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), c.req.query('cliente'))),
+);
 
 // ---------- SEO: Search Console + Ahrefs Domain Rating
 
