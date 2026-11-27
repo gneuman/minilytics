@@ -24,6 +24,9 @@ export interface Site {
   stripe_webhook_secret: string | null;
   /** Search Console property ("sc-domain:example.com" or "https://example.com/"); null = match the domain. */
   gsc_property?: string | null;
+  /** Place in the custom order of the websites list (null = after the ordered ones, by creation). */
+  position?: number | null;
+  pinned?: number;
   created_at: number;
 }
 

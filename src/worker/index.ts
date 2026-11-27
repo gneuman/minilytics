@@ -113,6 +113,7 @@ app.use('/api/sites', requireAuth);
 app.use('/api/sites/*', requireAuth);
 
 const loadSite = async (c: Context<AppEnv>, next: Next) => {
+  if (c.req.param('id') === 'order') return next(); // PUT /api/sites/order is about all sites
   const site = await c.env.DB.prepare('SELECT * FROM sites WHERE id = ?').bind(c.req.param('id')).first<Site>();
   if (!site) return c.json({ error: 'site not found' }, 404);
   c.set('site', site);
@@ -177,6 +178,16 @@ app.get('/api/gsc/properties', requireAuth, async (c) => {
   }
 });
 
+// Custom order of the websites list: the ids in the order to show them.
+app.put('/api/sites/order', async (c) => {
+  const { ids } = await c.req.json<{ ids?: unknown }>().catch(() => ({ ids: undefined }));
+  if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string') || ids.length > 500) return c.json({ error: 'ids must be a list of site ids' }, 400);
+  if (ids.length) {
+    await c.env.DB.batch(ids.map((id, i) => c.env.DB.prepare('UPDATE sites SET position = ? WHERE id = ?').bind(i, id)));
+  }
+  return c.json({ ok: true });
+});
+
 app.post('/api/sites', async (c) => {
   const b = await c.req.json<Partial<Site>>().catch(() => ({}) as Partial<Site>);
   const domain = cleanDomain(b.domain ?? '');
@@ -224,12 +235,13 @@ app.patch('/api/sites/:id', async (c) => {
   if (typeof b.stripe_webhook_secret === 'string' && !b.stripe_webhook_secret.includes('•')) {
     next.stripe_webhook_secret = b.stripe_webhook_secret.trim() || null;
   }
+  if (typeof b.pinned === 'boolean' || typeof b.pinned === 'number') next.pinned = b.pinned ? 1 : 0;
   const gscChanged = typeof b.gsc_property === 'string' || b.gsc_property === null;
   if (gscChanged) next.gsc_property = (b.gsc_property ?? '').trim().slice(0, 300) || null;
   await c.env.DB.prepare(
-    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ? WHERE id = ?',
+    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ?, pinned = ? WHERE id = ?',
   )
-    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, site.id)
+    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, next.pinned ?? 0, site.id)
     .run();
   forgetSite(site.id);
   if (gscChanged && next.gsc_property !== site.gsc_property) {

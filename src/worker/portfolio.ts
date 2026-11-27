@@ -39,8 +39,9 @@ export async function portfolio(env: Env, period: string) {
   const db = env.DB;
   const day = "strftime('%Y-%m-%d', started_at / 1000, 'unixepoch')";
 
-  const [sites, tCur, tPrev, daily, rCur, rPrev, online, gsc, dr] = await db.batch([
-    db.prepare('SELECT * FROM sites ORDER BY created_at'),
+  const payDay = "strftime('%Y-%m-%d', ts / 1000, 'unixepoch')";
+  const [sites, tCur, tPrev, daily, rCur, rPrev, online, gsc, dr, rDaily] = await db.batch([
+    db.prepare('SELECT * FROM sites ORDER BY pinned DESC, position IS NULL, position, created_at'),
     db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id').bind(from, now),
     db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id').bind(prevFrom, from),
     db.prepare(`SELECT site_id, ${day} AS d, COUNT(DISTINCT visitor_id) AS v FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id, d`).bind(prevFrom, now),
@@ -49,7 +50,10 @@ export async function portfolio(env: Env, period: string) {
     db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS n FROM sessions WHERE started_at > ? AND last_seen_at > ? GROUP BY site_id').bind(now - 6 * 3_600_000, now - 5 * 60_000),
     db.prepare('SELECT site_id, date, clicks, impressions, position FROM gsc_daily WHERE date >= ? AND date <= ?').bind(prevLabels[0], labels[labels.length - 1]),
     db.prepare("SELECT site_id, date, version, dr FROM domain_ratings WHERE date >= ? ORDER BY date").bind(isoDay(now - 120 * DAY)),
+    db.prepare(`SELECT site_id, ${payDay} AS d, SUM(amount) AS r FROM payments WHERE ts >= ? AND ts < ? GROUP BY site_id, d`).bind(prevFrom, now),
   ]);
+  const revDaily = new Map<string, number>();
+  for (const r of rDaily.results as { site_id: string; d: string; r: number }[]) revDaily.set(`${r.site_id}|${r.d}`, r.r);
 
   const byId = <T extends { site_id: string }>(rows: unknown[]) => new Map((rows as T[]).map((r) => [r.site_id, r]));
   const cur = byId<{ site_id: string; v: number; pv: number }>(tCur.results);
@@ -80,9 +84,20 @@ export async function portfolio(env: Env, period: string) {
     for (let i = 0; i < arr.length; i += step) out.push(sum(arr.slice(i, i + step)));
     return out;
   };
-  type Point = { date: string; visitors: number; prevVisitors: number; clicks: number | null; prevClicks: number | null; impressions: number | null };
+  type Point = {
+    date: string;
+    visitors: number;
+    prevVisitors: number;
+    clicks: number | null;
+    prevClicks: number | null;
+    impressions: number | null;
+    revenue: number;
+    prevRevenue: number;
+  };
   const sumPoints = (c: Point[]): Point => ({
     date: c[0].date,
+    revenue: c.reduce((a, p) => a + p.revenue, 0),
+    prevRevenue: c.reduce((a, p) => a + p.prevRevenue, 0),
     visitors: c.reduce((a, p) => a + p.visitors, 0),
     prevVisitors: c.reduce((a, p) => a + p.prevVisitors, 0),
     clicks: c.some((p) => p.clicks !== null) ? c.reduce((a, p) => a + (p.clicks ?? 0), 0) : null,
@@ -101,6 +116,8 @@ export async function portfolio(env: Env, period: string) {
         clicks: g ? g.clicks : null,
         prevClicks: pg ? pg.clicks : null,
         impressions: g ? g.impressions : null,
+        revenue: revDaily.get(`${s.id}|${d}`) ?? 0,
+        prevRevenue: revDaily.get(`${s.id}|${prevLabels[i]}`) ?? 0,
       };
     });
     const visitors = { cur: cur.get(s.id)?.v ?? 0, prev: prev.get(s.id)?.v ?? 0 };
@@ -129,6 +146,7 @@ export async function portfolio(env: Env, period: string) {
       domain: s.domain,
       currency: s.currency,
       decimals: currencyDecimals(s.currency),
+      pinned: !!s.pinned,
       online: onl.get(s.id)?.n ?? 0,
       visitors,
       pageviews,
@@ -145,10 +163,26 @@ export async function portfolio(env: Env, period: string) {
     };
   });
 
-  // Whole portfolio, per day.
+  // Revenue per currency (sites can bill in different currencies; amounts are never mixed).
+  const byCurrency = new Map<string, { currency: string; decimals: number; cur: number; prev: number; sites: number }>();
+  for (const s of siteRows) {
+    const e = byCurrency.get(s.currency) ?? { currency: s.currency, decimals: s.decimals, cur: 0, prev: 0, sites: 0 };
+    e.cur += s.revenue.cur;
+    e.prev += s.revenue.prev;
+    e.sites++;
+    byCurrency.set(s.currency, e);
+  }
+  const revenueTotals = [...byCurrency.values()].sort((a, b) => b.cur - a.cur || b.prev - a.prev || b.sites - a.sites);
+  const primary = revenueTotals[0]?.currency ?? 'USD';
+
+  // Whole portfolio, per day. The chart's revenue bars use the main currency only.
   const total: Point[] = labels.map((d, i) => {
-    const p: Point = { date: d, visitors: 0, prevVisitors: 0, clicks: null, prevClicks: null, impressions: null };
+    const p: Point = { date: d, visitors: 0, prevVisitors: 0, clicks: null, prevClicks: null, impressions: null, revenue: 0, prevRevenue: 0 };
     for (const s of siteRows) {
+      if (s.currency === primary) {
+        p.revenue += revDaily.get(`${s.id}|${d}`) ?? 0;
+        p.prevRevenue += revDaily.get(`${s.id}|${prevLabels[i]}`) ?? 0;
+      }
       p.visitors += dailyBy.get(`${s.id}|${d}`) ?? 0;
       p.prevVisitors += dailyBy.get(`${s.id}|${prevLabels[i]}`) ?? 0;
       const g = gscBy.get(`${s.id}|${d}`);
@@ -174,6 +208,8 @@ export async function portfolio(env: Env, period: string) {
       clicks: sumPair((s) => ({ cur: s.gsc?.current.clicks ?? 0, prev: s.gsc?.previous.clicks ?? 0 })),
       impressions: sumPair((s) => ({ cur: s.gsc?.current.impressions ?? 0, prev: s.gsc?.previous.impressions ?? 0 })),
       online: siteRows.reduce((a, s) => a + s.online, 0),
+      /** One entry per currency, biggest first; the first one is the chart's currency. */
+      revenue: revenueTotals.filter((r) => r.cur || r.prev),
       hasGsc: siteRows.some((s) => s.gsc),
     },
     series: bucket(total, sumPoints),

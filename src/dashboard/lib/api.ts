@@ -32,6 +32,7 @@ export interface Site {
   dodo_webhook_secret: string | null;
   stripe_webhook_secret: string | null;
   gsc_property?: string | null;
+  pinned?: number | boolean;
   created_at: number;
   visitors24h?: number;
   online?: number;
@@ -119,6 +120,9 @@ export interface PortfolioPoint {
   clicks: number | null;
   prevClicks: number | null;
   impressions: number | null;
+  /** Minor units, in the portfolio's main currency (totals.revenue[0]). */
+  revenue: number;
+  prevRevenue: number;
 }
 
 export type Trend = 'growing' | 'steady' | 'declining' | 'new';
@@ -129,6 +133,7 @@ export interface PortfolioSite {
   domain: string;
   currency: string;
   decimals: number;
+  pinned: boolean;
   online: number;
   visitors: Pair;
   pageviews: Pair;
@@ -147,7 +152,15 @@ export interface Portfolio {
   days: number;
   range: { from: string; to: string; prevFrom: string; prevTo: string };
   granularity: 'day' | 'week';
-  totals: { visitors: Pair; pageviews: Pair; clicks: Pair; impressions: Pair; online: number; hasGsc: boolean };
+  totals: {
+    visitors: Pair;
+    pageviews: Pair;
+    clicks: Pair;
+    impressions: Pair;
+    online: number;
+    hasGsc: boolean;
+    revenue: { currency: string; decimals: number; cur: number; prev: number; sites: number }[];
+  };
   series: PortfolioPoint[];
   sites: PortfolioSite[];
 }
