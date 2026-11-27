@@ -33,6 +33,8 @@ export interface Site {
   stripe_webhook_secret: string | null;
   gsc_property?: string | null;
   pinned?: number | boolean;
+  /** Client who owns the site (sees it read-only); null = yours. */
+  client_id?: string | null;
   created_at: number;
   visitors24h?: number;
   online?: number;
@@ -149,6 +151,7 @@ export interface PortfolioSite {
 
 export interface Portfolio {
   period: string;
+  grupo?: string;
   days: number;
   range: { from: string; to: string; prevFrom: string; prevTo: string };
   granularity: 'day' | 'week';

@@ -9,6 +9,7 @@ import { api, type Pair, type Portfolio, type PortfolioPoint, type PortfolioSite
 import { bucketLabel, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useApi } from '../lib/useApi';
+import { useYo } from '../lib/yo';
 
 const PERIODS = ['7d', '28d', '90d', '12m'] as const;
 type View = 'cards' | 'table';
@@ -43,7 +44,12 @@ export function Sites() {
   const [sort, setSort] = useState<Sort>(() => stored('ml_portfolio_sort', 'custom', ['custom', 'visitors', 'revenue', 'growth', 'clicks', 'dr', 'name']));
   const [search, setSearch] = useState('');
   const [dismissed, setDismissed] = useState<string[]>([]);
-  const { data, loading } = useApi<Portfolio>(`/api/portfolio?period=${period}`);
+  const yo = useYo();
+  const esAdmin = yo.role === 'admin';
+  // Admin: "mios" (only your sites add up), "clientes", or one client's sites.
+  const [grupo, setGrupo] = useState('mios');
+  const { data: clientes } = useApi<{ id: string; name: string }[]>(esAdmin ? '/api/clients' : null);
+  const { data, loading } = useApi<Portfolio>(`/api/portfolio?period=${period}${esAdmin ? `&grupo=${grupo}` : ''}`);
   // Local copy of the sites so drag-and-drop and pins update instantly; the server keeps the order.
   const [list, setList] = useState<PortfolioSite[]>([]);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -72,7 +78,7 @@ export function Sites() {
   }
 
   useEffect(() => {
-    if (data && !data.sites.length) setAdding(true);
+    if (data && !data.sites.length && esAdmin && grupo === 'mios') setAdding(true);
   }, [data]);
 
   async function logout() {
@@ -140,14 +146,34 @@ export function Sites() {
           <button className="btn" onClick={logout}>
             {t('sites.logOut')}
           </button>
-          <button className="btn-dark" onClick={() => setAdding(true)}>
-            {t('sites.addWebsiteBtn')}
-          </button>
+          {esAdmin && (
+            <button className="btn" onClick={() => navigate('/clientes')}>
+              Clientes
+            </button>
+          )}
+          {esAdmin && (
+            <button className="btn-dark" onClick={() => setAdding(true)}>
+              {t('sites.addWebsiteBtn')}
+            </button>
+          )}
         </div>
       </div>
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t('sites.yourWebsites')}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold">{esAdmin ? t('sites.yourWebsites') : `Hola${yo.name ? ', ' + yo.name : ''}`}</h1>
+          {esAdmin && !!clientes?.length && (
+            <select className="input w-auto py-1.5" value={grupo} onChange={(e) => setGrupo(e.target.value)} title="Tus totales solo suman tus sitios">
+              <option value="mios">Mis sitios</option>
+              <option value="clientes">Todos los clientes</option>
+              {clientes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  Cliente: {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <div className="tabs">
           {PERIODS.map((p) => (
             <button
@@ -238,9 +264,9 @@ export function Sites() {
             <SiteCard
               key={s.id}
               s={s}
-              onPin={() => togglePin(s)}
+              onPin={esAdmin ? () => togglePin(s) : undefined}
               drag={
-                canDrag
+                canDrag && esAdmin
                   ? {
                       dragging: dragId === s.id,
                       first: i === 0,
@@ -513,7 +539,7 @@ interface DragProps {
   onMove: (dir: number) => void;
 }
 
-function SiteCard({ s, onPin, drag }: { s: PortfolioSite; onPin: () => void; drag: DragProps | null }) {
+function SiteCard({ s, onPin, drag }: { s: PortfolioSite; onPin?: () => void; drag: DragProps | null }) {
   const t = useT();
   const main = s.mainMetric === 'visitors' ? s.visitors : { cur: s.gsc?.current.clicks ?? 0, prev: s.gsc?.previous.clicks ?? 0 };
   const stop = (fn: () => void) => (e: React.MouseEvent) => {
@@ -552,14 +578,16 @@ function SiteCard({ s, onPin, drag }: { s: PortfolioSite; onPin: () => void; dra
         </div>
         <DrBadge dr={s.dr} />
         <TrendBadge trend={s.trend} />
-        <button
-          className={`rounded-md p-1 text-sm leading-none hover:bg-stone-100 ${s.pinned ? 'text-ink' : 'text-stone-300 group-hover:text-stone-500'}`}
-          onClick={stop(onPin)}
-          title={s.pinned ? t('portfolio.unpin') : t('portfolio.pin')}
-          aria-label={s.pinned ? t('portfolio.unpin') : t('portfolio.pin')}
-        >
-          <PinIcon filled={s.pinned} />
-        </button>
+        {onPin && (
+          <button
+            className={`rounded-md p-1 text-sm leading-none hover:bg-stone-100 ${s.pinned ? 'text-ink' : 'text-stone-300 group-hover:text-stone-500'}`}
+            onClick={stop(onPin)}
+            title={s.pinned ? t('portfolio.unpin') : t('portfolio.pin')}
+            aria-label={s.pinned ? t('portfolio.unpin') : t('portfolio.pin')}
+          >
+            <PinIcon filled={s.pinned} />
+          </button>
+        )}
       </div>
       <div className="mt-4 flex w-full items-end justify-between gap-2">
         <div>

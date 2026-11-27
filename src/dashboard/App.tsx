@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from './lib/api';
+import { YoContext, type Yo } from './lib/yo';
 import { Atribuir } from './pages/Atribuir';
+import { Clientes } from './pages/Clientes';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { Settings } from './pages/Settings';
@@ -24,21 +26,41 @@ function usePath() {
 export function App() {
   const path = usePath();
   const [auth, setAuth] = useState<boolean | null>(null);
+  const [yo, setYo] = useState<Yo>({ role: 'admin', name: null });
 
+  function cargar() {
+    api<{ loggedIn: boolean; role: 'admin' | 'client' | null; name: string | null }>('/api/auth/me').then(
+      (r) => {
+        setYo({ role: r.role ?? 'admin', name: r.name });
+        setAuth(r.loggedIn);
+      },
+      () => setAuth(false),
+    );
+  }
   useEffect(() => {
-    api<{ loggedIn: boolean }>('/api/auth/me').then((r) => setAuth(r.loggedIn), () => setAuth(false));
+    cargar();
     const out = () => setAuth(false);
     window.addEventListener('ml:logout', out);
     return () => window.removeEventListener('ml:logout', out);
   }, []);
 
   if (auth === null) return null;
-  if (!auth) return <Login onLogin={() => setAuth(true)} />;
+  if (!auth) return <Login onLogin={cargar} />;
+  return (
+    <YoContext.Provider value={yo}>
+      <Rutas path={path} admin={yo.role === 'admin'} />
+    </YoContext.Provider>
+  );
+}
 
+function Rutas({ path, admin }: { path: string; admin: boolean }) {
+  if (admin && /^\/clientes\/?$/.test(path)) return <Clientes />;
+
+  // Settings and attribution are for the admin; a client reading a link to them lands on the dashboard.
   const settings = /^\/site\/([\w-]+)\/settings\/?$/.exec(path);
-  if (settings) return <Settings siteId={settings[1]} />;
+  if (settings) return admin ? <Settings siteId={settings[1]} /> : <Dashboard siteId={settings[1]} />;
   const atribuir = /^\/site\/([\w-]+)\/atribuir\/?$/.exec(path);
-  if (atribuir) return <Atribuir siteId={atribuir[1]} />;
+  if (atribuir) return admin ? <Atribuir siteId={atribuir[1]} /> : <Dashboard siteId={atribuir[1]} />;
   const site = /^\/site\/([\w-]+)\/?$/.exec(path);
   if (site) return <Dashboard siteId={site[1]} />;
   return <Sites />;

@@ -113,3 +113,26 @@ export async function verifyToken(secret: string, token: string | undefined): Pr
 export function passwordsMatch(a: string, b: string): boolean {
   return safeEqual(a, b);
 }
+
+// ---- client passwords (PBKDF2-SHA256 with WebCrypto; no dependency)
+const PBKDF2_ITER = 100_000;
+const toB64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function pbkdf2(password: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256);
+  return new Uint8Array(bits);
+}
+
+/** "pbkdf2$<iterations>$<salt>$<hash>" for a client's password. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return ['pbkdf2', PBKDF2_ITER, toB64(salt), toB64(await pbkdf2(password, salt, PBKDF2_ITER))].join('$');
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [alg, iter, salt, hash] = stored.split('$');
+  if (alg !== 'pbkdf2' || !iter || !salt || !hash) return false;
+  return safeEqual(toB64(await pbkdf2(password, fromB64(salt), Number(iter))), hash);
+}

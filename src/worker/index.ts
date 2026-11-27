@@ -3,14 +3,15 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import { handleEvent } from './collect';
-import { forgetSite, requireApiKey, type AppEnv, type Site } from './env';
+import { forgetSite, requireApiKey, type AppEnv, type Site, type Who } from './env';
 import { handleEventApi } from './events';
-import { passwordsMatch, randomId, signToken, verifyToken } from './lib/crypto';
+import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
 import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, visitorProfile, visitors, type FunnelStep } from './stats';
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
 import { collectBot, botStats } from './bots';
+import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
 import { seoDr, seoGasto, seoPosiciones, seoResumen, seoSerp, seoVolumen } from './seo-api';
@@ -72,10 +73,19 @@ app.post('/api/v1/bots', bodyLimit({ maxSize: 4096, onError: c => c.json({ error
 
 // ---------- login
 
-async function isLoggedIn(c: Context<AppEnv>) {
-  if (!c.env.SESSION_SECRET) return false;
+/** The cookie holds "admin.<expires>" or "c_<clientId>.<expires>", signed. */
+async function whoIsLoggedIn(c: Context<AppEnv>): Promise<Who | null> {
+  if (!c.env.SESSION_SECRET) return null;
   const value = await verifyToken(c.env.SESSION_SECRET, getCookie(c, AUTH_COOKIE));
-  return !!value && Number(value.split('.')[1]) > Date.now();
+  if (!value) return null;
+  const [who, exp] = value.split('.');
+  if (!(Number(exp) > Date.now())) return null;
+  if (who === 'admin') return { role: 'admin' };
+  if (who?.startsWith('c_')) {
+    const cl = await c.env.DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(who.slice(2)).first<{ id: string; name: string }>();
+    return cl ? { role: 'client', clientId: cl.id, name: cl.name } : null; // a deleted client is logged out
+  }
+  return null;
 }
 
 app.post('/api/auth/login', async (c) => {
@@ -91,18 +101,30 @@ app.post('/api/auth/login', async (c) => {
   if ((recent?.n ?? 0) >= MAX_FAILURES) {
     return c.json({ error: 'Too many wrong attempts. Try again in 15 minutes.' }, 429);
   }
-  const { password } = await c.req.json<{ password?: string }>().catch(() => ({ password: undefined }));
-  if (!password || !passwordsMatch(password, c.env.ADMIN_PASSWORD)) {
+  const { password, email } = await c.req.json<{ password?: string; email?: string }>().catch(() => ({ password: undefined, email: undefined }));
+  // With an email it's a client; without one, the admin password.
+  let who: string | null = null;
+  const correo = String(email ?? '').trim().toLowerCase();
+  if (password && correo) {
+    const cl = await c.env.DB.prepare('SELECT id, password_hash FROM clients WHERE email = ?').bind(correo).first<{ id: string; password_hash: string }>();
+    if (cl && (await verifyPassword(password, cl.password_hash))) {
+      who = 'c_' + cl.id;
+      await c.env.DB.prepare('UPDATE clients SET last_login_at = ? WHERE id = ?').bind(now, cl.id).run();
+    }
+  } else if (password && passwordsMatch(password, c.env.ADMIN_PASSWORD)) {
+    who = 'admin';
+  }
+  if (!who) {
     await c.env.DB.batch([
       c.env.DB.prepare('INSERT INTO login_failures (ip, ts) VALUES (?, ?)').bind(ip, now),
       c.env.DB.prepare('DELETE FROM login_failures WHERE ts < ?').bind(now - LOCKOUT_MS),
     ]);
     await new Promise((r) => setTimeout(r, 500));
-    return c.json({ error: 'Wrong password' }, 401);
+    return c.json({ error: correo ? 'Correo o contraseña incorrectos' : 'Wrong password' }, 401);
   }
   await c.env.DB.prepare('DELETE FROM login_failures WHERE ip = ?').bind(ip).run();
   const expires = Date.now() + AUTH_DAYS * 86_400_000;
-  setCookie(c, AUTH_COOKIE, await signToken(c.env.SESSION_SECRET, `admin.${expires}`), {
+  setCookie(c, AUTH_COOKIE, await signToken(c.env.SESSION_SECRET, `${who}.${expires}`), {
     httpOnly: true,
     secure: new URL(c.req.url).protocol === 'https:',
     sameSite: 'Lax',
@@ -117,13 +139,29 @@ app.post('/api/auth/logout', (c) => {
   return c.json({ ok: true });
 });
 
-app.get('/api/auth/me', async (c) => c.json({ loggedIn: await isLoggedIn(c) }));
+app.get('/api/auth/me', async (c) => {
+  const who = await whoIsLoggedIn(c);
+  return c.json({ loggedIn: !!who, role: who?.role ?? null, name: who?.role === 'client' ? who.name : null });
+});
 
 // ---------- dashboard API (login required)
 
 const requireAuth = async (c: Context<AppEnv>, next: Next) => {
-  if (!(await isLoggedIn(c))) return c.json({ error: 'unauthorized' }, 401);
+  const who = await whoIsLoggedIn(c);
+  if (!who) return c.json({ error: 'unauthorized' }, 401);
+  // Clients only read: no settings, keys, funnels, attribution or syncing.
+  if (who.role === 'client' && c.req.method !== 'GET') return c.json({ error: 'Solo lectura' }, 403);
+  c.set('who', who);
   await next();
+};
+const requireAdmin = async (c: Context<AppEnv>, next: Next) => {
+  if (c.get('who')?.role !== 'admin') return c.json({ error: 'Solo el administrador' }, 403);
+  await next();
+};
+/** Site ids a client may see (null = admin, sees everything). */
+const soloDeCliente = (c: Context<AppEnv>) => {
+  const who = c.get('who');
+  return who?.role === 'client' ? who.clientId : null;
 };
 app.use('/api/sites', requireAuth);
 app.use('/api/sites/*', requireAuth);
@@ -131,7 +169,9 @@ app.use('/api/sites/*', requireAuth);
 const loadSite = async (c: Context<AppEnv>, next: Next) => {
   if (c.req.param('id') === 'order') return next(); // PUT /api/sites/order is about all sites
   const site = await c.env.DB.prepare('SELECT * FROM sites WHERE id = ?').bind(c.req.param('id')).first<Site>();
-  if (!site) return c.json({ error: 'site not found' }, 404);
+  // A client only reaches their own sites; any other looks like it doesn't exist.
+  const cliente = soloDeCliente(c);
+  if (!site || (cliente && site.client_id !== cliente)) return c.json({ error: 'site not found' }, 404);
   c.set('site', site);
   await next();
 };
@@ -156,8 +196,10 @@ function validTimezone(tz: string) {
   }
 }
 
-const publicSite = (s: Site) => ({
+const publicSite = (s: Site, who?: Who) => ({
   ...s,
+  // A client never sees the site's API key or webhook secrets.
+  api_key: who?.role === 'client' ? '' : s.api_key,
   dodo_webhook_secret: s.dodo_webhook_secret ? '••••••••' : null,
   stripe_webhook_secret: s.stripe_webhook_secret ? '••••••••' : null,
 });
@@ -165,7 +207,7 @@ const publicSite = (s: Site) => ({
 app.get('/api/sites', async (c) => {
   const now = Date.now();
   const [sites, stats] = await c.env.DB.batch([
-    c.env.DB.prepare('SELECT * FROM sites ORDER BY created_at'),
+    c.env.DB.prepare('SELECT * FROM sites WHERE ?1 IS NULL OR client_id = ?1 ORDER BY created_at').bind(soloDeCliente(c)),
     c.env.DB.prepare(
       `SELECT site_id, COUNT(DISTINCT visitor_id) AS visitors,
               COUNT(DISTINCT CASE WHEN last_seen_at > ? THEN visitor_id END) AS online
@@ -175,7 +217,7 @@ app.get('/api/sites', async (c) => {
   const by = new Map((stats.results as any[]).map((r) => [r.site_id, r]));
   return c.json(
     (sites.results as unknown as Site[]).map((s) => ({
-      ...publicSite(s),
+      ...publicSite(s, c.get('who')),
       visitors24h: by.get(s.id)?.visitors ?? 0,
       online: by.get(s.id)?.online ?? 0,
     })),
@@ -183,14 +225,65 @@ app.get('/api/sites', async (c) => {
 });
 
 // All websites at a glance (period: 7d | 28d | 90d | 12m), each against its previous period.
-app.get('/api/portfolio', requireAuth, async (c) => c.json(await portfolio(c.env, c.req.query('period') ?? '28d')));
+// Admin: grupo=mios (default, only the admin's own sites add up), clientes, or a client's id. A client: only theirs.
+app.get('/api/portfolio', requireAuth, async (c) => {
+  const cliente = soloDeCliente(c);
+  return c.json(await portfolio(c.env, c.req.query('period') ?? '28d', cliente ?? c.req.query('grupo') ?? 'mios'));
+});
+
+// ---------- client accounts (admin only)
+
+app.use('/api/clients', requireAuth, requireAdmin);
+app.use('/api/clients/*', requireAuth, requireAdmin);
+const limpiaCorreo = (e: unknown) => String(e ?? '').trim().toLowerCase();
+app.get('/api/clients', async (c) => {
+  const res = await c.env.DB.prepare(
+    `SELECT c.id, c.name, c.email, c.created_at, c.last_login_at, COUNT(s.id) AS sitios
+     FROM clients c LEFT JOIN sites s ON s.client_id = c.id GROUP BY c.id ORDER BY c.name`,
+  ).all();
+  return c.json(res.results);
+});
+app.post('/api/clients', async (c) => {
+  const b = await c.req.json<{ name?: string; email?: string; password?: string }>().catch(() => ({}) as Record<string, string>);
+  const email = limpiaCorreo(b.email);
+  if (!b.name?.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.json({ error: 'Pon nombre y un correo válido' }, 400);
+  if (!b.password || b.password.length < 10) return c.json({ error: 'La contraseña necesita al menos 10 caracteres' }, 400);
+  const dup = await c.env.DB.prepare('SELECT id FROM clients WHERE email = ?').bind(email).first();
+  if (dup) return c.json({ error: 'Ya hay un cliente con ese correo' }, 409);
+  const id = randomId(8);
+  await c.env.DB.prepare('INSERT INTO clients (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, b.name.trim().slice(0, 100), email, await hashPassword(b.password), Date.now())
+    .run();
+  return c.json({ id, name: b.name.trim(), email });
+});
+app.patch('/api/clients/:cid', async (c) => {
+  const b = await c.req.json<{ name?: string; email?: string; password?: string }>().catch(() => ({}) as Record<string, string>);
+  const cur = await c.env.DB.prepare('SELECT * FROM clients WHERE id = ?').bind(c.req.param('cid')).first<{ id: string; name: string; email: string }>();
+  if (!cur) return c.json({ error: 'client not found' }, 404);
+  const email = b.email !== undefined ? limpiaCorreo(b.email) : cur.email;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.json({ error: 'Correo no válido' }, 400);
+  if (b.password !== undefined && b.password.length < 10) return c.json({ error: 'La contraseña necesita al menos 10 caracteres' }, 400);
+  await c.env.DB.prepare('UPDATE clients SET name = ?, email = ? WHERE id = ?').bind(b.name?.trim() || cur.name, email, cur.id).run();
+  if (b.password) await c.env.DB.prepare('UPDATE clients SET password_hash = ? WHERE id = ?').bind(await hashPassword(b.password), cur.id).run();
+  return c.json({ ok: true });
+});
+app.delete('/api/clients/:cid', async (c) => {
+  // Their sites go back to the admin; the account and its login stop working.
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE sites SET client_id = NULL WHERE client_id = ?').bind(c.req.param('cid')),
+    c.env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.req.param('cid')),
+  ]);
+  return c.json({ ok: true });
+});
 
 // Search Console properties the service account can read (for the Settings dropdown).
-app.get('/api/gsc/properties', requireAuth, async (c) => {
+/** The service account's email: each site owner adds it as a user in their own Search Console. */
+const cuentaServicio = (c: Context<AppEnv>) => parseServiceAccount(c.env.GSC_SERVICE_ACCOUNT)?.client_email ?? null;
+app.get('/api/gsc/properties', requireAuth, requireAdmin, async (c) => {
   try {
-    return c.json({ configured: !!c.env.GSC_SERVICE_ACCOUNT, properties: await gscProperties(c.env, c.req.query('refresh') === '1') });
+    return c.json({ configured: !!c.env.GSC_SERVICE_ACCOUNT, email: cuentaServicio(c), properties: await gscProperties(c.env, c.req.query('refresh') === '1') });
   } catch (e) {
-    return c.json({ configured: true, properties: [], error: (e as Error).message });
+    return c.json({ configured: true, email: cuentaServicio(c), properties: [], error: (e as Error).message });
   }
 });
 
@@ -228,7 +321,7 @@ app.post('/api/sites', async (c) => {
   return c.json(publicSite(site));
 });
 
-app.get('/api/sites/:id', (c) => c.json(publicSite(c.get('site'))));
+app.get('/api/sites/:id', (c) => c.json(publicSite(c.get('site'), c.get('who'))));
 
 app.patch('/api/sites/:id', async (c) => {
   const site = c.get('site');
@@ -252,12 +345,17 @@ app.patch('/api/sites/:id', async (c) => {
     next.stripe_webhook_secret = b.stripe_webhook_secret.trim() || null;
   }
   if (typeof b.pinned === 'boolean' || typeof b.pinned === 'number') next.pinned = b.pinned ? 1 : 0;
+  if (b.client_id === null || typeof b.client_id === 'string') {
+    const cid = b.client_id || null;
+    if (cid && !(await c.env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first())) return c.json({ error: 'client not found' }, 400);
+    next.client_id = cid;
+  }
   const gscChanged = typeof b.gsc_property === 'string' || b.gsc_property === null;
   if (gscChanged) next.gsc_property = (b.gsc_property ?? '').trim().slice(0, 300) || null;
   await c.env.DB.prepare(
-    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ?, pinned = ? WHERE id = ?',
+    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ?, pinned = ?, client_id = ? WHERE id = ?',
   )
-    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, next.pinned ?? 0, site.id)
+    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, next.pinned ?? 0, next.client_id ?? null, site.id)
     .run();
   forgetSite(site.id);
   if (gscChanged && next.gsc_property !== site.gsc_property) {

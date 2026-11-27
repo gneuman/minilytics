@@ -29,13 +29,18 @@ export interface Site {
   stripe_webhook_secret: string | null;
   /** Search Console property ("sc-domain:example.com" or "https://example.com/"); null = match the domain. */
   gsc_property?: string | null;
+  /** Client who owns this site (sees it read-only); null = the admin's own site. */
+  client_id?: string | null;
   /** Place in the custom order of the websites list (null = after the ordered ones, by creation). */
   position?: number | null;
   pinned?: number;
   created_at: number;
 }
 
-export type AppEnv = { Bindings: Env; Variables: { site: Site } };
+/** Who is logged in to the dashboard: the admin, or a client who only sees their own sites. */
+export type Who = { role: 'admin' } | { role: 'client'; clientId: string; name: string };
+
+export type AppEnv = { Bindings: Env; Variables: { site: Site; who: Who } };
 
 const siteCache = new Map<string, { site: Site | null; at: number }>();
 

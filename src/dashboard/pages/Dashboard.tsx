@@ -16,6 +16,7 @@ import { fmtMoney } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useApi } from '../lib/useApi';
 import { useQueryState } from '../lib/useQueryState';
+import { useEsAdmin } from '../lib/yo';
 
 const FILTER_LABELS: Record<string, { tKey: string; dim: string }> = {
   channel: { tKey: 'dashboard.filter.channel', dim: 'channel' },
@@ -40,6 +41,7 @@ const FILTER_LABELS: Record<string, { tKey: string; dim: string }> = {
 export function Dashboard({ siteId }: { siteId: string }) {
   const t = useT();
   const [q, update] = useQueryState();
+  const esAdmin = useEsAdmin();
   const [reloadKey, setReloadKey] = useState(0);
   const [visitor, setVisitor] = useState<string | null>(null);
   // undefined = closed, null = every sale of the period, string = one chart bucket.
@@ -104,11 +106,11 @@ export function Dashboard({ siteId }: { siteId: string }) {
         )}
 
         <div className="mt-5">
-          <OverviewCard data={overview} onBucketClick={(b) => setVentasDe(b)} />
+          <OverviewCard data={overview} onBucketClick={esAdmin ? (b) => setVentasDe(b) : undefined} />
         </div>
 
         <div className="mt-5">
-          <AtribucionPanel onVerVentas={() => setVentasDe(null)} />
+          {esAdmin && <AtribucionPanel onVerVentas={() => setVentasDe(null)} />}
         </div>
 
         <div className="mt-5">
@@ -159,10 +161,15 @@ export function Dashboard({ siteId }: { siteId: string }) {
         <BotAnalytics key={site.id} />
 
         <p className="mt-8 text-center text-xs text-stone-400">
-          {t('dashboard.timesIn', { tz: site.timezone })} · {t('dashboard.revenueIn', { currency: site.currency })} ·{' '}
-          <button className="underline-offset-2 hover:underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
-            {t('dashboard.settingsInstall')}
-          </button>
+          {t('dashboard.timesIn', { tz: site.timezone })} · {t('dashboard.revenueIn', { currency: site.currency })}
+          {esAdmin && (
+            <>
+              {' · '}
+              <button className="underline-offset-2 hover:underline" onClick={() => navigate(`/site/${site.id}/settings`)}>
+                {t('dashboard.settingsInstall')}
+              </button>
+            </>
+          )}
         </p>
       </div>
       <VentasModal

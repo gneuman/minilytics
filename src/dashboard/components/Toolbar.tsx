@@ -4,6 +4,7 @@ import type { Overview, Query, Site } from '../lib/api';
 import { dayInTz } from '../lib/format';
 import { useI18n, LANGUAGES } from '../lib/i18n';
 import { Favicon } from './Icons';
+import { useEsAdmin } from '../lib/yo';
 
 export const PERIODS: { value: string; tKey: string }[] = [
   { value: 'today', tKey: 'period.today' },
@@ -75,6 +76,7 @@ export function Toolbar({
   loading: boolean;
 }) {
   const { t, lang, setLang } = useI18n();
+  const esAdmin = useEsAdmin();
   const [from, setFrom] = useState(q.from ?? '');
   const [to, setTo] = useState(q.to ?? '');
 
@@ -125,9 +127,11 @@ export function Toolbar({
               </button>
             ))}
             <div className="my-1 border-t border-stone-100" />
-            <button className={itemCls(false)} onClick={() => navigate(`/site/${site.id}/settings`)}>
-              {t('toolbar.settings')}
-            </button>
+            {esAdmin && (
+              <button className={itemCls(false)} onClick={() => navigate(`/site/${site.id}/settings`)}>
+                {t('toolbar.settings')}
+              </button>
+            )}
             <button className={itemCls(false)} onClick={() => navigate('/')}>
               {t('toolbar.allWebsites')}
             </button>
