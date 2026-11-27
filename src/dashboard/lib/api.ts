@@ -209,3 +209,32 @@ export interface SeoTopRow {
   prevImpressions: number;
   prevPosition: number | null;
 }
+
+export interface Pieza {
+  ref: string;
+  titulo: string;
+  canal: string | null;
+  link: string | null;
+  ts?: number;
+}
+
+export interface CobroAtribucion {
+  id: string;
+  ts: number;
+  amount: number;
+  currency: string;
+  name: string | null;
+  email: string | null;
+  provider: string;
+  status?: 'attributed' | 'unknown';
+  channel?: string | null;
+  pieces?: Pieza[];
+  note?: string | null;
+  decided_at?: number;
+}
+
+export interface ReporteAtribucion {
+  resumen: { ligado: number; atribuido: number; desconocido: number; pendiente: number; pendientes: number };
+  porCanal: { canal: string; ingresos: number; ventas: number }[];
+  porPieza: (Pieza & { ingresos: number; ventas: number })[];
+}

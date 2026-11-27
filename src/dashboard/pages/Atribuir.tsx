@@ -1,0 +1,259 @@
+import { useEffect, useMemo, useState } from 'react';
+import { navigate } from '../App';
+import { Favicon } from '../components/Icons';
+import { api, type CobroAtribucion, type Pieza, type Site } from '../lib/api';
+import { currencyDecimals, fmtDateTime, fmtMoney } from '../lib/format';
+import { useApi } from '../lib/useApi';
+
+/**
+ * "Por atribuir": payments with no visitor (Zoho, Deel, transfers). Pick the channel and the
+ * D100 content pieces the sale came from; revenue is split equally between pieces.
+ */
+export function Atribuir({ siteId }: { siteId: string }) {
+  const { data: sites } = useApi<Site[]>('/api/sites');
+  const site = sites?.find((s) => s.id === siteId);
+  const [tab, setTab] = useState<'pendientes' | 'hechas'>('pendientes');
+  const [reload, setReload] = useState(0);
+  const { data, loading } = useApi<{ pendientes: number; canales: string[]; cobros: CobroAtribucion[] }>(
+    `/api/sites/${siteId}/atribucion?estado=${tab}`,
+    reload,
+  );
+  const [open, setOpen] = useState<string | null>(null);
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:py-12">
+      <div className="flex items-center justify-between gap-3">
+        <button className="btn" onClick={() => navigate(`/site/${siteId}`)}>
+          ← Dashboard
+        </button>
+        {site && (
+          <div className="flex items-center gap-2 font-semibold">
+            <Favicon domain={site.domain} size={22} /> {site.name}
+          </div>
+        )}
+      </div>
+      <div>
+        <h1 className="text-2xl font-semibold">Ventas por atribuir</h1>
+        <p className="mt-1 text-sm text-stone-500">
+          Cobros que no se pudieron ligar a un visitante de la web. Elige de qué canal y de qué piezas de contenido salió cada venta; si
+          eliges varias piezas, el ingreso se reparte en partes iguales.
+        </p>
+      </div>
+      <div className="tabs">
+        <button className={`tab ${tab === 'pendientes' ? 'tab-active' : ''}`} onClick={() => setTab('pendientes')}>
+          Por atribuir {data && tab === 'pendientes' ? <span className="text-stone-400">{data.pendientes}</span> : null}
+        </button>
+        <button className={`tab ${tab === 'hechas' ? 'tab-active' : ''}`} onClick={() => setTab('hechas')}>
+          Ya atribuidas
+        </button>
+      </div>
+
+      <div className={`space-y-3 ${loading ? 'opacity-60' : ''}`}>
+        {data?.cobros.map((c) => (
+          <Cobro
+            key={c.id}
+            c={c}
+            site={site}
+            canales={data.canales}
+            open={open === c.id}
+            onToggle={() => setOpen(open === c.id ? null : c.id)}
+            onDone={() => {
+              setOpen(null);
+              setReload((r) => r + 1);
+            }}
+          />
+        ))}
+        {data && !data.cobros.length && (
+          <div className="card p-10 text-center text-stone-500">{tab === 'pendientes' ? 'No hay ventas por atribuir. 🎉' : 'Aún no atribuyes ninguna venta.'}</div>
+        )}
+        {!data && <div className="card h-24 animate-pulse bg-stone-50" />}
+      </div>
+    </div>
+  );
+}
+
+function Cobro({
+  c,
+  site,
+  canales,
+  open,
+  onToggle,
+  onDone,
+}: {
+  c: CobroAtribucion;
+  site?: Site;
+  canales: string[];
+  open: boolean;
+  onToggle: () => void;
+  onDone: () => void;
+}) {
+  const money = fmtMoney(c.amount, c.currency, currencyDecimals(c.currency));
+  const hecha = !!c.status;
+  return (
+    <div className="card overflow-hidden">
+      <button className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-stone-50" onClick={onToggle}>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">{c.name || c.email || 'Sin nombre'}</div>
+          <div className="text-xs text-stone-500">
+            {fmtDateTime(c.ts, site?.timezone ?? 'UTC')} · {c.provider}
+            {c.email && c.email !== c.name ? ` · ${c.email}` : ''}
+          </div>
+          {hecha && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+              {c.status === 'unknown' ? (
+                <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-stone-600">No sé</span>
+              ) : (
+                <>
+                  {c.channel && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-violet-700">{c.channel}</span>}
+                  {c.pieces?.map((p) => (
+                    <span key={p.ref} className="max-w-[260px] truncate rounded-md bg-orange-50 px-1.5 py-0.5 text-orange-700" title={p.titulo}>
+                      {p.titulo}
+                    </span>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="text-right">
+          <div className="font-semibold tabular-nums">{money}</div>
+          <div className="text-xs text-stone-500">{open ? 'Cerrar' : hecha ? 'Cambiar' : 'Atribuir →'}</div>
+        </div>
+      </button>
+      {open && <Editor c={c} canales={canales} siteId={site?.id ?? ''} onDone={onDone} />}
+    </div>
+  );
+}
+
+function Editor({ c, canales, siteId, onDone }: { c: CobroAtribucion; canales: string[]; siteId: string; onDone: () => void }) {
+  const { data: piezas } = useApi<(Pieza & { ts: number })[]>(`/api/sites/${siteId}/atribucion/piezas?antes=${c.ts}&dias=120`);
+  const [canal, setCanal] = useState<string>(c.channel ?? '');
+  const [elegidas, setElegidas] = useState<Pieza[]>(c.pieces ?? []);
+  const [buscar, setBuscar] = useState('');
+  const [nota, setNota] = useState(c.note ?? '');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Picking a piece fills the channel when it's still empty.
+  useEffect(() => {
+    if (!canal && elegidas[0]?.canal) {
+      const match = canales.find((x) => x.toLowerCase() === String(elegidas[0].canal).toLowerCase());
+      if (match) setCanal(match);
+    }
+  }, [elegidas, canal, canales]);
+
+  const lista = useMemo(() => {
+    const q = buscar.trim().toLowerCase();
+    return (piezas ?? []).filter((p) => !q || p.titulo.toLowerCase().includes(q) || (p.canal ?? '').toLowerCase().includes(q));
+  }, [piezas, buscar]);
+
+  const toggle = (p: Pieza) =>
+    setElegidas((e) => (e.some((x) => x.ref === p.ref) ? e.filter((x) => x.ref !== p.ref) : [...e, { ref: p.ref, titulo: p.titulo, canal: p.canal, link: p.link }]));
+
+  async function guardar(status: 'attributed' | 'unknown') {
+    setError('');
+    setSaving(true);
+    try {
+      await api(`/api/sites/${siteId}/atribucion/${encodeURIComponent(c.id)}`, {
+        method: 'PUT',
+        json: { status, channel: canal || null, pieces: elegidas, note: nota },
+      });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function quitar() {
+    await api(`/api/sites/${siteId}/atribucion/${encodeURIComponent(c.id)}`, { method: 'DELETE' });
+    onDone();
+  }
+
+  const parte = elegidas.length ? fmtMoney(Math.round(c.amount / elegidas.length), c.currency, currencyDecimals(c.currency)) : null;
+
+  return (
+    <div className="space-y-4 border-t border-stone-100 bg-stone-50/50 px-5 py-4">
+      <div>
+        <div className="label">Canal</div>
+        <div className="flex flex-wrap gap-1.5">
+          {canales.map((x) => (
+            <button
+              key={x}
+              className={`rounded-lg border px-2.5 py-1 text-sm ${canal === x ? 'border-ink bg-ink text-white' : 'border-stone-200 bg-white hover:bg-stone-100'}`}
+              onClick={() => setCanal(canal === x ? '' : x)}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-end justify-between gap-3">
+          <div className="label mb-0">
+            Piezas de contenido <span className="font-normal text-stone-400">(publicadas en los 120 días antes de la venta)</span>
+          </div>
+          {parte && <span className="text-xs text-stone-500">{parte} a cada una</span>}
+        </div>
+        {elegidas.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {elegidas.map((p) => (
+              <button key={p.ref} className="max-w-[320px] truncate rounded-md bg-orange-100 px-2 py-0.5 text-xs text-orange-800" onClick={() => toggle(p)} title="Quitar">
+                {p.titulo} ✕
+              </button>
+            ))}
+          </div>
+        )}
+        <input className="input mt-2" placeholder="Buscar por título o red" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        <div className="mt-2 max-h-[280px] overflow-y-auto rounded-xl border border-stone-200 bg-white">
+          {!piezas && <div className="p-4 text-sm text-stone-400">Cargando…</div>}
+          {piezas && !lista.length && <div className="p-4 text-sm text-stone-400">No hay piezas de D100 en esas fechas.</div>}
+          {lista.map((p) => {
+            const on = elegidas.some((x) => x.ref === p.ref);
+            return (
+              <label key={p.ref} className={`flex cursor-pointer items-start gap-3 border-b border-stone-100 px-3 py-2 text-sm last:border-0 ${on ? 'bg-orange-50' : 'hover:bg-stone-50'}`}>
+                <input type="checkbox" className="mt-1" checked={on} onChange={() => toggle(p)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{p.titulo}</span>
+                  <span className="text-xs text-stone-400">
+                    {new Date(p.ts).toLocaleDateString()} · {p.canal ?? '—'}
+                    {p.link && (
+                      <>
+                        {' · '}
+                        <a className="underline" href={p.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                          ver
+                        </a>
+                      </>
+                    )}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <div className="label">Nota (opcional)</div>
+        <input className="input" placeholder="Ej. nos conoció en la plática de Canacintra" value={nota} onChange={(e) => setNota(e.target.value)} />
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        {c.status && (
+          <button className="btn mr-auto" onClick={quitar}>
+            Regresar a por atribuir
+          </button>
+        )}
+        <button className="btn" onClick={() => guardar('unknown')} disabled={saving}>
+          No sé
+        </button>
+        <button className="btn-dark" onClick={() => guardar('attributed')} disabled={saving || (!canal && !elegidas.length)}>
+          Guardar
+        </button>
+      </div>
+    </div>
+  );
+}

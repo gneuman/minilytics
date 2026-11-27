@@ -138,3 +138,12 @@ export function countryName(cc: string | null | undefined): string {
 export function shortId(id: string) {
   return id.replace(/-/g, '').slice(0, 6);
 }
+
+/** Minor-unit digits of a currency (2 for MXN/USD, 0 for JPY). */
+export function currencyDecimals(currency: string): number {
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}

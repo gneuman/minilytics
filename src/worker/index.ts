@@ -13,6 +13,7 @@ import { handleAiApi } from './ai';
 import { collectBot, botStats } from './bots';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
+import { borrarAtribucion, guardarAtribucion, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
 const app = new Hono<AppEnv>();
@@ -46,6 +47,9 @@ app.get('/api/v1/read/breakdown', async (c) => {
   }
 });
 app.get('/api/v1/read/ai', handleAiApi);
+// For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
+app.use('/api/v1/atribucion/*', requireApiKey);
+app.post('/api/v1/atribucion/preguntar', async (c) => c.json(await preguntar(c.env.DB, c.get('site'), Number(c.req.query('dias')) || 14)));
 app.get('/api/v1/read/cambios', async (c) => c.json(await cambios(makeCtx(c))));
 app.get('/api/v1/read/customers', async (c) => c.json(await customers(makeCtx(c))));
 app.get('/api/v1/read/visitors', async (c) => c.json(await visitors(makeCtx(c))));
@@ -263,7 +267,7 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
 app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
-    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -272,6 +276,21 @@ app.delete('/api/sites/:id', async (c) => {
 });
 
 app.get('/api/sites/:id/bots', botStats);
+
+// ---------- manual attribution of payments with no visitor
+
+app.get('/api/sites/:id/atribucion', async (c) =>
+  c.json(await listaAtribucion(c.env.DB, c.get('site'), c.req.query('estado') ?? 'pendientes', Number(c.req.query('limit')) || 100)),
+);
+app.get('/api/sites/:id/atribucion/piezas', async (c) =>
+  c.json(await piezasAntes(c.env.DB, c.get('site'), Number(c.req.query('antes')) || Date.now(), Number(c.req.query('dias')) || 120)),
+);
+app.get('/api/sites/:id/atribucion/reporte', async (c) => c.json(await reporteAtribucion(makeCtx(c))));
+app.put('/api/sites/:id/atribucion/:pid', async (c) => {
+  const r = await guardarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), await c.req.json().catch(() => ({})));
+  return 'error' in r ? c.json({ error: r.error }, r.status) : c.json(r);
+});
+app.delete('/api/sites/:id/atribucion/:pid', async (c) => c.json(await borrarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'))));
 
 // ---------- SEO: Search Console + Ahrefs Domain Rating
 

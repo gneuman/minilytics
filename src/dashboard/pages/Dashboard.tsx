@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { navigate } from '../App';
+import { AtribucionPanel } from '../components/AtribucionPanel';
 import { BotAnalytics } from '../components/BotAnalytics';
 import { CambiosPanel } from '../components/CambiosPanel';
 import { GoalsPanel } from '../components/GoalsPanel';
@@ -100,6 +101,10 @@ export function Dashboard({ siteId }: { siteId: string }) {
 
         <div className="mt-5">
           <OverviewCard data={overview} />
+        </div>
+
+        <div className="mt-5">
+          <AtribucionPanel />
         </div>
 
         <div className="mt-5">
