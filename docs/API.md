@@ -253,6 +253,19 @@ curl -X POST https://minilytics.gneuman.workers.dev/api/v1/payments \
    function that POSTs when an invoice is marked paid. See `docs/planes/` for the Zoho integration
    plan once decided.
 
+### Manual attribution (`/api/v1/atribucion/*`)
+
+Payments with no visitor wait in **Por atribuir** until someone says where they came from. The same
+list and save work with the site key, for the daily Slack question and the Radar desktop app.
+
+- `POST /api/v1/atribucion/preguntar?dias=14`: new pending payments not asked about yet (marks them
+  as asked). Returns `{ path, pendientes, nuevos }`.
+- `GET /api/v1/atribucion/pendientes?limit=20`: pending payments, newest first, with no side effect.
+  Returns `{ pendientes, canales, referidos, cobros: [{ id, ts, amount, currency, name, email, claves, cliente }] }`.
+- `PUT /api/v1/atribucion/:paymentId` with `{ "status": "attributed", "channel": "LinkedIn", "referido": null, "note": null, "claves": ["email:a@b.mx"] }`
+  or `{ "status": "unknown" }`. `claves` (from the list) remembers it for the client's other sales.
+  400 without a channel or piece, 404 for an unknown payment.
+
 ---
 
 ## Errors

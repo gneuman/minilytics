@@ -65,6 +65,14 @@ app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
 // For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
 app.use('/api/v1/atribucion/*', requireApiKey);
 app.post('/api/v1/atribucion/preguntar', async (c) => c.json(await preguntar(c.env.DB, c.get('site'), Number(c.req.query('dias')) || 14)));
+// For the Radar desktop app (through n8n): the same pending list and save as the Por atribuir page, with the site key.
+app.get('/api/v1/atribucion/pendientes', async (c) =>
+  c.json(await listaAtribucion(c.env.DB, c.get('site'), 'pendientes', Number(c.req.query('limit')) || 20)),
+);
+app.put('/api/v1/atribucion/:pid', async (c) => {
+  const r = await guardarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), await c.req.json().catch(() => ({})));
+  return 'error' in r ? c.json({ error: r.error }, r.status) : c.json(r);
+});
 app.get('/api/v1/read/cambios', async (c) => c.json(await cambios(makeCtx(c))));
 app.get('/api/v1/read/customers', async (c) => c.json(await customers(makeCtx(c))));
 app.get('/api/v1/read/visitors', async (c) => c.json(await visitors(makeCtx(c))));
