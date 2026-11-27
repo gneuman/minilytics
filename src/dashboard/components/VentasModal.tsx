@@ -44,11 +44,9 @@ export function VentasModal({ bucket, granularity, onClose, onChanged }: { bucke
               </div>
               <div className="text-right">
                 <div className="font-semibold tabular-nums">{money(v.amount, v.currency)}</div>
-                {!v.visitor_id && (
-                  <button className="text-xs text-stone-500 hover:text-ink" onClick={() => setAbierta(abierta === v.id ? null : v.id)}>
-                    {abierta === v.id ? 'Cerrar' : v.status ? 'Editar fuente' : 'Poner fuente →'}
-                  </button>
-                )}
+                <button className="text-xs text-stone-500 hover:text-ink" onClick={() => setAbierta(abierta === v.id ? null : v.id)}>
+                  {abierta === v.id ? 'Cerrar' : v.status ? 'Editar fuente' : v.visitor_id ? 'Cambiar fuente' : 'Poner fuente →'}
+                </button>
               </div>
             </div>
             {abierta === v.id && (
@@ -74,7 +72,8 @@ export function VentasModal({ bucket, granularity, onClose, onChanged }: { bucke
 }
 
 function Fuente({ v }: { v: Venta }) {
-  if (v.visitor_id) {
+  // What you set by hand wins over the visit; the visit stays visible, crossed out.
+  if (v.visitor_id && !v.status) {
     return (
       <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-700" title={v.matched_by ? `Ligada por ${v.matched_by}` : undefined}>
         Visita · {v.visit_source ?? v.visit_channel ?? 'Directo'}
@@ -83,10 +82,22 @@ function Fuente({ v }: { v: Venta }) {
       </span>
     );
   }
+  const visita = v.visitor_id && (
+    <span className="rounded-md bg-stone-50 px-1.5 py-0.5 text-stone-400 line-through" title="La visita ligada; la corregiste a mano">
+      Visita · {v.visit_source ?? v.visit_channel ?? 'Directo'}
+    </span>
+  );
   if (!v.status) return <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-700">Sin fuente</span>;
-  if (v.status === 'unknown') return <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-stone-600">No sé</span>;
+  if (v.status === 'unknown')
+    return (
+      <>
+        {visita}
+        <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-stone-600">No sé</span>
+      </>
+    );
   return (
     <>
+      {visita}
       {v.via === 'cliente' && <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-700">Por cliente</span>}
       {v.channel && (
         <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-violet-700">

@@ -55,13 +55,15 @@ export async function ranking(db: D1Database, site: Site): Promise<FilaRanking[]
     porClave.set(slug(r.name), r);
   }
   const rows = pays.results as any[];
-  const [dec, cli] = await Promise.all([decisiones(db, site, rows.filter((r) => !r.visitor_id)), clientes(db, site)]);
+  const [dec, cli] = await Promise.all([decisiones(db, site, rows), clientes(db, site)]);
   const filas = new Map<string, FilaRanking & { _clientes: Set<string> }>();
   for (const r of registrados) {
     filas.set(r.id, { referidor: r, nombre: r.name, codigo: r.code, ventas: 0, ingresos: 0, clientes: 0, ultima: null, _clientes: new Set() });
   }
   for (const p of rows) {
-    const quien = p.visitor_id ? referidoDeVisita(p) : dec.get(p.id)?.status === 'attributed' ? dec.get(p.id)?.referido : null;
+    // A manual decision wins over the visit's ?ref=.
+    const d = dec.get(p.id);
+    const quien = d ? (d.status === 'attributed' ? d.referido : null) : p.visitor_id ? referidoDeVisita(p) : null;
     if (!quien) continue;
     const reg = porClave.get(slug(quien)) ?? null;
     const key = reg ? reg.id : 'n:' + slug(quien);
