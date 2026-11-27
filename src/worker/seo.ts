@@ -320,8 +320,9 @@ export async function syncDr(env: Env, site: Site, force = false) {
       .bind(site.id, today)
       .first<{ n: number }>();
     if (have?.n) return;
-    const tried = await cacheGet<{ error: string | null }>(env.DB, `dr:state:${site.id}`, 12 * 3_600_000);
-    if (tried?.error) return; // don't hammer the API after a failure
+    const tried = await cacheGet<{ error: string | null; conKey?: boolean }>(env.DB, `dr:state:${site.id}`, 12 * 3_600_000);
+    // Don't hammer the API after a failure, unless the API key was added or changed since.
+    if (tried?.error && tried.conKey === !!env.AHREFS_API_KEY) return;
   }
   const results = await Promise.allSettled((['dr3', 'dr4'] as const).map((v) => fetchDr(env.AHREFS_API_KEY, site.domain, v)));
   const ok = results
@@ -335,7 +336,7 @@ export async function syncDr(env: Env, site: Site, force = false) {
     );
   }
   const err = results.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
-  await cacheSet(env.DB, `dr:state:${site.id}`, { error: ok.length ? null : (err?.reason as Error)?.message ?? 'error' });
+  await cacheSet(env.DB, `dr:state:${site.id}`, { error: ok.length ? null : (err?.reason as Error)?.message ?? 'error', conKey: !!env.AHREFS_API_KEY });
 }
 
 /** Daily cron: refresh every site's Search Console data and Domain Rating. */
