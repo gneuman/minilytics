@@ -6,6 +6,7 @@ import { useDash } from '../lib/context';
 import { bucketLabel, fmtNumber, fmtPct } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useApi } from '../lib/useApi';
+import { useEsAdmin } from '../lib/yo';
 import { Delta, DeltaAbs } from './Delta';
 
 type Metric = 'clicks' | 'impressions' | 'ctr' | 'position';
@@ -17,6 +18,7 @@ export function SeoPanel() {
   const t = useT();
   const [bump, setBump] = useState(0);
   const [syncing, setSyncing] = useState(false);
+  const esAdmin = useEsAdmin();
   const range = qs({ ...q, filters: {} });
   const { data } = useApi<Seo>(`/api/sites/${site.id}/seo?${range}`, reloadKey + bump);
   const [metric, setMetric] = useState<Metric>('clicks');
@@ -58,7 +60,7 @@ export function SeoPanel() {
             {g.firstDate && ` · ${t('seo.historyFrom', { date: bucketLabel(g.firstDate.slice(0, 7), 'month', true) })}`}
           </span>
         )}
-        {(g.configured || data.dr.configured) && (
+        {esAdmin && (g.configured || data.dr.configured) && (
           <button className="btn px-2.5 py-1 text-xs" onClick={sync} disabled={syncing}>
             {syncing ? t('seo.syncing') : t('seo.sync')}
           </button>

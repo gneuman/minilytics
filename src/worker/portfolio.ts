@@ -28,7 +28,11 @@ export function trendOf(p: Pair): 'growing' | 'steady' | 'declining' | 'new' {
   return pct > 0.05 ? 'growing' : pct < -0.05 ? 'declining' : 'steady';
 }
 
-export async function portfolio(env: Env, period: string) {
+/**
+ * grupo: 'mios' (the admin's own sites, the default: client sites never add up here),
+ * 'clientes' (every client site), 'todos', or a client id (that client's sites only).
+ */
+export async function portfolio(env: Env, period: string, grupo = 'mios') {
   const days = PERIOD_DAYS[period] ?? 28;
   const now = Date.now();
   const today = Date.parse(isoDay(now));
@@ -41,7 +45,14 @@ export async function portfolio(env: Env, period: string) {
 
   const payDay = "strftime('%Y-%m-%d', ts / 1000, 'unixepoch')";
   const [sites, tCur, tPrev, daily, rCur, rPrev, online, gsc, dr, rDaily] = await db.batch([
-    db.prepare('SELECT * FROM sites ORDER BY pinned DESC, position IS NULL, position, created_at'),
+    db
+      .prepare(
+        `SELECT * FROM sites WHERE ${
+          // every branch uses ?1, so the one binding always matches
+          grupo === 'mios' ? 'client_id IS NULL AND ?1 IS NOT NULL' : grupo === 'clientes' ? 'client_id IS NOT NULL AND ?1 IS NOT NULL' : grupo === 'todos' ? '?1 IS NOT NULL' : 'client_id = ?1'
+        } ORDER BY pinned DESC, position IS NULL, position, created_at`,
+      )
+      .bind(grupo),
     db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id').bind(from, now),
     db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id').bind(prevFrom, from),
     db.prepare(`SELECT site_id, ${day} AS d, COUNT(DISTINCT visitor_id) AS v FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id, d`).bind(prevFrom, now),
@@ -199,6 +210,7 @@ export async function portfolio(env: Env, period: string) {
 
   return {
     period,
+    grupo,
     days,
     range: { from: labels[0], to: labels[labels.length - 1], prevFrom: prevLabels[0], prevTo: prevLabels[prevLabels.length - 1] },
     granularity: step === 7 ? 'week' : 'day',

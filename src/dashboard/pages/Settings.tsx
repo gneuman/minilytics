@@ -459,7 +459,7 @@ function LinkBuilder({ domain }: { domain: string }) {
 function SearchConsoleSection({ site, onSave }: { site: Site; onSave: (p: Partial<Site>) => Promise<void> }) {
   const t = useT();
   const [refresh, setRefresh] = useState(0);
-  const { data, loading } = useApi<{ configured: boolean; properties: { siteUrl: string; permissionLevel: string }[]; error?: string }>(
+  const { data, loading } = useApi<{ configured: boolean; email: string | null; properties: { siteUrl: string; permissionLevel: string }[]; error?: string }>(
     `/api/gsc/properties${refresh ? '?refresh=1' : ''}`,
     refresh,
   );
@@ -492,6 +492,14 @@ function SearchConsoleSection({ site, onSave }: { site: Site; onSave: (p: Partia
           {data?.error && <p className="text-sm text-red-600">{data.error}</p>}
           {data && !data.error && !data.properties.length && <p className="text-sm text-stone-500">{t('settings.gsc.none')}</p>}
           <p className="text-xs text-stone-500">{t('settings.gsc.history')}</p>
+          {data?.email && (
+            <div className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600">
+              <div className="font-medium text-ink">¿El Search Console es de otra cuenta (un cliente)?</div>
+              Que el dueño entre a Search Console → Configuración → Usuarios y permisos → Agregar usuario, ponga este correo con permiso
+              «Restringido», y luego aquí dale ↻ y elige su propiedad:
+              <code className="mt-1 block select-all break-all rounded-lg bg-white px-2 py-1 font-mono text-[12px] text-ink">{data.email}</code>
+            </div>
+          )}
         </div>
       )}
     </Section>

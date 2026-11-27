@@ -6,6 +6,7 @@ import { useT } from '../lib/i18n';
 export function Login({ onLogin }: { onLogin: () => void }) {
   const t = useT();
   const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -14,7 +15,7 @@ export function Login({ onLogin }: { onLogin: () => void }) {
     setBusy(true);
     setError('');
     try {
-      await api('/api/auth/login', { method: 'POST', json: { password } });
+      await api('/api/auth/login', { method: 'POST', json: email.trim() ? { email: email.trim(), password } : { password } });
       onLogin();
     } catch (err) {
       setError((err as Error).message);
@@ -29,10 +30,14 @@ export function Login({ onLogin }: { onLogin: () => void }) {
         <Logo />
         <h1 className="mt-6 text-2xl font-semibold">{t('login.welcome')}</h1>
         <p className="mt-1 text-sm text-stone-500">{t('login.subtitle')}</p>
-        <label className="label mt-6" htmlFor="pw">
+        <label className="label mt-6" htmlFor="em">
+          Correo <span className="font-normal text-stone-400">(si te dieron acceso de cliente)</span>
+        </label>
+        <input id="em" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+        <label className="label mt-4" htmlFor="pw">
           {t('login.password')}
         </label>
-        <input id="pw" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+        <input id="pw" type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         <button className="btn-dark mt-6 w-full" disabled={busy || !password}>
           {busy ? t('login.signingIn') : t('login.signIn')}
