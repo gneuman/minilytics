@@ -32,6 +32,7 @@ export interface Site {
   dodo_webhook_secret: string | null;
   stripe_webhook_secret: string | null;
   gsc_property?: string | null;
+  pinned?: number | boolean;
   created_at: number;
   visitors24h?: number;
   online?: number;
@@ -119,6 +120,9 @@ export interface PortfolioPoint {
   clicks: number | null;
   prevClicks: number | null;
   impressions: number | null;
+  /** Minor units, in the portfolio's main currency (totals.revenue[0]). */
+  revenue: number;
+  prevRevenue: number;
 }
 
 export type Trend = 'growing' | 'steady' | 'declining' | 'new';
@@ -129,6 +133,7 @@ export interface PortfolioSite {
   domain: string;
   currency: string;
   decimals: number;
+  pinned: boolean;
   online: number;
   visitors: Pair;
   pageviews: Pair;
@@ -147,7 +152,15 @@ export interface Portfolio {
   days: number;
   range: { from: string; to: string; prevFrom: string; prevTo: string };
   granularity: 'day' | 'week';
-  totals: { visitors: Pair; pageviews: Pair; clicks: Pair; impressions: Pair; online: number; hasGsc: boolean };
+  totals: {
+    visitors: Pair;
+    pageviews: Pair;
+    clicks: Pair;
+    impressions: Pair;
+    online: number;
+    hasGsc: boolean;
+    revenue: { currency: string; decimals: number; cur: number; prev: number; sites: number }[];
+  };
   series: PortfolioPoint[];
   sites: PortfolioSite[];
 }
@@ -195,4 +208,57 @@ export interface SeoTopRow {
   prevClicks: number;
   prevImpressions: number;
   prevPosition: number | null;
+}
+
+export interface Pieza {
+  ref: string;
+  titulo: string;
+  canal: string | null;
+  link: string | null;
+  ts?: number;
+}
+
+export interface Cliente {
+  nombre: string;
+  /** Sum of every payment of the client (minor units, refunds subtracted). */
+  ltv: number;
+  ventas: number;
+  desde: number;
+}
+
+export interface CobroAtribucion {
+  id: string;
+  ts: number;
+  amount: number;
+  currency: string;
+  name: string | null;
+  email: string | null;
+  provider: string;
+  customer_id?: string | null;
+  deal_id?: string | null;
+  /** Client identifiers a decision can be remembered by (cliente, deal, email, empresa). */
+  claves: { key: string; label: string }[];
+  cliente?: Cliente | null;
+  /** 'cliente' when the decision comes from a rule remembered for the client. */
+  via?: 'venta' | 'cliente';
+  client_key?: string;
+  status?: 'attributed' | 'unknown';
+  channel?: string | null;
+  pieces?: Pieza[];
+  note?: string | null;
+  decided_at?: number;
+}
+
+export interface ReporteAtribucion {
+  resumen: { ligado: number; atribuido: number; desconocido: number; pendiente: number; pendientes: number };
+  porCanal: { canal: string; ingresos: number; ventas: number }[];
+  porPieza: (Pieza & { ingresos: number; ventas: number })[];
+}
+
+export interface Venta extends CobroAtribucion {
+  visitor_id: string | null;
+  matched_by: string | null;
+  visit_source: string | null;
+  visit_channel: string | null;
+  visit_campaign: string | null;
 }

@@ -21,3 +21,17 @@ describe('trendOf', () => {
     expect(trendOf({ cur: 5, prev: 0 })).toBe('new');
   });
 });
+
+import { clientKeys } from '../src/worker/atribucion';
+
+describe('clientKeys', () => {
+  it('lists client, deal, email and company, skipping a name that is an email', () => {
+    expect(clientKeys({ id: 'x', customer_id: 'n1', deal_id: 'd9', email: 'A@B.mx', name: ' ACME SA ' }).map((k) => k.key)).toEqual([
+      'cliente:n1',
+      'deal:d9',
+      'email:a@b.mx',
+      'empresa:acme sa',
+    ]);
+    expect(clientKeys({ id: 'x', customer_id: null, deal_id: null, email: null, name: 'nick@x.com' })).toEqual([]);
+  });
+});

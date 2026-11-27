@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './lib/api';
+import { Atribuir } from './pages/Atribuir';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { Settings } from './pages/Settings';
@@ -36,6 +37,8 @@ export function App() {
 
   const settings = /^\/site\/([\w-]+)\/settings\/?$/.exec(path);
   if (settings) return <Settings siteId={settings[1]} />;
+  const atribuir = /^\/site\/([\w-]+)\/atribuir\/?$/.exec(path);
+  if (atribuir) return <Atribuir siteId={atribuir[1]} />;
   const site = /^\/site\/([\w-]+)\/?$/.exec(path);
   if (site) return <Dashboard siteId={site[1]} />;
   return <Sites />;

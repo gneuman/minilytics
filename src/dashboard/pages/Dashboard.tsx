@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { navigate } from '../App';
+import { AtribucionPanel } from '../components/AtribucionPanel';
 import { BotAnalytics } from '../components/BotAnalytics';
 import { CambiosPanel } from '../components/CambiosPanel';
 import { GoalsPanel } from '../components/GoalsPanel';
@@ -7,6 +8,7 @@ import { OverviewCard } from '../components/OverviewCard';
 import { Panel, renderLabel } from '../components/Panel';
 import { SeoPanel } from '../components/SeoPanel';
 import { Toolbar } from '../components/Toolbar';
+import { VentasModal } from '../components/VentasModal';
 import { VisitorModal } from '../components/VisitorModal';
 import { qs, type Overview, type Site } from '../lib/api';
 import { DashContext, type Dash } from '../lib/context';
@@ -40,6 +42,9 @@ export function Dashboard({ siteId }: { siteId: string }) {
   const [q, update] = useQueryState();
   const [reloadKey, setReloadKey] = useState(0);
   const [visitor, setVisitor] = useState<string | null>(null);
+  // undefined = closed, null = every sale of the period, string = one chart bucket.
+  const [ventasDe, setVentasDe] = useState<string | null | undefined>(undefined);
+  const [ventasCambiaron, setVentasCambiaron] = useState(false);
   const { data: sites } = useApi<Site[]>('/api/sites');
   const site = sites?.find((s) => s.id === siteId);
   const { data: overview, loading } = useApi<Overview>(site ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
@@ -99,7 +104,11 @@ export function Dashboard({ siteId }: { siteId: string }) {
         )}
 
         <div className="mt-5">
-          <OverviewCard data={overview} />
+          <OverviewCard data={overview} onBucketClick={(b) => setVentasDe(b)} />
+        </div>
+
+        <div className="mt-5">
+          <AtribucionPanel onVerVentas={() => setVentasDe(null)} />
         </div>
 
         <div className="mt-5">
@@ -156,6 +165,18 @@ export function Dashboard({ siteId }: { siteId: string }) {
           </button>
         </p>
       </div>
+      <VentasModal
+        bucket={ventasDe}
+        granularity={overview?.range.granularity ?? 'day'}
+        onChanged={() => setVentasCambiaron(true)}
+        onClose={() => {
+          setVentasDe(undefined);
+          if (ventasCambiaron) {
+            setVentasCambiaron(false);
+            setReloadKey((k) => k + 1);
+          }
+        }}
+      />
       <VisitorModal key={visitor ?? 'none'} visitorId={visitor} onClose={() => setVisitor(null)} />
     </DashContext.Provider>
   );

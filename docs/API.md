@@ -225,6 +225,7 @@ For any payment provider without a native webhook. Amount in **major units**.
 | `visitor_id` | no | `ml_vid` cookie, for direct attribution. |
 | `email` / `name` | no | Used to match the payment to a visitor. |
 | `customer_id` | no | For linking renewals. |
+| `deal_id` | no | CRM deal the payment belongs to (e.g. HubSpot). Used to remember a manual attribution per client. |
 | `timestamp` | no | ISO string; default now. |
 | `refunded` | no | `true` records a refund (negative amount). |
 | `renewal` | no | `true` marks a subscription renewal. |

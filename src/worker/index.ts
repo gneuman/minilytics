@@ -13,6 +13,7 @@ import { handleAiApi } from './ai';
 import { collectBot, botStats } from './bots';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
+import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
 const app = new Hono<AppEnv>();
@@ -46,6 +47,9 @@ app.get('/api/v1/read/breakdown', async (c) => {
   }
 });
 app.get('/api/v1/read/ai', handleAiApi);
+// For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
+app.use('/api/v1/atribucion/*', requireApiKey);
+app.post('/api/v1/atribucion/preguntar', async (c) => c.json(await preguntar(c.env.DB, c.get('site'), Number(c.req.query('dias')) || 14)));
 app.get('/api/v1/read/cambios', async (c) => c.json(await cambios(makeCtx(c))));
 app.get('/api/v1/read/customers', async (c) => c.json(await customers(makeCtx(c))));
 app.get('/api/v1/read/visitors', async (c) => c.json(await visitors(makeCtx(c))));
@@ -113,6 +117,7 @@ app.use('/api/sites', requireAuth);
 app.use('/api/sites/*', requireAuth);
 
 const loadSite = async (c: Context<AppEnv>, next: Next) => {
+  if (c.req.param('id') === 'order') return next(); // PUT /api/sites/order is about all sites
   const site = await c.env.DB.prepare('SELECT * FROM sites WHERE id = ?').bind(c.req.param('id')).first<Site>();
   if (!site) return c.json({ error: 'site not found' }, 404);
   c.set('site', site);
@@ -177,6 +182,16 @@ app.get('/api/gsc/properties', requireAuth, async (c) => {
   }
 });
 
+// Custom order of the websites list: the ids in the order to show them.
+app.put('/api/sites/order', async (c) => {
+  const { ids } = await c.req.json<{ ids?: unknown }>().catch(() => ({ ids: undefined }));
+  if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string') || ids.length > 500) return c.json({ error: 'ids must be a list of site ids' }, 400);
+  if (ids.length) {
+    await c.env.DB.batch(ids.map((id, i) => c.env.DB.prepare('UPDATE sites SET position = ? WHERE id = ?').bind(i, id)));
+  }
+  return c.json({ ok: true });
+});
+
 app.post('/api/sites', async (c) => {
   const b = await c.req.json<Partial<Site>>().catch(() => ({}) as Partial<Site>);
   const domain = cleanDomain(b.domain ?? '');
@@ -224,12 +239,13 @@ app.patch('/api/sites/:id', async (c) => {
   if (typeof b.stripe_webhook_secret === 'string' && !b.stripe_webhook_secret.includes('•')) {
     next.stripe_webhook_secret = b.stripe_webhook_secret.trim() || null;
   }
+  if (typeof b.pinned === 'boolean' || typeof b.pinned === 'number') next.pinned = b.pinned ? 1 : 0;
   const gscChanged = typeof b.gsc_property === 'string' || b.gsc_property === null;
   if (gscChanged) next.gsc_property = (b.gsc_property ?? '').trim().slice(0, 300) || null;
   await c.env.DB.prepare(
-    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ? WHERE id = ?',
+    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ?, pinned = ? WHERE id = ?',
   )
-    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, site.id)
+    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, next.pinned ?? 0, site.id)
     .run();
   forgetSite(site.id);
   if (gscChanged && next.gsc_property !== site.gsc_property) {
@@ -251,7 +267,7 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
 app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
-    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -260,6 +276,25 @@ app.delete('/api/sites/:id', async (c) => {
 });
 
 app.get('/api/sites/:id/bots', botStats);
+
+// ---------- manual attribution of payments with no visitor
+
+app.get('/api/sites/:id/atribucion', async (c) =>
+  c.json(await listaAtribucion(c.env.DB, c.get('site'), c.req.query('estado') ?? 'pendientes', Number(c.req.query('limit')) || 100)),
+);
+app.get('/api/sites/:id/atribucion/piezas', async (c) =>
+  c.json(await piezasAntes(c.env.DB, c.get('site'), Number(c.req.query('antes')) || Date.now(), Number(c.req.query('dias')) || 120)),
+);
+// Sales of a chart bucket (?bucket=2026-11-17 with the dashboard's period) or of the whole period, with client LTV and source.
+app.get('/api/sites/:id/ventas', async (c) => c.json(await ventas(makeCtx(c), c.req.query('bucket') || null)));
+app.get('/api/sites/:id/atribucion/reporte', async (c) => c.json(await reporteAtribucion(makeCtx(c))));
+app.put('/api/sites/:id/atribucion/:pid', async (c) => {
+  const r = await guardarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), await c.req.json().catch(() => ({})));
+  return 'error' in r ? c.json({ error: r.error }, r.status) : c.json(r);
+});
+app.delete('/api/sites/:id/atribucion/:pid', async (c) =>
+  c.json(await borrarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), c.req.query('cliente'))),
+);
 
 // ---------- SEO: Search Console + Ahrefs Domain Rating
 
