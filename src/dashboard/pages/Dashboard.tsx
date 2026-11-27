@@ -5,6 +5,7 @@ import { CambiosPanel } from '../components/CambiosPanel';
 import { GoalsPanel } from '../components/GoalsPanel';
 import { OverviewCard } from '../components/OverviewCard';
 import { Panel, renderLabel } from '../components/Panel';
+import { SeoPanel } from '../components/SeoPanel';
 import { Toolbar } from '../components/Toolbar';
 import { VisitorModal } from '../components/VisitorModal';
 import { qs, type Overview, type Site } from '../lib/api';
@@ -99,6 +100,10 @@ export function Dashboard({ siteId }: { siteId: string }) {
 
         <div className="mt-5">
           <OverviewCard data={overview} />
+        </div>
+
+        <div className="mt-5">
+          <SeoPanel />
         </div>
 
         <div className="mt-5">

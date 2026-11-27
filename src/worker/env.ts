@@ -7,6 +7,10 @@ export interface Env {
   ADMIN_PASSWORD: string;
   /** Random string used to sign the login cookie (`wrangler secret put SESSION_SECRET`). */
   SESSION_SECRET: string;
+  /** Optional: Google service account JSON key with access to Search Console (`wrangler secret put GSC_SERVICE_ACCOUNT`). */
+  GSC_SERVICE_ACCOUNT?: string;
+  /** Optional: Ahrefs API v3 key for the free Domain Rating endpoint (`wrangler secret put AHREFS_API_KEY`). */
+  AHREFS_API_KEY?: string;
 }
 
 export interface Site {
@@ -18,6 +22,8 @@ export interface Site {
   api_key: string;
   dodo_webhook_secret: string | null;
   stripe_webhook_secret: string | null;
+  /** Search Console property ("sc-domain:example.com" or "https://example.com/"); null = match the domain. */
+  gsc_property?: string | null;
   created_at: number;
 }
 

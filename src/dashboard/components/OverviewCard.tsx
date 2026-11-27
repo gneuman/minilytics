@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { Kpis, Overview } from '../lib/api';
 import { useDash } from '../lib/context';
 import { bucketLabel, fmtDuration, fmtNumber, fmtPct } from '../lib/format';
@@ -24,6 +24,23 @@ export function OverviewCard({ data }: { data: Overview | null }) {
   const { money } = useDash();
   const t = useT();
   const [hidden, setHidden] = useState<Record<Metric, boolean>>({ visitors: false, revenue: false });
+  const [compare, setCompare] = useState(() => {
+    try {
+      return localStorage.getItem('ml_compare') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleCompare = () => {
+    setCompare((v) => {
+      try {
+        localStorage.setItem('ml_compare', v ? '0' : '1');
+      } catch {
+        // ignore
+      }
+      return !v;
+    });
+  };
   const c = data?.current;
   const p = data?.previous;
 
@@ -69,7 +86,15 @@ export function OverviewCard({ data }: { data: Overview | null }) {
         {!data && <div className="col-span-full h-[98px] animate-pulse bg-stone-50" />}
       </div>
 
-      <div className="h-[340px] px-2 pb-3 pt-6 sm:px-4">
+      {data && (
+        <div className="flex justify-end px-5 pt-3">
+          <button className="flex items-center gap-2 text-xs text-stone-500 hover:text-ink" onClick={toggleCompare}>
+            <span className={`w-5 border-t-2 border-dashed ${compare ? 'border-stone-400' : 'border-stone-200'}`} />
+            {compare ? t('overview.hidePrevious') : t('overview.showPrevious')}
+          </button>
+        </div>
+      )}
+      <div className="h-[340px] px-2 pb-3 pt-2 sm:px-4">
         {data && (
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data.series} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
@@ -118,6 +143,9 @@ export function OverviewCard({ data }: { data: Overview | null }) {
                     <div className="card min-w-[180px] px-4 py-3 text-sm">
                       <div className="mb-2 font-medium">{bucketLabel(d.bucket, g, true)}</div>
                       <Row color="bg-visitors" label={t('common.visitors')} value={fmtNumber(d.visitors)} />
+                      {compare && d.prevVisitors !== undefined && (
+                        <Row color="bg-stone-300" label={t('overview.previousPeriod')} value={fmtNumber(d.prevVisitors)} />
+                      )}
                       <Row color="bg-stone-300" label={t('common.pageviews')} value={fmtNumber(d.pageviews)} />
                       <Row color="bg-revenue" label={t('common.revenue')} value={money(d.revenue)} />
                       {d.payments > 0 && <Row color="bg-revenueSoft" label={t('visitor.payments')} value={String(d.payments)} />}
@@ -155,6 +183,19 @@ export function OverviewCard({ data }: { data: Overview | null }) {
                 ))}
               {!hidden.revenue && (
                 <Bar yAxisId="r" dataKey="revenue" fill="#e07b5f" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
+              )}
+              {!hidden.visitors && compare && (
+                <Line
+                  yAxisId="v"
+                  type="monotone"
+                  dataKey="prevVisitors"
+                  stroke="#a8a29e"
+                  strokeWidth={1.5}
+                  strokeDasharray="5 4"
+                  dot={false}
+                  activeDot={false}
+                  isAnimationActive={false}
+                />
               )}
               {!hidden.visitors && (
                 <Area

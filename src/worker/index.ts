@@ -11,6 +11,9 @@ import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, 
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
 import { collectBot, botStats } from './bots';
+import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
+import { portfolio } from './portfolio';
+import { resolveRange } from './lib/time';
 
 const app = new Hono<AppEnv>();
 const AUTH_COOKIE = 'ml_auth';
@@ -162,6 +165,18 @@ app.get('/api/sites', async (c) => {
   );
 });
 
+// All websites at a glance (period: 7d | 28d | 90d | 12m), each against its previous period.
+app.get('/api/portfolio', requireAuth, async (c) => c.json(await portfolio(c.env, c.req.query('period') ?? '28d')));
+
+// Search Console properties the service account can read (for the Settings dropdown).
+app.get('/api/gsc/properties', requireAuth, async (c) => {
+  try {
+    return c.json({ configured: !!c.env.GSC_SERVICE_ACCOUNT, properties: await gscProperties(c.env, c.req.query('refresh') === '1') });
+  } catch (e) {
+    return c.json({ configured: true, properties: [], error: (e as Error).message });
+  }
+});
+
 app.post('/api/sites', async (c) => {
   const b = await c.req.json<Partial<Site>>().catch(() => ({}) as Partial<Site>);
   const domain = cleanDomain(b.domain ?? '');
@@ -209,10 +224,21 @@ app.patch('/api/sites/:id', async (c) => {
   if (typeof b.stripe_webhook_secret === 'string' && !b.stripe_webhook_secret.includes('•')) {
     next.stripe_webhook_secret = b.stripe_webhook_secret.trim() || null;
   }
-  await c.env.DB.prepare('UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ? WHERE id = ?')
-    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, site.id)
+  const gscChanged = typeof b.gsc_property === 'string' || b.gsc_property === null;
+  if (gscChanged) next.gsc_property = (b.gsc_property ?? '').trim().slice(0, 300) || null;
+  await c.env.DB.prepare(
+    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ? WHERE id = ?',
+  )
+    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, site.id)
     .run();
   forgetSite(site.id);
+  if (gscChanged && next.gsc_property !== site.gsc_property) {
+    // New property: drop the old data so the next sync backfills from the right one.
+    await c.env.DB.batch([
+      c.env.DB.prepare('DELETE FROM gsc_daily WHERE site_id = ?').bind(site.id),
+      c.env.DB.prepare('DELETE FROM seo_cache WHERE key LIKE ?').bind(`gsc:%:${site.id}%`),
+    ]);
+  }
   return c.json(publicSite(next));
 });
 
@@ -225,7 +251,7 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
 app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
-    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -234,6 +260,32 @@ app.delete('/api/sites/:id', async (c) => {
 });
 
 app.get('/api/sites/:id/bots', botStats);
+
+// ---------- SEO: Search Console + Ahrefs Domain Rating
+
+app.get('/api/sites/:id/seo', async (c) => {
+  const site = c.get('site');
+  const range = resolveRange(c.req.query(), site.timezone, site.created_at);
+  const has = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM gsc_daily WHERE site_id = ?').bind(site.id).first<{ n: number }>();
+  const drToday = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM domain_ratings WHERE site_id = ?').bind(site.id).first<{ n: number }>();
+  // First visit: fetch now so the panel isn't empty. Afterwards refresh in the background.
+  const sync = Promise.all([syncGsc(c.env, site), syncDr(c.env, site)]).catch(() => {});
+  if (!has?.n || !drToday?.n) await sync;
+  else c.executionCtx.waitUntil(sync);
+  return c.json(await seoSummary(c.env, site, range));
+});
+
+app.get('/api/sites/:id/seo/top', async (c) => {
+  const site = c.get('site');
+  const dim = c.req.query('dim') === 'page' ? 'page' : 'query';
+  return c.json(await gscTop(c.env, site, resolveRange(c.req.query(), site.timezone, site.created_at), dim));
+});
+
+app.post('/api/sites/:id/seo/sync', async (c) => {
+  const site = c.get('site');
+  const [gsc] = await Promise.all([syncGsc(c.env, site, true), syncDr(c.env, site, true).catch(() => {})]);
+  return c.json({ ok: !gsc.error, gsc });
+});
 
 // ---------- stats
 
@@ -300,4 +352,10 @@ app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 // Everything else is the dashboard (static files).
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Daily (see "triggers" in wrangler.jsonc): Search Console + Domain Rating for every site.
+  async scheduled(_controller: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
+    ctx.waitUntil(syncAll(env));
+  },
+} satisfies ExportedHandler<AppEnv['Bindings']>;

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
 import { Favicon } from '../components/Icons';
+import { Setup } from '../components/SeoPanel';
+import { useApi } from '../lib/useApi';
 import { buildAiPrompt } from '../lib/aiPrompt';
 import { api, type Site } from '../lib/api';
 import { useT } from '../lib/i18n';
@@ -310,6 +312,8 @@ curl -X POST ${origin}/api/v1/goals \\
 
       <LinkBuilder domain={site.domain} />
 
+      <SearchConsoleSection site={site} onSave={(p) => save(p)} />
+
       <Section title={t('settings.general.title')}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -448,6 +452,48 @@ function LinkBuilder({ domain }: { domain: string }) {
       <p className="mt-2 text-xs text-stone-500">
         {t('settings.link.shorterPre')} <code>?ref=launch-tweet</code> {t('settings.link.shorterPost')}
       </p>
+    </Section>
+  );
+}
+
+function SearchConsoleSection({ site, onSave }: { site: Site; onSave: (p: Partial<Site>) => Promise<void> }) {
+  const t = useT();
+  const [refresh, setRefresh] = useState(0);
+  const { data, loading } = useApi<{ configured: boolean; properties: { siteUrl: string; permissionLevel: string }[]; error?: string }>(
+    `/api/gsc/properties${refresh ? '?refresh=1' : ''}`,
+    refresh,
+  );
+  const [value, setValue] = useState(site.gsc_property ?? '');
+  return (
+    <Section title={t('settings.gsc.title')} desc={t('settings.gsc.desc')}>
+      {data && !data.configured ? (
+        <div className="-m-6">
+          <Setup kind="gsc" />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex gap-2">
+            <select className="input" value={value} onChange={(e) => setValue(e.target.value)} disabled={loading}>
+              <option value="">{t('settings.gsc.auto', { domain: site.domain })}</option>
+              {data?.properties.map((p) => (
+                <option key={p.siteUrl} value={p.siteUrl}>
+                  {p.siteUrl}
+                </option>
+              ))}
+              {value && !data?.properties.some((p) => p.siteUrl === value) && <option value={value}>{value}</option>}
+            </select>
+            <button className="btn" onClick={() => setRefresh((r) => r + 1)} disabled={loading}>
+              ↻
+            </button>
+            <button className="btn-dark" onClick={() => onSave({ gsc_property: value || null })}>
+              {t('common.save')}
+            </button>
+          </div>
+          {data?.error && <p className="text-sm text-red-600">{data.error}</p>}
+          {data && !data.error && !data.properties.length && <p className="text-sm text-stone-500">{t('settings.gsc.none')}</p>}
+          <p className="text-xs text-stone-500">{t('settings.gsc.history')}</p>
+        </div>
+      )}
     </Section>
   );
 }

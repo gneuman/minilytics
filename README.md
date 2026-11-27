@@ -114,6 +114,30 @@ https://yoursite.com/?ref=launch-tweet            (short version)
 For SEO, Google never shares the search keyword, but **Entry page** with the **Google** referrer tells you which
 article people found you through.
 
+## SEO: Google Search Console and Ahrefs Domain Rating (optional)
+
+Each site's dashboard gets a **Google Search** panel (clicks, impressions, CTR, average position, top queries and
+pages, each against the previous period) and a **Domain Rating** card (Ahrefs DR4 and DR3, with history). The
+websites list shows all sites at a glance with their trend, a sparkline against the previous period, and a
+"Needs attention" row for big drops.
+
+**Search Console** (uses a service account, no OAuth screen):
+
+1. In Google Cloud, create a service account, enable the *Google Search Console API*, and download its JSON key.
+2. In Search Console → Settings → Users and permissions, add the service account's email (Restricted is enough) to each property.
+3. `npx wrangler secret put GSC_SERVICE_ACCOUNT < service-account.json`, then `npm run deploy`.
+
+The first sync imports the last 16 months of daily clicks, so you see search history from before Minilytics was
+installed. A site uses `sc-domain:<domain>` (or the matching URL-prefix property) automatically; pick another in
+the site's Settings.
+
+**Domain Rating**: Ahrefs' free Domain Rating endpoint needs an API v3 key but doesn't use API units.
+`npx wrangler secret put AHREFS_API_KEY`. Minilytics saves DR3 and DR4 once a day (DR4 is Ahrefs' new model, the
+default in Ahrefs from December 1, 2026). Show "Domain Rating by Ahrefs" wherever the number is shown; the
+dashboard already does.
+
+A daily cron (`triggers` in `wrangler.jsonc`) refreshes both for every site.
+
 ## Revenue attribution with Dodo Payments
 
 1. In Dodo → Developer → Webhooks, add `https://YOUR-HOST/api/webhooks/dodo/SITE_ID` and subscribe to
