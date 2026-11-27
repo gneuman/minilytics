@@ -263,7 +263,9 @@ list and save work with the site key, for the daily Slack question and the Radar
 - `GET /api/v1/atribucion/pendientes?limit=20`: pending payments, newest first, with no side effect.
   Returns `{ pendientes, canales, referidos, cobros: [{ id, ts, amount, currency, name, email, claves, cliente }] }`.
 - `PUT /api/v1/atribucion/:paymentId` with `{ "status": "attributed", "channel": "LinkedIn", "referido": null, "note": null, "claves": ["email:a@b.mx"] }`
-  or `{ "status": "unknown" }`. `claves` (from the list) remembers it for the client's other sales.
+  or `{ "status": "unknown" }`. Optional `pieces: [{ ref, titulo, canal, link }]` (content that brought the sale).
+  `claves` takes the `key` of each item the list returns (not the `{ key, label }` object) and remembers the
+  decision for the client's other sales.
   400 without a channel or piece, 404 for an unknown payment.
 
 ---

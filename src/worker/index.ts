@@ -67,7 +67,7 @@ app.use('/api/v1/atribucion/*', requireApiKey);
 app.post('/api/v1/atribucion/preguntar', async (c) => c.json(await preguntar(c.env.DB, c.get('site'), Number(c.req.query('dias')) || 14)));
 // For the Radar desktop app (through n8n): the same pending list and save as the Por atribuir page, with the site key.
 app.get('/api/v1/atribucion/pendientes', async (c) =>
-  c.json(await listaAtribucion(c.env.DB, c.get('site'), 'pendientes', Number(c.req.query('limit')) || 20)),
+  c.json(await listaAtribucion(c.env.DB, c.get('site'), 'pendientes', Math.max(1, Number(c.req.query('limit')) || 20))),
 );
 app.put('/api/v1/atribucion/:pid', async (c) => {
   const r = await guardarAtribucion(c.env.DB, c.get('site'), c.req.param('pid'), await c.req.json().catch(() => ({})));
