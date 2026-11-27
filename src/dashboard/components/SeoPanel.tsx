@@ -20,7 +20,7 @@ export function SeoPanel() {
   const range = qs({ ...q, filters: {} });
   const { data } = useApi<Seo>(`/api/sites/${site.id}/seo?${range}`, reloadKey + bump);
   const [metric, setMetric] = useState<Metric>('clicks');
-  const [tab, setTab] = useState<'query' | 'page'>('query');
+  const [tab, setTab] = useState<'query' | 'page' | 'posiciones'>('query');
 
   async function sync() {
     setSyncing(true);
@@ -109,9 +109,12 @@ export function SeoPanel() {
               <button className={`tab ${tab === 'page' ? 'tab-active' : ''}`} onClick={() => setTab('page')}>
                 {t('seo.pages')}
               </button>
+              <button className={`tab ${tab === 'posiciones' ? 'tab-active' : ''}`} onClick={() => setTab('posiciones')}>
+                Posiciones
+              </button>
             </div>
           </div>
-          <TopTable dim={tab} range={range} reload={reloadKey + bump} />
+          {tab === 'posiciones' ? <Posiciones reload={reloadKey + bump} /> : <TopTable dim={tab} range={range} reload={reloadKey + bump} />}
         </div>
       )}
     </div>
@@ -318,6 +321,81 @@ function TopTable({ dim, range, reload }: { dim: 'query' | 'page'; range: string
         <button className="mt-2 w-full text-center text-xs font-medium uppercase tracking-wide text-stone-500 hover:text-ink" onClick={() => setAll((a) => !a)}>
           {all ? t('seo.showLess') : t('seo.showAll', { n: rows.length })}
         </button>
+      )}
+    </div>
+  );
+}
+
+interface PosicionesData {
+  fecha: string | null;
+  anterior: string | null;
+  busquedas: { keyword: string; posicion: number | null; antes?: number | null; url: string | null; top3: { posicion: number; dominio: string; url: string }[] }[];
+  gasto: { configurado: boolean; presupuesto: number; gasto: number; llamadas: number; deCache: number };
+}
+
+/** Weekly Google México position for the searches the site already shows up for (DataForSEO, Mondays). */
+function Posiciones({ reload }: { reload: number }) {
+  const { site } = useDash();
+  const { data } = useApi<PosicionesData>(`/api/sites/${site.id}/seo/posiciones`, reload);
+  if (!data) return <div className="px-5 py-6 text-sm text-stone-400">Cargando…</div>;
+  const g = data.gasto;
+  return (
+    <div className="px-5 pb-4">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+        <span>
+          {data.fecha
+            ? `Revisado el ${bucketLabel(data.fecha, 'day', true)} en Google México${data.anterior ? ` · comparado con el ${bucketLabel(data.anterior, 'day', true)}` : ''}`
+            : g.configurado
+              ? 'La primera revisión corre el lunes con las búsquedas que ya te dan impresiones.'
+              : 'Falta conectar DataForSEO (DATAFORSEO_LOGIN y DATAFORSEO_PASSWORD como Secret en Runtime).'}
+        </span>
+        {g.configurado && (
+          <span>
+            DataForSEO este mes: {g.gasto.toFixed(2)} de {g.presupuesto} USD · {g.deCache} de {g.llamadas} respuestas sin costo (caché)
+          </span>
+        )}
+      </div>
+      {data.busquedas.length > 0 && (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="text-left text-xs text-stone-500">
+              <tr>
+                <th className="py-2 font-medium">{'Búsqueda'}</th>
+                <th className="w-[110px] py-2 text-right font-medium">Posición</th>
+                <th className="py-2 pl-4 font-medium">Arriba de ti</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.busquedas.map((b) => {
+                const delta = b.antes != null && b.posicion != null ? b.antes - b.posicion : null;
+                return (
+                  <tr key={b.keyword} className="border-t border-stone-50">
+                    <td className="py-1.5 pr-3">
+                      <span className="block truncate" style={{ maxWidth: 420 }} title={b.url ?? undefined}>
+                        {b.keyword}
+                      </span>
+                    </td>
+                    <td className="py-1.5 text-right tabular-nums">
+                      {b.posicion ?? <span className="text-stone-400">+30</span>}
+                      {delta !== null && delta !== 0 && (
+                        <span className={`ml-1.5 text-xs font-medium ${delta > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                          {delta > 0 ? '↑' : '↓'}
+                          {Math.abs(delta)}
+                        </span>
+                      )}
+                    </td>
+                    <td className="truncate py-1.5 pl-4 text-xs text-stone-500" style={{ maxWidth: 360 }}>
+                      {b.top3
+                        .filter((o) => o.posicion !== b.posicion)
+                        .map((o) => o.dominio)
+                        .join(' · ')}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

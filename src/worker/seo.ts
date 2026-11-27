@@ -20,7 +20,7 @@ export const isoDay = (ts: number, offset = 0) => new Date(ts + offset).toISOStr
 
 // ---------- small cache table
 
-async function cacheGet<T>(db: D1Database, key: string, ttl: number): Promise<T | null> {
+export async function cacheGet<T>(db: D1Database, key: string, ttl: number): Promise<T | null> {
   const row = await db.prepare('SELECT value, fetched_at FROM seo_cache WHERE key = ?').bind(key).first<{ value: string; fetched_at: number }>();
   if (!row || Date.now() - row.fetched_at > ttl) return null;
   try {
@@ -30,7 +30,7 @@ async function cacheGet<T>(db: D1Database, key: string, ttl: number): Promise<T 
   }
 }
 
-async function cacheSet(db: D1Database, key: string, value: unknown) {
+export async function cacheSet(db: D1Database, key: string, value: unknown) {
   await db
     .prepare('INSERT INTO seo_cache (key, value, fetched_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, fetched_at = excluded.fetched_at')
     .bind(key, JSON.stringify(value), Date.now())
