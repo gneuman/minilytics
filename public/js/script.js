@@ -26,6 +26,7 @@
   if (!siteId || ignored || nav.webdriver || (local && !allowLocal)) {
     w.minilytics = noop;
     w.minilytics.attribution = function () { return {}; };
+    w.minilytics.firstTouch = function () { return {}; };
     return;
   }
 
@@ -201,6 +202,81 @@
   d.addEventListener('click', onClick, true);
   d.addEventListener('auxclick', onClick, true);
 
+
+  // ---- first and last touch: where this visitor first (and last) came from, kept for a year.
+  // Landing forms get it in hidden fields so the CRM (HubSpot) records who referred the lead and
+  // through which campaign, on the contact, the company and the deal.
+  var TOUCH_KEYS = ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+  function readTouch(name) {
+    try { var v = readCookie(name) || localStorage.getItem(name); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+  }
+  function saveTouch(name, t) {
+    var v = JSON.stringify(t);
+    try { localStorage.setItem(name, v); } catch (e) {}
+    if (v.length < 1500) writeCookie(name, v, YEAR);
+  }
+  function thisTouch() {
+    var t = {}, has = false;
+    try {
+      var p = new URLSearchParams(loc.search);
+      for (var i = 0; i < TOUCH_KEYS.length; i++) {
+        var v = p.get(TOUCH_KEYS[i]) || (TOUCH_KEYS[i] === 'ref' ? p.get('via') || p.get('referido') : null);
+        if (v) { t[TOUCH_KEYS[i]] = v.slice(0, 120); has = true; }
+      }
+      var r = d.referrer ? new URL(d.referrer) : null;
+      if (r && r.hostname !== loc.hostname && !(domain && r.hostname.slice(-domain.length) === domain)) {
+        t.referrer = r.hostname.replace(/^www\./, ''); has = true;
+      }
+    } catch (e) {}
+    t.landing = loc.pathname;
+    t.date = new Date().toISOString().slice(0, 10);
+    return { touch: t, has: has };
+  }
+  var FT = 'ml_ft', LT = 'ml_lt';
+  (function recordTouch() {
+    var now = thisTouch(), first = readTouch(FT);
+    if (!first) saveTouch(FT, now.touch);
+    // A referral link opened later still credits whoever referred, if the first touch had no one.
+    else if (now.touch.ref && !first.ref) { first.ref = now.touch.ref; saveTouch(FT, first); }
+    if (now.has || !readTouch(LT)) saveTouch(LT, now.touch);
+  })();
+  // "/boveda/ · linkedin": the page they landed on and where they came from.
+  function summary(t) {
+    if (!t) return '';
+    var from = t.ref ? 'referido: ' + t.ref : t.utm_source || t.referrer || 'directo';
+    return t.landing + ' \u00b7 ' + from + (t.utm_campaign ? ' \u00b7 ' + t.utm_campaign : '');
+  }
+  function firstTouch() {
+    var f = readTouch(FT) || {}, l = readTouch(LT) || {};
+    return {
+      ref: f.ref || '', utm_source: f.utm_source || '', utm_medium: f.utm_medium || '', utm_campaign: f.utm_campaign || '',
+      utm_term: f.utm_term || '', utm_content: f.utm_content || '', referrer: f.referrer || '', landing: f.landing || '', date: f.date || '',
+      primera_fuente: summary(f), ultima_fuente: summary(l), visitor_id: ids().vid,
+    };
+  }
+  // Hidden inputs filled by name (or data-ml-fill="<key>"); a value already there is never overwritten.
+  var FIELD = {
+    ref: 'ref', ml_ref: 'ref', referido: 'ref', referido_por: 'ref',
+    utm_source: 'utm_source', utm_medium: 'utm_medium', utm_campaign: 'utm_campaign', utm_term: 'utm_term', utm_content: 'utm_content',
+    primera_fuente: 'primera_fuente', ml_primera_fuente: 'primera_fuente', ultima_fuente: 'ultima_fuente', ml_ultima_fuente: 'ultima_fuente',
+    landing: 'landing', ml_landing: 'landing', ml_visitor_id: 'visitor_id'
+  };
+  function fillForms(root) {
+    var ft = null;
+    var inputs = (root || d).querySelectorAll('form input[name], form input[data-ml-fill], form textarea[data-ml-fill]');
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      var key = el.getAttribute('data-ml-fill') || FIELD[String(el.name).toLowerCase()];
+      if (!key || el.value || (el.type && el.type !== 'hidden' && !el.hasAttribute('data-ml-fill'))) continue;
+      ft = ft || firstTouch();
+      if (ft[key]) el.value = ft[key];
+    }
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', function () { fillForms(); });
+  else fillForms();
+  d.addEventListener('submit', function (e) { if (e.target && e.target.querySelectorAll) fillForms(e.target); }, true);
+  d.addEventListener('focusin', function (e) { var f = e.target && e.target.form; if (f) fillForms(f); }, true);
+
   // ---- public API
   function api(cmd, a, b) {
     if (cmd === 'goal' || cmd === 'track') goal(a, b);
@@ -208,6 +284,7 @@
     else if (cmd === 'pageview') { lastPage = null; pageview(); }
   }
   api.attribution = attribution;
+  api.firstTouch = firstTouch;
   w.minilytics = api;
 
   pageview();

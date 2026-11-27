@@ -120,6 +120,23 @@ At 5–10k visitors a month you'll use a few percent of this. If you outgrow it,
 - **Single-page apps** (Next.js, React Router…) are handled automatically
 - **Subdomains:** `app.yoursite.com` and `yoursite.com` share the same visitor, because the cookie is set on the root domain
 
+### Referrals and first touch in your forms (CRM)
+
+Give each person who refers clients their own link: `https://yoursite.com/?ref=maria-lopez` (or `utm_medium=referral&utm_source=maria-lopez`).
+Sales from those visits show up under **Quién te refiere ventas** on the dashboard.
+
+The script remembers the visitor's **first touch** (ref, UTMs, referring site, landing page) for a year, and fills hidden
+inputs in any form so your CRM gets it with the lead. Supported names (a value already set is never overwritten):
+
+```html
+<input type="hidden" name="referido_por">     <!-- ref of the first visit, e.g. maria-lopez -->
+<input type="hidden" name="primera_fuente">   <!-- "/landing/ · referido: maria-lopez · campaign" -->
+<input type="hidden" name="ultima_fuente">    <!-- same, for the latest visit that had a source -->
+<input type="hidden" name="utm_source">       <!-- also utm_medium, utm_campaign, utm_term, utm_content, landing, ml_visitor_id -->
+```
+
+Any other input can opt in with `data-ml-fill="ref"` (or any key above). From code: `window.minilytics.firstTouch()`.
+
 ### Tracking a specific tweet / article
 
 X, Medium, LinkedIn and others hide which exact post sent someone; the referrer only says `t.co` or `medium.com`.
