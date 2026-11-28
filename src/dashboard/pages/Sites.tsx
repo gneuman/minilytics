@@ -152,6 +152,11 @@ export function Sites() {
             </button>
           )}
           {esAdmin && (
+            <button className="btn" onClick={() => navigate('/agentes')}>
+              Agentes
+            </button>
+          )}
+          {esAdmin && (
             <button className="btn-dark" onClick={() => setAdding(true)}>
               {t('sites.addWebsiteBtn')}
             </button>

@@ -3,7 +3,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import { handleEvent } from './collect';
-import { forgetSite, requireApiKey, type AppEnv, type Site, type Who } from './env';
+import { forgetSite, getSite, requireApiKey, type AppEnv, type Site, type Who } from './env';
+import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, mesDe, nuevaLlaveAgentes, proponer, trabajos } from './agentes';
 import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
@@ -40,10 +41,28 @@ app.post('/api/v1/goals', handleGoalApi);
 app.post('/api/v1/events', handleEventApi);
 
 // ---------- read API (API key per site; for scripts and AI agents)
+/** The agents key (one for every site) acts on the site named in `x-sitio` (or ?sitio=). */
+const requireAgentKey = async (c: Context<AppEnv>, next: Next) => {
+  const llave = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
+  await next();
+};
+/** A site's own key, or the agents key plus the site in `x-sitio`. */
+const keyOAgente = async (c: Context<AppEnv>, next: Next) => {
+  const llave = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!llave?.startsWith('mla_')) return requireApiKey(c, next);
+  if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
+  const id = c.req.header('x-sitio') || c.req.query('sitio') || '';
+  const site = id ? await getSite(c.env.DB, id) : null;
+  if (!site) return c.json({ error: 'Pasa el sitio en el encabezado x-sitio' }, 400);
+  c.set('site', site);
+  await next();
+};
+
 // Same Bearer key as ingestion. requireApiKey loads the site into c.set('site'),
 // so makeCtx(c) and the stats functions work exactly as in the dashboard API.
-app.use('/api/v1/read/*', requireApiKey);
-app.use('/api/v1/summary', requireApiKey);
+app.use('/api/v1/read/*', keyOAgente);
+app.use('/api/v1/summary', keyOAgente);
 app.get('/api/v1/summary', handleSummaryApi);
 app.get('/api/v1/read/overview', async (c) => c.json(await overview(makeCtx(c))));
 app.get('/api/v1/read/breakdown', async (c) => {
@@ -55,7 +74,7 @@ app.get('/api/v1/read/breakdown', async (c) => {
 });
 app.get('/api/v1/read/ai', handleAiApi);
 // SEO: the single source for agents (Simón, Grok, n8n, the prospect file). See docs/API.md.
-app.use('/api/v1/seo/*', requireApiKey);
+app.use('/api/v1/seo/*', keyOAgente);
 app.get('/api/v1/seo/resumen', seoResumen);
 app.get('/api/v1/seo/serp', seoSerp);
 app.post('/api/v1/seo/volumen', seoVolumen);
@@ -82,6 +101,24 @@ app.get('/api/v1/seo/reportes/:rid', async (c) => {
   return r ? c.json(r) : c.json({ error: 'No existe ese reporte' }, 404);
 });
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
+// Agents (the worker and n8n): one key for every site. Nothing runs without Gabriel's approval:
+// the worker only takes «aprobado» jobs. See src/worker/agentes.ts.
+app.use('/api/v1/agentes/*', requireAgentKey);
+app.post('/api/v1/agentes/proponer', async (c) => c.json(await proponer(c.env)));
+app.get('/api/v1/agentes/trabajos', async (c) => c.json(await trabajos(c.env, { estado: c.req.query('estado') || 'aprobado', mes: c.req.query('mes') })));
+app.get('/api/v1/agentes/sitios/:sid', async (c) => {
+  const site = await getSite(c.env.DB, c.req.param('sid') ?? '');
+  if (!site) return c.json({ error: 'No existe ese sitio' }, 404);
+  return c.json({ sitio: { id: site.id, nombre: site.name, dominio: site.domain, cliente: !!site.client_id }, ficha: await ficha(c.env, site.id), agentes: await agentesDelSitio(c.env, site.id) });
+});
+app.post('/api/v1/agentes/trabajos/:id', async (c) => {
+  try {
+    await avanzar(c.env, c.req.param('id') ?? '', await c.req.json().catch(() => ({})));
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
 // For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
 app.use('/api/v1/atribucion/*', requireApiKey);
 app.post('/api/v1/atribucion/preguntar', async (c) => c.json(await preguntar(c.env.DB, c.get('site'), Number(c.req.query('dias')) || 14)));
@@ -338,6 +375,46 @@ app.delete('/api/clients/:cid', async (c) => {
 });
 
 // ---------- DataForSEO (admin): the key, the monthly cap, the price multipliers, balance and spend.
+// Agents page (admin): each site's file and agents, the jobs to approve, and what each one cost.
+app.use('/api/agentes', requireAuth, requireAdmin);
+app.use('/api/agentes/*', requireAuth, requireAdmin);
+app.get('/api/agentes', async (c) => {
+  const sitios = await c.env.DB.prepare('SELECT id, name, domain, client_id FROM sites ORDER BY client_id IS NOT NULL, name').all<{ id: string; name: string; domain: string; client_id: string | null }>();
+  const out = [];
+  for (const s of sitios.results) out.push({ ...s, ficha: await ficha(c.env, s.id), agentes: await agentesDelSitio(c.env, s.id) });
+  return c.json({
+    catalogo: AGENTES,
+    sitios: out,
+    trabajos: await trabajos(c.env, { mes: c.req.query('mes') || undefined }),
+    costos: await costos(c.env),
+    llave: !!(await c.env.DB.prepare("SELECT 1 FROM ajustes WHERE k = 'agentes_llave'").first()),
+    mes: mesDe(),
+  });
+});
+app.put('/api/agentes/sitios/:sid', async (c) => {
+  const sid = c.req.param('sid') ?? '';
+  if (!(await getSite(c.env.DB, sid))) return c.json({ error: 'No existe ese sitio' }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  try {
+    if (b.ficha) await guardarFicha(c.env, sid, b.ficha);
+    for (const a of Array.isArray(b.agentes) ? b.agentes : []) await configurarAgente(c.env, sid, String(a.id), !!a.activo, a.tope, a.precio);
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.post('/api/agentes/proponer', async (c) => c.json(await proponer(c.env)));
+app.post('/api/agentes/trabajos/:id/decidir', async (c) => {
+  const b = await c.req.json<{ aprobar?: boolean }>().catch(() => ({}) as { aprobar?: boolean });
+  try {
+    await decidir(c.env, c.req.param('id') ?? '', b.aprobar === true);
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.post('/api/agentes/llave', async (c) => c.json({ llave: await nuevaLlaveAgentes(c.env) }));
+
 app.get('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
   const m = await multiplicadores(c.env);
   return c.json({

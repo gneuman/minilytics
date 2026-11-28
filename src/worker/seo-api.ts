@@ -84,22 +84,26 @@ export async function seoInvestigar(c: Context<AppEnv>) {
     const guardada = await investigacionGuardada(c.env, p);
     if (guardada) return c.json({ estado: 'lista', ...guardada });
     const est = estimar(p);
-    const precio = await precioPara(c.env, site.client_id ?? null, est.maximoUsd);
+    // A monthly agent job is charged once at its flat price (src/worker/agentes.ts), so research done
+    // with the agents key doesn't charge the client per run on top of it.
+    const porAgente = /^Bearer\s+mla_/i.test(c.req.header('authorization') ?? '');
+    const cobra = site.client_id && !porAgente ? site.client_id : null;
+    const precio = await precioPara(c.env, cobra, est.maximoUsd);
     if (b?.aprobar !== true) {
       return c.json({
         estado: 'estimado',
         peticion: p,
         ...est,
-        cliente: site.client_id ? { precioMaximoUsd: precio.precio, multiplicador: precio.multiplicador, saldo: precio.saldo, alcanza: precio.alcanza } : null,
+        cliente: cobra ? { precioMaximoUsd: precio.precio, multiplicador: precio.multiplicador, saldo: precio.saldo, alcanza: precio.alcanza } : null,
         mensaje: 'No se ha gastado nada. Para correrla, manda lo mismo con "aprobar": true.',
       });
     }
-    if (site.client_id && !precio.alcanza) return c.json({ error: `Faltan créditos: cuesta hasta ${precio.precio} USD y tiene ${precio.saldo} USD` }, 402);
+    if (cobra && !precio.alcanza) return c.json({ error: `Faltan créditos: cuesta hasta ${precio.precio} USD y tiene ${precio.saldo} USD` }, 402);
     const owner = site.client_id ? (`client:${site.client_id}` as const) : 'admin';
     const r = await investigar(c.env, p, { owner, quien: quien(c) });
-    if (site.client_id) {
-      const real = await precioPara(c.env, site.client_id, r.costoUsd);
-      if (real.precio > 0) await moverCreditos(c.env, site.client_id, -real.precio, `Investigación de palabras (${p.semillas.length} temas)`, `inv:${r.fecha}`);
+    if (cobra) {
+      const real = await precioPara(c.env, cobra, r.costoUsd);
+      if (real.precio > 0) await moverCreditos(c.env, cobra, -real.precio, `Investigación de palabras (${p.semillas.length} temas)`, `inv:${r.fecha}`);
     }
     return c.json({ estado: 'lista', ...r });
   } catch (e) {
