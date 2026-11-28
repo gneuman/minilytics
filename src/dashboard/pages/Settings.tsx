@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
 import { Favicon } from '../components/Icons';
 import { Setup } from '../components/SeoPanel';
+import { DataForSeoSection } from '../components/DataForSeoSection';
 import { useApi } from '../lib/useApi';
 import { buildAiPrompt } from '../lib/aiPrompt';
 import { api, type Site } from '../lib/api';
@@ -313,6 +314,8 @@ curl -X POST ${origin}/api/v1/goals \\
       <LinkBuilder domain={site.domain} />
 
       <SearchConsoleSection site={site} onSave={(p) => save(p)} />
+
+      <DataForSeoSection />
 
       <Section title={t('settings.general.title')}>
         <div className="grid gap-4 sm:grid-cols-2">

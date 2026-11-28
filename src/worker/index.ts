@@ -15,9 +15,10 @@ import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
 import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
-import { seoDr, seoGasto, seoPosiciones, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
-import { posiciones, syncRankingsAll } from './rankings';
-import { gastoDelMes } from './lib/dataforseo';
+import { seoDr, seoGasto, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
+import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
+import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
+import { moverCreditos, movimientos, saldoCreditos } from './creditos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
@@ -61,6 +62,7 @@ app.get('/api/v1/seo/volumen', seoVolumen);
 app.get('/api/v1/seo/dr', seoDr);
 app.get('/api/v1/seo/posiciones', seoPosiciones);
 app.get('/api/v1/seo/gasto', seoGasto);
+app.post('/api/v1/seo/recoger', seoRecoger);
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
 // For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
 app.use('/api/v1/atribucion/*', requireApiKey);
@@ -246,8 +248,11 @@ app.use('/api/clients/*', requireAuth, requireAdmin);
 const limpiaCorreo = (e: unknown) => String(e ?? '').trim().toLowerCase();
 app.get('/api/clients', async (c) => {
   const res = await c.env.DB.prepare(
-    `SELECT c.id, c.name, c.email, c.created_at, c.last_login_at, COUNT(s.id) AS sitios
-     FROM clients c LEFT JOIN sites s ON s.client_id = c.id GROUP BY c.id ORDER BY c.name`,
+    `SELECT c.id, c.name, c.email, c.created_at, c.last_login_at, c.seo_incluido,
+            (SELECT COUNT(*) FROM sites s WHERE s.client_id = c.id) AS sitios,
+            (SELECT COALESCE(SUM(monto_usd), 0) FROM creditos k WHERE k.client_id = c.id) AS creditos,
+            EXISTS (SELECT 1 FROM dfs_llaves l WHERE l.owner = 'client:' || c.id) AS llave_propia
+     FROM clients c ORDER BY c.name`,
   ).all();
   return c.json(res.results);
 });
@@ -272,8 +277,38 @@ app.patch('/api/clients/:cid', async (c) => {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return c.json({ error: 'Correo no válido' }, 400);
   if (b.password !== undefined && b.password.length < 10) return c.json({ error: 'La contraseña necesita al menos 10 caracteres' }, 400);
   await c.env.DB.prepare('UPDATE clients SET name = ?, email = ? WHERE id = ?').bind(b.name?.trim() || cur.name, email, cur.id).run();
+  if (typeof (b as { seo_incluido?: unknown }).seo_incluido === 'boolean')
+    await c.env.DB.prepare('UPDATE clients SET seo_incluido = ? WHERE id = ?').bind((b as { seo_incluido: boolean }).seo_incluido ? 1 : 0, cur.id).run();
   if (b.password) await c.env.DB.prepare('UPDATE clients SET password_hash = ? WHERE id = ?').bind(await hashPassword(b.password), cur.id).run();
   return c.json({ ok: true });
+});
+// The client's own DataForSEO key (BYOK): saved encrypted, never shown back.
+app.put('/api/clients/:cid/dataforseo', async (c) => {
+  const b = await c.req.json<{ login?: string; password?: string }>().catch(() => ({}) as Record<string, string>);
+  try {
+    await guardarLlave(c.env, `client:${c.req.param('cid')}`, b.login ?? '', b.password ?? '');
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, e instanceof DfsError ? (e.status as 400) : 500);
+  }
+  const s = await saldo(c.env, fetch, `client:${c.req.param('cid')}`);
+  return c.json({ ok: true, cuenta: s });
+});
+app.delete('/api/clients/:cid/dataforseo', async (c) => {
+  await borrarLlave(c.env, `client:${c.req.param('cid')}`);
+  return c.json({ ok: true });
+});
+// Credits in USD: + top-ups (by hand for now), − charges of paid runs.
+app.get('/api/clients/:cid/creditos', async (c) =>
+  c.json({ saldo: await saldoCreditos(c.env, c.req.param('cid')), movimientos: await movimientos(c.env, c.req.param('cid')) }),
+);
+app.post('/api/clients/:cid/creditos', async (c) => {
+  const b = await c.req.json<{ monto_usd?: number; concepto?: string }>().catch(() => ({}) as Record<string, unknown>);
+  try {
+    const s = await moverCreditos(c.env, c.req.param('cid'), Number(b.monto_usd), String(b.concepto || 'Recarga manual'));
+    return c.json({ ok: true, saldo: s });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
 });
 app.delete('/api/clients/:cid', async (c) => {
   // Their sites go back to the admin; the account and its login stop working.
@@ -282,6 +317,39 @@ app.delete('/api/clients/:cid', async (c) => {
     c.env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(c.req.param('cid')),
   ]);
   return c.json({ ok: true });
+});
+
+// ---------- DataForSEO (admin): the key, the monthly cap, the price multipliers, balance and spend.
+app.get('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
+  const m = await multiplicadores(c.env);
+  return c.json({
+    ...(await gastoDelMes(c.env)),
+    cuenta: await saldo(c.env),
+    topeEnCloudflare: !!c.env.DATAFORSEO_MONTHLY_BUDGET,
+    llaveEnCloudflare: !!(c.env.DATAFORSEO_LOGIN && c.env.DATAFORSEO_PASSWORD),
+    llaveEnMinilytics: !!(await c.env.DB.prepare("SELECT 1 FROM dfs_llaves WHERE owner = 'admin'").first()),
+    tope: Number(await ajuste(c.env, 'dfs_tope')) || null,
+    multiplicador: m.propio,
+    multiplicadorByok: m.byok,
+  });
+});
+app.put('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  try {
+    if (b.borrarLlave === true) await borrarLlave(c.env, 'admin');
+    if (typeof b.login === 'string' || typeof b.password === 'string') await guardarLlave(c.env, 'admin', String(b.login ?? ''), String(b.password ?? ''));
+    const num = (v: unknown, min: number, max: number) => {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < min || n > max) throw new DfsError(`Pon un número entre ${min} y ${max}`, 400);
+      return String(n);
+    };
+    if (b.tope !== undefined) await guardarAjuste(c.env, 'dfs_tope', b.tope === null || b.tope === '' ? null : num(b.tope, 0, 10000));
+    if (b.multiplicador !== undefined) await guardarAjuste(c.env, 'dfs_multiplicador', num(b.multiplicador, 1, 100));
+    if (b.multiplicadorByok !== undefined) await guardarAjuste(c.env, 'dfs_multiplicador_byok', num(b.multiplicadorByok, 0, 100));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, e instanceof DfsError ? (e.status as 400) : 500);
+  }
+  return c.json({ ok: true, cuenta: await saldo(c.env) });
 });
 
 // Search Console properties the service account can read (for the Settings dropdown).
@@ -533,6 +601,8 @@ export default {
   // Daily (see "triggers" in wrangler.jsonc): Search Console + Domain Rating for every site.
   async scheduled(_controller: ScheduledController, env: AppEnv['Bindings'], ctx: ExecutionContext) {
     ctx.waitUntil(syncAll(env));
+    // Every day: collect what DataForSEO finished in its standard queue (free).
+    ctx.waitUntil(recogerTodo(env));
     // Mondays: weekly Google positions (DataForSEO, cached 7 days so each search is paid once a week).
     if (new Date().getUTCDay() === 1) ctx.waitUntil(syncRankingsAll(env));
   },

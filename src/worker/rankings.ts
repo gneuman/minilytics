@@ -1,10 +1,11 @@
 /**
  * Weekly Google México positions of each site, for the searches it already gets impressions for
  * in Search Console (no invented keyword lists). Uses the DataForSEO door (cached 7 days), so a
- * weekly run pays each search once. ~30 searches per site per week.
+ * weekly run pays each search once. ~30 searches per site per week. The searches go through the
+ * standard queue: Monday posts them, and each position is saved when its result is collected.
  */
 import type { Env, Site } from './env';
-import { dfsConfigurado, serp } from './lib/dataforseo';
+import { dfsConfigurado, recoger, serp, type Serp } from './lib/dataforseo';
 import { gscTop, isoDay } from './seo';
 import { parseServiceAccount } from './lib/google';
 
@@ -17,28 +18,45 @@ const mismoDominio = (dominio: string, sitio: string) => {
   return d === s || d.endsWith('.' + s);
 };
 
+async function guardarPosicion(env: Env, siteId: string, dominio: string, fecha: string, s: Serp) {
+  const mio = s.organicos.find((o) => mismoDominio(o.dominio, dominio));
+  await env.DB.prepare(`INSERT OR REPLACE INTO rankings (site_id, date, keyword, position, url, top3) VALUES (?, ?, ?, ?, ?, ?)`)
+    .bind(siteId, fecha, s.keyword, mio?.posicion ?? null, mio?.url ?? null, JSON.stringify(s.organicos.slice(0, 3)))
+    .run();
+}
+
 export async function syncRankings(env: Env, site: Site) {
-  if (!dfsConfigurado(env) || !parseServiceAccount(env.GSC_SERVICE_ACCOUNT)) return { omitido: true };
+  if (!(await dfsConfigurado(env)) || !parseServiceAccount(env.GSC_SERVICE_ACCOUNT)) return { omitido: true };
   const now = Date.now();
   const top = await gscTop(env, site, { from: now - 28 * DAY, to: now, granularity: 'day' }, 'query');
   const busquedas = [...top.rows].sort((a, b) => b.impressions - a.impressions).slice(0, BUSQUEDAS_POR_SITIO);
   const hoy = isoDay(now);
-  let revisadas = 0;
+  let listas = 0;
+  let enCola = 0;
   for (const b of busquedas) {
     try {
-      const s = await serp(env, b.key, { quien: 'posiciones', profundidad: 30 });
-      const mio = s.organicos.find((o) => mismoDominio(o.dominio, site.domain));
-      await env.DB.prepare(
-        `INSERT OR REPLACE INTO rankings (site_id, date, keyword, position, url, top3) VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-        .bind(site.id, hoy, s.keyword, mio?.posicion ?? null, mio?.url ?? null, JSON.stringify(s.organicos.slice(0, 3)))
-        .run();
-      revisadas++;
+      const s = await serp(env, b.key, { quien: 'posiciones', profundidad: 30, alRecoger: { ranking: { siteId: site.id, dominio: site.domain, fecha: hoy } } });
+      if ('pendiente' in s) enCola++;
+      else {
+        await guardarPosicion(env, site.id, site.domain, hoy, s);
+        listas++;
+      }
     } catch {
       break; // budget reached or DataForSEO down: stop for this run, the next one continues
     }
   }
-  return { revisadas, de: busquedas.length };
+  return { listas, enCola, de: busquedas.length };
+}
+
+/** Collects the queued DataForSEO tasks and saves the weekly positions that were waiting. */
+export function recogerTodo(env: Env, fetcher?: typeof fetch) {
+  return recoger(env, {
+    fetcher,
+    alListo: async (t, r) => {
+      const rk = t.datos?.ranking;
+      if (t.tipo === 'serp' && rk?.siteId) await guardarPosicion(env, rk.siteId, rk.dominio, rk.fecha, r as Serp);
+    },
+  });
 }
 
 /** Latest check per search, with the previous check's position to see if it went up or down. */

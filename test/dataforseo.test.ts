@@ -1,120 +1,184 @@
 import { describe, expect, it } from 'vitest';
-import { serp, volumen, gastoDelMes, saldo } from '../src/worker/lib/dataforseo';
+import {
+  calcularPrecio,
+  credenciales,
+  gastoDelMes,
+  guardarAjuste,
+  guardarLlave,
+  recoger,
+  saldo,
+  serp,
+  volumen,
+  type Serp,
+} from '../src/worker/lib/dataforseo';
+import { cifrar, descifrar } from '../src/worker/lib/crypto';
+import { d1 } from './d1';
 
-/** Tiny in-memory stand-in for the D1 queries the DataForSEO door uses. */
-function fakeEnv(extra: Record<string, string> = {}) {
-  const cache = new Map<string, { value: string; fetched_at: number }>();
-  const log: { ts: number; cost: number; cached: number; quien: string | null; endpoint: string }[] = [];
-  const DB = {
-    prepare(sql: string) {
-      let args: any[] = [];
-      const stmt = {
-        bind(...a: any[]) {
-          args = a;
-          return stmt;
-        },
-        async first() {
-          if (sql.includes('FROM seo_cache')) return cache.get(args[0]) ?? null;
-          if (sql.includes('SUM(cost)')) {
-            const rows = log.filter((r) => r.ts >= args[0]);
-            return { gasto: rows.reduce((s, r) => s + r.cost, 0), llamadas: rows.length, de_cache: rows.reduce((s, r) => s + r.cached, 0) };
-          }
-          return null;
-        },
-        async all() {
-          return { results: [] };
-        },
-        async run() {
-          if (sql.startsWith('INSERT INTO seo_cache')) cache.set(args[0], { value: args[1], fetched_at: args[2] });
-          if (sql.startsWith('INSERT INTO dataforseo_log')) log.push({ ts: args[0], endpoint: args[1], cost: args[2], cached: args[3], quien: args[4] });
-          return {};
-        },
-      };
-      return stmt;
-    },
-  };
-  return { env: { DB, DATAFORSEO_LOGIN: 'l', DATAFORSEO_PASSWORD: 'p', ...extra } as any, log };
-}
+const env = (extra: Record<string, string> = {}) => ({ DB: d1(), SESSION_SECRET: 'secreto-de-prueba', DATAFORSEO_LOGIN: 'l', DATAFORSEO_PASSWORD: 'p', ...extra }) as any;
 
-const ok = (result: any[], cost = 0.002) =>
-  new Response(JSON.stringify({ status_code: 20000, cost, tasks: [{ status_code: 20000, result }] }), { status: 200 });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const creada = (id: string, cost = 0.0006) => json({ status_code: 20000, cost, tasks: [{ id, status_code: 20100, cost, result: null }] });
+const lista = (result: any[]) => json({ status_code: 20000, tasks: [{ status_code: 20000, result }] });
+const enCola = () => json({ status_code: 20000, tasks: [{ status_code: 40602, status_message: 'Task In Queue.' }] });
 
-describe('DataForSEO door', () => {
-  it('pays a SERP once, then serves it from cache', async () => {
-    const { env, log } = fakeEnv();
-    let calls = 0;
-    const fetcher = (async () => {
-      calls++;
-      return ok([
-        {
-          items: [
-            { type: 'organic', rank_group: 1, domain: 'www.uno.mx', url: 'https://uno.mx/a', title: 'Uno' },
-            { type: 'people_also_ask', items: [{ title: '¿Cuánto cuesta?' }] },
-            { type: 'organic', rank_group: 2, domain: 'dos.com', url: 'https://dos.com', title: 'Dos' },
-          ],
-        },
-      ]);
-    }) as typeof fetch;
-    const a = await serp(env, '  Automatizar  Procesos ', { fetcher, quien: 'simon' });
-    expect(a.keyword).toBe('automatizar procesos');
-    expect(a.organicos.map((o) => o.dominio)).toEqual(['uno.mx', 'dos.com']);
-    expect(a.preguntas).toEqual(['¿Cuánto cuesta?']);
-    const b = await serp(env, 'automatizar procesos', { fetcher, quien: 'grok' });
-    expect(b.deCache).toBe(true);
-    expect(calls).toBe(1);
-    const g = await gastoDelMes(env);
-    expect(g.gasto).toBe(0.002);
-    expect(log.map((l) => [l.quien, l.cached])).toEqual([
-      ['simon', 0],
-      ['grok', 1],
-    ]);
+const resultadoSerp = [
+  {
+    items: [
+      { type: 'organic', rank_group: 1, domain: 'www.uno.mx', url: 'https://uno.mx/a', title: 'Uno' },
+      { type: 'people_also_ask', items: [{ title: '¿Cuánto cuesta?' }] },
+      { type: 'organic', rank_group: 2, domain: 'dos.com', url: 'https://dos.com', title: 'Dos' },
+    ],
+  },
+];
+
+describe('DataForSEO en cola estándar', () => {
+  it('pide una vez, recoge después y luego sirve de caché', async () => {
+    const e = env();
+    const urls: string[] = [];
+    let listo = false;
+    const fetcher = (async (u: string) => {
+      urls.push(u);
+      if (u.includes('task_post')) return creada('t-1');
+      return listo ? lista(resultadoSerp) : enCola();
+    }) as any;
+
+    const a = await serp(e, '  Automatizar  Procesos ', { fetcher, quien: 'simon' });
+    expect('pendiente' in a).toBe(true);
+    expect(urls[0]).toContain('serp/google/organic/task_post');
+    // Pedida otra vez mientras sigue en cola: no se vuelve a pagar.
+    const b = await serp(e, 'automatizar procesos', { fetcher, quien: 'grok' });
+    expect('pendiente' in b && b.tarea).toBe('t-1');
+    expect(urls.filter((u) => u.includes('task_post')).length).toBe(1);
+
+    expect(await recoger(e, { fetcher })).toEqual({ listas: 0, siguen: 1 });
+    listo = true;
+    expect(await recoger(e, { fetcher })).toEqual({ listas: 1, siguen: 0 });
+
+    const c = (await serp(e, 'automatizar procesos', { fetcher, quien: 'grok' })) as Serp;
+    expect(c.deCache).toBe(true);
+    expect(c.keyword).toBe('automatizar procesos');
+    expect(c.organicos.map((o) => o.dominio)).toEqual(['uno.mx', 'dos.com']);
+    expect(c.preguntas).toEqual(['¿Cuánto cuesta?']);
+    expect((await gastoDelMes(e)).gasto).toBe(0.0006);
   });
 
-  it('asks only for the keywords not cached yet', async () => {
-    const { env } = fakeEnv();
+  it('el volumen pide solo las palabras que faltan, en una tarea', async () => {
+    const e = env();
     const pedidas: string[][] = [];
-    const fetcher = (async (_u: string, init: RequestInit) => {
-      const kws = JSON.parse(String(init.body))[0].keywords as string[];
-      pedidas.push(kws);
-      return ok(kws.map((k) => ({ keyword: k, search_volume: k.length * 10, cpc: 1.5, competition: 'LOW' })), 0.05);
-    }) as unknown as typeof fetch;
-    await volumen(env, ['crm', 'agente ia'], { fetcher });
-    const r = await volumen(env, ['CRM', 'n8n'], { fetcher });
+    const fetcher = (async (u: string, init?: RequestInit) => {
+      if (u.includes('task_post')) {
+        pedidas.push(JSON.parse(String(init!.body))[0].keywords);
+        return creada(`v-${pedidas.length}`, 0.05);
+      }
+      const n = Number(u.split('v-')[1]);
+      return lista(pedidas[n - 1].map((k) => ({ keyword: k, search_volume: k.length * 10, cpc: 1.5, competition: 'LOW' })));
+    }) as any;
+    const r1 = await volumen(e, ['crm', 'agente ia'], { fetcher });
+    expect(r1.pendientes).toEqual(['crm', 'agente ia']);
+    await recoger(e, { fetcher });
+    const r2 = await volumen(e, ['CRM', 'n8n'], { fetcher });
     expect(pedidas).toEqual([['crm', 'agente ia'], ['n8n']]);
-    expect(r.palabras.map((p) => [p.keyword, p.volumen])).toEqual([
-      ['crm', 30],
-      ['n8n', 30],
-    ]);
-    expect(r.pagadas).toBe(1);
+    expect(r2.palabras.map((p) => [p.keyword, p.volumen])).toEqual([['crm', 30]]);
+    expect(r2.pendientes).toEqual(['n8n']);
   });
 
-  it('refuses when the monthly budget is used up', async () => {
-    const { env } = fakeEnv({ DATAFORSEO_MONTHLY_BUDGET: '0.001' });
-    const fetcher = (async () => ok([{ items: [] }], 0.002)) as typeof fetch;
-    await serp(env, 'uno', { fetcher });
-    await expect(serp(env, 'dos', { fetcher })).rejects.toThrow(/tope/);
+  it('no pide más cuando se llegó al tope del mes', async () => {
+    const e = env({ DATAFORSEO_MONTHLY_BUDGET: '0.001' });
+    const fetcher = (async () => creada(`t-${Math.random()}`, 0.002)) as any;
+    await serp(e, 'uno', { fetcher });
+    await expect(serp(e, 'dos', { fetcher })).rejects.toThrow(/tope/);
   });
 
-  it('says clearly when it is not configured', async () => {
-    const { env } = fakeEnv({ DATAFORSEO_LOGIN: '' });
-    await expect(serp(env, 'uno')).rejects.toThrow(/no está configurado/);
+  it('dice claro cuando no hay llave', async () => {
+    const e = env({ DATAFORSEO_LOGIN: '' });
+    await expect(serp(e, 'uno')).rejects.toThrow(/no está configurado/);
+  });
+});
+
+describe('llaves', () => {
+  it('cifra y descifra, y otro secreto no puede leerla', async () => {
+    const c = await cifrar('s1', 'mi-password');
+    expect(c).not.toContain('mi-password');
+    expect(await descifrar('s1', c)).toBe('mi-password');
+    expect(await descifrar('s2', c)).toBeNull();
+  });
+
+  it('usa Cloudflare primero, luego la de Ajustes, y la propia del cliente para el cliente', async () => {
+    const e = env({ DATAFORSEO_LOGIN: '', DATAFORSEO_PASSWORD: '' });
+    expect(await credenciales(e)).toBeNull();
+    await guardarLlave(e, 'admin', 'yo@gnb.mx', 'abc123');
+    expect(await credenciales(e)).toMatchObject({ login: 'yo@gnb.mx', origen: 'minilytics' });
+    // Sin llave propia, el cliente usa la de Gabriel.
+    expect(await credenciales(e, 'client:c1')).toMatchObject({ login: 'yo@gnb.mx', owner: 'admin' });
+    await guardarLlave(e, 'client:c1', 'cliente@x.com', 'zzz');
+    expect(await credenciales(e, 'client:c1')).toMatchObject({ login: 'cliente@x.com', origen: 'cliente', owner: 'client:c1' });
+    const conCf = { ...e, DATAFORSEO_LOGIN: 'cf', DATAFORSEO_PASSWORD: 'cfp' };
+    expect(await credenciales(conCf)).toMatchObject({ login: 'cf', origen: 'cloudflare' });
+  });
+
+  it('rechaza el texto en Base64 en lugar de la password', async () => {
+    const e = env();
+    await expect(guardarLlave(e, 'admin', 'yo@gnb.mx', btoa('yo@gnb.mx:una-password-larga-de-prueba'))).rejects.toThrow(/Base64/);
+  });
+
+  it('lo que se gasta con la llave del cliente no cuenta en el tope de Gabriel', async () => {
+    const e = env();
+    await guardarLlave(e, 'client:c1', 'cliente@x.com', 'zzz');
+    const fetcher = (async () => creada(`t-${Math.random()}`, 0.5)) as any;
+    await serp(e, 'del cliente', { fetcher, owner: 'client:c1' });
+    expect((await gastoDelMes(e)).gasto).toBe(0);
+    await serp(e, 'de gabriel', { fetcher });
+    expect((await gastoDelMes(e)).gasto).toBe(0.5);
+  });
+});
+
+describe('precio para el cliente', () => {
+  it('×5 con la llave de Gabriel, ×4 con la suya, $0 si está incluido', () => {
+    const m = { propio: 5, byokMult: 4 };
+    expect(calcularPrecio(1.3, { ...m, incluido: false, byok: false }).precio).toBe(6.5);
+    expect(calcularPrecio(1.3, { ...m, incluido: false, byok: true }).precio).toBe(5.2);
+    expect(calcularPrecio(1.3, { ...m, incluido: true, byok: false }).precio).toBe(0);
+  });
+
+  it('el tope se puede poner desde Ajustes', async () => {
+    const e = env();
+    await guardarAjuste(e, 'dfs_tope', '7');
+    expect((await gastoDelMes(e)).presupuesto).toBe(7);
   });
 });
 
 describe('saldo', () => {
-  it('lee el saldo de la cuenta con el endpoint gratis y no anota gasto', async () => {
-    const { env, log } = fakeEnv();
+  it('lee el saldo con el endpoint gratis y no anota gasto', async () => {
+    const e = env();
     let url = '';
-    const r = await saldo(env, (async (u: string) => {
+    const r = await saldo(e, (async (u: string) => {
       url = u;
-      return new Response(JSON.stringify({ status_code: 20000, cost: 0, tasks: [{ status_code: 20000, result: [{ money: { balance: 49.5, total: 50 } }] }] }), { status: 200 });
+      return json({ status_code: 20000, cost: 0, tasks: [{ status_code: 20000, result: [{ money: { balance: 49.5, total: 50 } }] }] });
     }) as any);
     expect(url).toContain('appendix/user_data');
     expect(r).toEqual({ saldo: 49.5, gastadoTotal: 50 });
-    expect(log.length).toBe(0);
+    expect((await gastoDelMes(e)).llamadas).toBe(0);
+  });
+  it('si DataForSEO no responde, lo dice en vez de tronar', async () => {
+    const e = env();
+    const r = await saldo(e, (async () => {
+      throw new Error('sin red');
+    }) as any);
+    expect(r).toEqual({ error: 'No se pudo conectar con DataForSEO: sin red' });
+    await expect(
+      serp(e, 'uno', {
+        fetcher: (async () => {
+          throw new Error('sin red');
+        }) as any,
+      }),
+    ).rejects.toThrow(/No se pudo conectar/);
   });
   it('sin llaves no llama a DataForSEO', async () => {
-    const { env } = fakeEnv({ DATAFORSEO_LOGIN: '' });
-    expect(await saldo(env, (() => { throw new Error('no debe llamar'); }) as any)).toBeNull();
+    const e = env({ DATAFORSEO_LOGIN: '' });
+    expect(
+      await saldo(e, (() => {
+        throw new Error('no debe llamar');
+      }) as any),
+    ).toBeNull();
   });
 });

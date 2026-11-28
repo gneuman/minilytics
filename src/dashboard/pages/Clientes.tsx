@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { navigate } from '../App';
 import { Favicon } from '../components/Icons';
 import { Logo } from '../components/Logo';
+import { SeoCliente } from '../components/SeoCliente';
 import { api, type Site } from '../lib/api';
 import { useApi } from '../lib/useApi';
 
@@ -12,6 +13,9 @@ interface Cliente {
   created_at: number;
   last_login_at: number | null;
   sitios: number;
+  seo_incluido: number;
+  creditos: number;
+  llave_propia: number;
 }
 
 /** A readable password the admin can pass on (12 chars, no look-alike letters). */
@@ -154,6 +158,7 @@ export function Clientes() {
                 </select>
               )}
             </div>
+            <SeoCliente c={c} onChange={refrescar} />
           </div>
         );
       })}
