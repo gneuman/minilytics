@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { navigate } from '../App';
 import { Favicon } from '../components/Icons';
+import { CurrencySelect, TimezoneSelect } from '../components/SiteFields';
 import { Setup } from '../components/SeoPanel';
 import { DataForSeoSection } from '../components/DataForSeoSection';
 import { useApi } from '../lib/useApi';
@@ -330,11 +331,11 @@ curl -X POST ${origin}/api/v1/goals \\
           </div>
           <div>
             <label className="label">{t('settings.general.timezone')}</label>
-            <input className="input" value={form.timezone ?? ''} onChange={(e) => setForm({ ...form, timezone: e.target.value })} />
+            <TimezoneSelect value={form.timezone ?? 'UTC'} onChange={(timezone) => setForm({ ...form, timezone })} />
           </div>
           <div>
             <label className="label">{t('settings.general.currency')}</label>
-            <input className="input" value={form.currency ?? ''} maxLength={3} onChange={(e) => setForm({ ...form, currency: e.target.value })} />
+            <CurrencySelect value={form.currency ?? 'USD'} onChange={(currency) => setForm({ ...form, currency })} />
           </div>
         </div>
         <button className="btn-dark mt-4" onClick={() => save({ name: form.name, domain: form.domain, timezone: form.timezone, currency: form.currency })}>

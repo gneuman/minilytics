@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePref } from '../lib/prefs';
 import { navigate } from '../App';
 import { useEsAdmin } from '../lib/yo';
 import { api, qs, type BreakdownRow } from '../lib/api';
@@ -12,7 +13,7 @@ type Tab = 'goal' | 'funnel' | 'user' | 'journey';
 
 export function GoalsPanel({ totalVisitors }: { totalVisitors: number }) {
   const t = useT();
-  const [tab, setTab] = useState<Tab>('journey');
+  const [tab, setTab] = usePref<Tab>('ml_tab_goals', 'journey');
   const [search, setSearch] = useState('');
   const tabLabel: Record<Tab, string> = {
     goal: t('goals.tab.goals'),

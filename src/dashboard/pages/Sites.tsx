@@ -4,6 +4,7 @@ import { navigate } from '../App';
 import { Delta, DeltaAbs } from '../components/Delta';
 import { Favicon } from '../components/Icons';
 import { Modal } from '../components/Modal';
+import { CurrencySelect, TimezoneSelect } from '../components/SiteFields';
 import { api, type Pair, type Portfolio, type PortfolioPoint, type PortfolioSite, type Site, type Trend } from '../lib/api';
 import { bucketLabel, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
 import { useT } from '../lib/i18n';
@@ -717,8 +718,6 @@ function Num({ v, d }: { v: string; d?: React.ReactNode }) {
   );
 }
 
-const CURRENCIES = ['MXN', 'USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD', 'SGD', 'JPY', 'BRL'];
-
 function AddSite({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const [domain, setDomain] = useState('');
@@ -753,15 +752,11 @@ function AddSite({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">{t('sites.timezone')}</label>
-            <input className="input" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+            <TimezoneSelect value={timezone} onChange={setTimezone} />
           </div>
           <div>
             <label className="label">{t('sites.currency')}</label>
-            <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-              {CURRENCIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+            <CurrencySelect value={currency} onChange={setCurrency} />
           </div>
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}

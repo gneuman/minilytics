@@ -40,7 +40,7 @@ const FILTER_LABELS: Record<string, { tKey: string; dim: string }> = {
 
 export function Dashboard({ siteId }: { siteId: string }) {
   const t = useT();
-  const [q, update] = useQueryState();
+  const [q, update] = useQueryState(siteId);
   const esAdmin = useEsAdmin();
   const [reloadKey, setReloadKey] = useState(0);
   const [visitor, setVisitor] = useState<string | null>(null);

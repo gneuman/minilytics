@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePref } from '../lib/prefs';
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { Kpis, Overview } from '../lib/api';
 import { useDash } from '../lib/context';
@@ -23,7 +24,7 @@ function Change({ cur, prev, invert = false }: { cur: number; prev: number; inve
 export function OverviewCard({ data, onBucketClick }: { data: Overview | null; onBucketClick?: (bucket: string) => void }) {
   const { money } = useDash();
   const t = useT();
-  const [hidden, setHidden] = useState<Record<Metric, boolean>>({ visitors: false, revenue: false });
+  const [hidden, setHidden] = usePref<Record<Metric, boolean>>('ml_chart_hidden', { visitors: false, revenue: false });
   const [compare, setCompare] = useState(() => {
     try {
       return localStorage.getItem('ml_compare') !== '0';

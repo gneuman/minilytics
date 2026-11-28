@@ -38,6 +38,20 @@ function parseDay(s: string, tz: string): number | null {
 
 export type Granularity = 'hour' | 'day' | 'week' | 'month';
 
+/**
+ * Mantiene la gráfica útil ofreciendo solo tamaños de cubeta que tienen sentido para el periodo
+ * elegido. La validación de la API lo comparte; el dashboard refleja los mismos umbrales al pintar
+ * su selector.
+ */
+export function granularitiesForSpan(span: number): Granularity[] {
+  if (span <= 2 * DAY + HOUR) return ['hour'];
+  if (span <= 7 * DAY + HOUR) return ['hour', 'day'];
+  if (span <= 31 * DAY + HOUR) return ['day', 'week'];
+  if (span <= 120 * DAY + HOUR) return ['day', 'week', 'month'];
+  if (span <= 400 * DAY + HOUR) return ['week', 'month'];
+  return ['month'];
+}
+
 export interface Range {
   from: number;
   to: number;
@@ -100,8 +114,8 @@ export function resolveRange(
   const g = (['hour', 'day', 'week', 'month'] as const).includes(q.granularity as Granularity)
     ? (q.granularity as Granularity)
     : auto;
-  // Hourly buckets over months would be thousands of points; fall back to the automatic choice.
-  const granularity = g === 'hour' && span > 7 * DAY ? auto : g;
+  // Solo se permite la granularidad que tenga sentido para el periodo; si no, cae en la automática.
+  const granularity = granularitiesForSpan(span).includes(g) ? g : auto;
   return { from, to, granularity };
 }
 

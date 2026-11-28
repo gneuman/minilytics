@@ -22,6 +22,20 @@ const GRANULARITIES = [
   { value: 'month', tKey: 'granularity.month' },
 ];
 
+type Granularity = (typeof GRANULARITIES)[number]['value'];
+
+// Mismos umbrales que granularitiesForSpan del worker: ofrece solo cubetas con sentido para el periodo.
+function granularitiesForSpan(span: number): Granularity[] {
+  const hour = 3_600_000;
+  const day = 24 * hour;
+  if (span <= 2 * day + hour) return ['hour'];
+  if (span <= 7 * day + hour) return ['hour', 'day'];
+  if (span <= 31 * day + hour) return ['day', 'week'];
+  if (span <= 120 * day + hour) return ['day', 'week', 'month'];
+  if (span <= 400 * day + hour) return ['week', 'month'];
+  return ['month'];
+}
+
 export function Dropdown({ button, children, align = 'left' }: { button: ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -94,6 +108,9 @@ export function Toolbar({
     update({ period: 'custom', from: dayInTz(nf, site.timezone), to: dayInTz(Math.min(nt, Date.now()), site.timezone) });
   }
   const canForward = overview ? overview.range.to < Date.now() - 60_000 : false;
+  const allowedGranularities = granularitiesForSpan(overview ? overview.range.to - overview.range.from : 30 * 86_400_000);
+  const requestedGranularity = q.granularity as Granularity | undefined;
+  const currentGranularity = requestedGranularity && allowedGranularities.includes(requestedGranularity) ? requestedGranularity : overview?.range.granularity;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -175,7 +192,7 @@ export function Toolbar({
         button={
           <button className="btn h-11 px-4 text-base">
             {(() => {
-              const g = GRANULARITIES.find((g) => g.value === (q.granularity ?? overview?.range.granularity));
+              const g = GRANULARITIES.find((g) => g.value === currentGranularity);
               return g ? t(g.tKey) : t('granularity.day');
             })()}{' '}
             <Chevron />
@@ -183,10 +200,10 @@ export function Toolbar({
         }
       >
         {(close) =>
-          GRANULARITIES.map((g) => (
+          GRANULARITIES.filter((g) => allowedGranularities.includes(g.value)).map((g) => (
             <button
               key={g.value}
-              className={itemCls((q.granularity ?? overview?.range.granularity) === g.value)}
+              className={itemCls(currentGranularity === g.value)}
               onClick={() => {
                 close();
                 update({ granularity: g.value });
