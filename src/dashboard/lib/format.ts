@@ -1,3 +1,5 @@
+import { currencyDecimals } from '../../shared/currency';
+
 /**
  * Active locale for Intl formatting. The I18nProvider keeps this in sync with
  * the selected language via setFormatLocale(), so these helpers stay plain
@@ -48,6 +50,12 @@ export function fmtMoney(minor: number, currency: string, decimals: number, comp
   } catch {
     return `${v.toFixed(decimals)} ${currency}`;
   }
+}
+
+/** Lo que el comprador realmente pagó, cuando fue en una moneda distinta a la del sitio (p.ej. "€4.56"). */
+export function fmtPaidIn(p: { original_amount?: number | null; original_currency?: string | null }): string | null {
+  if (p.original_amount == null || !p.original_currency) return null;
+  return fmtMoney(Math.abs(p.original_amount), p.original_currency, currencyDecimals(p.original_currency));
 }
 
 export function fmtPct(n: number, digits = 0): string {
@@ -139,11 +147,4 @@ export function shortId(id: string) {
   return id.replace(/-/g, '').slice(0, 6);
 }
 
-/** Minor-unit digits of a currency (2 for MXN/USD, 0 for JPY). */
-export function currencyDecimals(currency: string): number {
-  try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
+export { currencyDecimals };

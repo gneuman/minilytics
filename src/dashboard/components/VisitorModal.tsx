@@ -1,5 +1,5 @@
 import { useDash } from '../lib/context';
-import { countryName, fmtAgo, fmtDateTime, fmtDuration, shortId } from '../lib/format';
+import { countryName, fmtAgo, fmtDateTime, fmtDuration, fmtPaidIn, shortId } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useApi } from '../lib/useApi';
 import { Avatar, BrowserIcon, DeviceIcon, Flag, OSIcon, SourceIcon } from './Icons';
@@ -106,7 +106,9 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
                         <span className="w-14 shrink-0 text-xs leading-5 text-stone-400">
                           {new Intl.DateTimeFormat('en', { timeZone: site.timezone, hour: 'numeric', minute: '2-digit' }).format(x.ts)}
                         </span>
-                        <span className="font-semibold text-revenue">💰 {x.kind === 'refund' ? t('visitor.refund') : t('visitor.paid')} {money(x.amount)}</span>
+                        <span className="font-semibold text-revenue">💰 {x.kind === 'refund' ? t('visitor.refund') : t('visitor.paid')} {money(x.amount)}
+                          {fmtPaidIn(x) && <span className="font-normal text-stone-500"> ({fmtPaidIn(x)})</span>}
+                        </span>
                       </li>
                     ))}
                   </ol>
@@ -121,7 +123,10 @@ export function VisitorModal({ visitorId, onClose }: { visitorId: string | null;
                     <span>
                       {fmtDateTime(x.ts, site.timezone)} · {x.kind === 'refund' ? t('visitor.refund') : x.renewal ? t('visitor.renewal') : t('visitor.payment')}
                     </span>
-                    <span className="font-medium">{money(x.amount)}</span>
+                    <span className="font-medium">
+                      {fmtPaidIn(x) && <span className="mr-1.5 font-normal text-stone-500">{fmtPaidIn(x)} →</span>}
+                      {money(x.amount)}
+                    </span>
                   </div>
                 ))}
               </div>

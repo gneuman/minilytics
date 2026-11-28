@@ -2,14 +2,10 @@ import type { Context } from 'hono';
 import { parseGoalInput } from './lib/goal-input';
 import { getSite, siteFromApiKey, type AppEnv, type Site } from './env';
 import { verifyStandardWebhook, verifyStripeWebhook } from './lib/crypto';
+import { currencyDecimals } from '../shared/currency';
+import { convertForeignPayments, toSiteMoney } from './fx';
 
-export function currencyDecimals(currency: string): number {
-  try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
+export { currencyDecimals };
 
 interface PaymentInput {
   id: string;
@@ -148,20 +144,22 @@ async function matchByTiming(db: D1Database, site: Site, p: PaymentInput): Promi
 
 export async function recordPayment(db: D1Database, site: Site, p: PaymentInput) {
   const { visitorId, sessionId, renewal, matchedBy } = await attribute(db, site, p);
+  // Los totales suman montos, así que cada pago se guarda en la moneda del sitio (el original se conserva al lado).
+  const money = await toSiteMoney(db, site, p.amount, p.currency, p.ts);
   const stmts = [
     db
       .prepare(
-        `INSERT OR IGNORE INTO payments (id, site_id, provider, ts, amount, kind, currency, visitor_id, session_id, customer_id, email, name, renewal, matched_by, subscription_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR IGNORE INTO payments (id, site_id, provider, ts, amount, kind, currency, visitor_id, session_id, customer_id, email, name, renewal, matched_by, subscription_id, original_amount, original_currency)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         p.id,
         site.id,
         p.provider,
         p.ts,
-        p.amount,
+        money.amount,
         p.kind,
-        p.currency.toUpperCase(),
+        money.currency,
         visitorId,
         sessionId,
         p.customerId ?? null,
@@ -170,6 +168,8 @@ export async function recordPayment(db: D1Database, site: Site, p: PaymentInput)
         renewal ? 1 : 0,
         matchedBy,
         p.subscriptionId ?? null,
+        money.originalAmount,
+        money.originalCurrency,
       ),
   ];
   // A payment tells us who an anonymous visitor really is.
@@ -185,8 +185,29 @@ export async function recordPayment(db: D1Database, site: Site, p: PaymentInput)
   return { visitorId, sessionId };
 }
 
+type OriginalPayment = { amount: number; currency: string; original_amount: number | null; original_currency: string | null };
+
+/**
+ * Un reembolso en la moneda del sitio. Un reembolso en la misma moneda que su pago usa la tasa del pago,
+ * así reembolsar por completo un pago convertido da exactamente cero. Sin monto de reembolso, el pago entero.
+ */
+export async function refundMoney(db: D1Database, site: Site, original: OriginalPayment, amount: number, currency: string | null, ts: number) {
+  const cur = (currency ?? original.original_currency ?? original.currency).toUpperCase();
+  if (!amount) return { amount: original.amount, currency: original.currency, originalAmount: original.original_amount, originalCurrency: original.original_currency };
+  if (original.original_currency && original.original_amount && cur === original.original_currency) {
+    return {
+      amount: Math.round((original.amount * amount) / original.original_amount),
+      currency: original.currency,
+      originalAmount: amount,
+      originalCurrency: cur,
+    };
+  }
+  return toSiteMoney(db, site, amount, cur, ts);
+}
+
 /** Try again to link payments that have no visitor yet (e.g. ones recorded before a fallback existed). */
 export async function rematchPayments(db: D1Database, site: Site) {
+  await convertForeignPayments(db, site);
   const rows = await db
     .prepare("SELECT * FROM payments WHERE site_id = ? AND kind = 'payment' AND visitor_id IS NULL ORDER BY ts LIMIT 500")
     .bind(site.id)
@@ -278,23 +299,27 @@ export async function handleDodoWebhook(c: Context<AppEnv>) {
   } else if (event.type === 'refund.succeeded') {
     const original = await c.env.DB.prepare('SELECT * FROM payments WHERE id = ? AND site_id = ?')
       .bind(String(data.payment_id), site.id)
-      .first<{ visitor_id: string | null; session_id: string | null; currency: string; amount: number }>();
-    const amount = Number(data.amount) || original?.amount || 0;
+      .first<{ visitor_id: string | null; session_id: string | null } & OriginalPayment>();
+    // Convierte el reembolso a la moneda del sitio; si no hay pago previo, se guarda tal cual llega.
+    const base: OriginalPayment = original ?? { amount: 0, currency: site.currency, original_amount: null, original_currency: null };
+    const m = await refundMoney(c.env.DB, site, base, Math.abs(Number(data.amount) || 0), str(data.currency), ts);
     await c.env.DB.prepare(
-      `INSERT OR IGNORE INTO payments (id, site_id, provider, ts, amount, kind, currency, visitor_id, session_id, customer_id, email, name)
-       VALUES (?, ?, 'dodo', ?, ?, 'refund', ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO payments (id, site_id, provider, ts, amount, kind, currency, visitor_id, session_id, customer_id, email, name, original_amount, original_currency)
+       VALUES (?, ?, 'dodo', ?, ?, 'refund', ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         String(data.refund_id ?? `refund_${data.payment_id}`),
         site.id,
         ts,
-        -Math.abs(amount),
-        String(data.currency ?? original?.currency ?? site.currency).toUpperCase(),
+        -Math.abs(m.amount),
+        m.currency,
         original?.visitor_id ?? null,
         original?.session_id ?? null,
         str(customer.customer_id),
         str(customer.email)?.toLowerCase() ?? null,
         str(customer.name),
+        m.originalAmount == null ? null : -Math.abs(m.originalAmount),
+        m.originalCurrency,
       )
       .run();
   }
@@ -445,26 +470,31 @@ export async function handleStripeWebhook(c: Context<AppEnv>) {
     const original = intentId
       ? await c.env.DB.prepare("SELECT * FROM payments WHERE id = ? AND site_id = ? AND kind = 'payment'")
           .bind(intentId, site.id)
-          .first<{ visitor_id: string | null; session_id: string | null; currency: string; amount: number }>()
+          .first<{ visitor_id: string | null; session_id: string | null } & OriginalPayment>()
       : null;
-    const currency = String(obj.currency ?? original?.currency ?? site.currency).toUpperCase();
-    // amount_refunded is cumulative; use it as the total refunded for this charge.
-    const refunded = stripeToMinor(Number(obj.amount_refunded ?? obj.amount ?? 0) || 0, currency);
+    const chargeCurrency = String(obj.currency ?? original?.original_currency ?? original?.currency ?? site.currency).toUpperCase();
+    // amount_refunded is cumulative; use it as the total refunded for this charge, in its own currency.
+    const refunded = stripeToMinor(Number(obj.amount_refunded ?? obj.amount ?? 0) || 0, chargeCurrency);
+    // Convierte el reembolso a la moneda del sitio (conserva el original cuando difiere).
+    const base: OriginalPayment = original ?? { amount: 0, currency: site.currency, original_amount: null, original_currency: null };
+    const m = await refundMoney(c.env.DB, site, base, refunded, chargeCurrency, ts);
     await c.env.DB.prepare(
-      `INSERT OR IGNORE INTO payments (id, site_id, provider, ts, amount, kind, currency, visitor_id, session_id, customer_id, email, name)
-       VALUES (?, ?, 'stripe', ?, ?, 'refund', ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO payments (id, site_id, provider, ts, amount, kind, currency, visitor_id, session_id, customer_id, email, name, original_amount, original_currency)
+       VALUES (?, ?, 'stripe', ?, ?, 'refund', ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         `refund_${obj.id}`,
         site.id,
         ts,
-        -Math.abs(refunded),
-        currency,
+        -Math.abs(m.amount),
+        m.currency,
         original?.visitor_id ?? ctx.visitorId,
         original?.session_id ?? ctx.sessionId,
         ctx.customerId,
         ctx.email,
         ctx.name,
+        m.originalAmount == null ? null : -Math.abs(m.originalAmount),
+        m.originalCurrency,
       )
       .run();
   }
