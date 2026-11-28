@@ -20,7 +20,7 @@ interface Reporte extends Fila {
   bloques: Bloque[];
 }
 
-type EstadoArt = 'por_escribir' | 'borrador' | 'aprobado' | 'publicado' | 'descartado';
+type EstadoArt = 'por_escribir' | 'borrador' | 'cambios' | 'aprobado' | 'publicado' | 'descartado';
 interface Art {
   n: number;
   titulo?: string;
@@ -31,6 +31,8 @@ interface Art {
   nota: string | null;
   quien: string | null;
   actualizado: number | null;
+  reporte_id?: string;
+  tiene_contenido?: boolean;
 }
 
 const NOMBRE: Record<Tipo, string> = { linea_base: 'Línea base', plan: 'Plan', medicion: 'Medición' };
@@ -62,6 +64,7 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
     try {
       const a = await api<Art>(`/api/sites/${siteId}/seo/reportes/${reporteId}/articulos/${nArt}`, { method: 'POST', json: cambio });
       setEstados((prev) => (prev ?? []).map((x) => (x.n === a.n ? a : x)));
+      window.dispatchEvent(new Event('ml:por-aprobar'));
     } catch (e) {
       window.alert((e as Error).message);
     }
@@ -396,6 +399,7 @@ function Estado({ e }: { e: string }) {
 const ESTADO_ART: Record<EstadoArt, [string, string]> = {
   por_escribir: ['Por escribir', 'bg-stone-100 text-stone-600'],
   borrador: ['Por aprobar', 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'],
+  cambios: ['Cambios pedidos', 'bg-orange-50 text-orange-700'],
   aprobado: ['Aprobado', 'bg-sky-50 text-sky-700'],
   publicado: ['Publicado', 'bg-emerald-50 text-emerald-700'],
   descartado: ['Descartado', 'bg-stone-100 text-stone-400 line-through'],
@@ -404,11 +408,11 @@ const ESTADO_ART: Record<EstadoArt, [string, string]> = {
 /** How the plan is going, on top of the report: what waits for Gabriel first. */
 function ResumenArticulos({ estados }: { estados: Art[] }) {
   const cuenta = (e: EstadoArt) => estados.filter((a) => a.estado === e).length;
-  const porAprobar = estados.filter((a) => a.estado === 'borrador');
+  const porAprobar = estados.filter((a) => a.estado === 'borrador' || a.estado === 'cambios');
   return (
     <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        {(['borrador', 'aprobado', 'publicado', 'por_escribir'] as EstadoArt[]).map((e) => (
+        {(['borrador', 'cambios', 'aprobado', 'publicado', 'por_escribir'] as EstadoArt[]).map((e) => (
           <div key={e}>
             <span className="text-2xl font-semibold tabular-nums">{cuenta(e)}</span> <span className="text-stone-500">{ESTADO_ART[e][0].toLowerCase()}</span>
           </div>
@@ -419,14 +423,10 @@ function ResumenArticulos({ estados }: { estados: Art[] }) {
           {porAprobar.map((a) => (
             <li key={a.n}>
               <span className="font-medium">#{a.n} {a.titulo}</span>
-              {a.doc_url && (
-                <>
-                  {' · '}
-                  <a className="text-[#c2603f] underline" href={a.doc_url} target="_blank" rel="noreferrer">
-                    leer el borrador
-                  </a>
-                </>
-              )}
+              {' · '}
+              <LigaBorrador a={a} className="text-[#c2603f] underline">
+                leer el borrador
+              </LigaBorrador>
             </li>
           ))}
         </ul>
@@ -435,6 +435,25 @@ function ResumenArticulos({ estados }: { estados: Art[] }) {
       )}
     </section>
   );
+}
+
+
+/** Where a draft is read: inside Minilytics («Por aprobar») when its text lives here, else its outside doc. */
+function LigaBorrador({ a, children, className }: { a: Art; children: React.ReactNode; className: string }) {
+  const sid = window.location.pathname.split('/')[2];
+  if (a.tiene_contenido && a.reporte_id)
+    return (
+      <button className={className} onClick={() => navigate(`/site/${sid}/por-aprobar/${a.reporte_id}/${a.n}`)}>
+        {children}
+      </button>
+    );
+  if (a.doc_url)
+    return (
+      <a className={className} href={a.doc_url} target="_blank" rel="noreferrer">
+        {children}
+      </a>
+    );
+  return null;
 }
 
 function EstadoArticulo({ a, esAdmin, marcar }: { a?: Art; esAdmin: boolean; marcar?: (n: number, c: Record<string, unknown>) => void }) {
@@ -447,10 +466,10 @@ function EstadoArticulo({ a, esAdmin, marcar }: { a?: Art; esAdmin: boolean; mar
   return (
     <div className="flex min-w-[8.5rem] flex-col items-start gap-1">
       <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{t}</span>
-      {a.doc_url && a.estado !== 'publicado' && (
-        <a className="text-xs text-[#c2603f] underline" href={a.doc_url} target="_blank" rel="noreferrer">
+      {a.estado !== 'publicado' && (
+        <LigaBorrador a={a} className="text-xs text-[#c2603f] underline">
           Leer borrador
-        </a>
+        </LigaBorrador>
       )}
       {a.url && a.estado === 'publicado' && (
         <a className="text-xs text-emerald-700 underline" href={a.url} target="_blank" rel="noreferrer">
@@ -475,7 +494,7 @@ function EstadoArticulo({ a, esAdmin, marcar }: { a?: Art; esAdmin: boolean; mar
             </button>
           )}
           {(a.estado === 'descartado' || a.estado === 'aprobado') && (
-            <button className="text-stone-500 hover:underline" onClick={() => marcar(a.n, { estado: a.doc_url ? 'borrador' : 'por_escribir' })}>
+            <button className="text-stone-500 hover:underline" onClick={() => marcar(a.n, { estado: a.doc_url || a.tiene_contenido ? 'borrador' : 'por_escribir' })}>
               Regresar
             </button>
           )}

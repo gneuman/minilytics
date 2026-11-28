@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articulosDelPlan, marcarArticulo, siguienteArticulo } from '../src/worker/articulos';
+import { articulosDelPlan, comentar, leerArticulo, marcarArticulo, porAprobar, siguienteArticulo } from '../src/worker/articulos';
 import { borrarReporte } from '../src/worker/reportes';
 import { d1 } from './d1';
 
@@ -33,7 +33,7 @@ describe('artículos del plan', () => {
 
   it('el agente deja el borrador, pero no puede aprobar ni publicar sin tu sí', async () => {
     const e = await base();
-    await expect(marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador' }, 'agente', 'simon')).rejects.toThrow(/doc_url/);
+    await expect(marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador' }, 'agente', 'simon')).rejects.toThrow(/contenido/);
     const b = await marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador', doc_url: DOC }, 'agente', 'simon');
     expect(b).toMatchObject({ estado: 'borrador', doc_url: DOC, quien: 'simon' });
     await expect(marcarArticulo(e, 'a', 'p1', 1, { estado: 'aprobado' }, 'agente', 'simon')).rejects.toThrow();
@@ -52,6 +52,24 @@ describe('artículos del plan', () => {
     expect(await siguienteArticulo(e, 'a', 'p1')).toBeNull();
     await marcarArticulo(e, 'a', 'p1', 3, { estado: 'aprobado' }, 'admin', 'Gabriel');
     expect((await siguienteArticulo(e, 'a', 'p1'))?.n).toBe(3);
+  });
+
+  it('el borrador vive en Minilytics: se comenta, se piden cambios y el agente lo corrige', async () => {
+    const e = await base();
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador', contenido: '# Uno\n\nTexto' }, 'agente', 'simon');
+    expect((await porAprobar(e, 'a')).map((x) => [x.n, x.estado])).toEqual([[1, 'borrador']]);
+    await comentar(e, 'a', 'p1', 1, 'Cambia el título', 'Gabriel');
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'cambios' }, 'admin', 'Gabriel');
+    const s = await siguienteArticulo(e, 'a', 'p1');
+    expect(s).toMatchObject({ accion: 'corregir', n: 1, contenido: '# Uno\n\nTexto' });
+    expect((s as any).comentarios.map((c: any) => c.texto)).toEqual(['Cambia el título']);
+    // Changing only the state keeps the text; a new text replaces it.
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador', contenido: '# Uno v2' }, 'agente', 'simon');
+    expect((await leerArticulo(e, 'a', 'p1', 1))!.contenido).toBe('# Uno v2');
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'aprobado' }, 'admin', 'Gabriel');
+    expect((await leerArticulo(e, 'a', 'p1', 1))!.contenido).toBe('# Uno v2');
+    expect(await siguienteArticulo(e, 'a', 'p1')).toMatchObject({ accion: 'publicar', n: 1 });
+    await expect(comentar(e, 'a', 'p1', 1, '  ', 'Gabriel')).rejects.toThrow(/vacío/);
   });
 
   it('tú puedes marcar publicado lo que subiste a mano, y regresar cualquiera', async () => {

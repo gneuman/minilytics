@@ -299,17 +299,21 @@ Ajustes. Credits are in USD, loaded by hand in Clientes for now.
 
 ### The plan's articles: nothing goes live without approval
 
-Each article of a `plan` report has a state: `por_escribir` → `borrador` (the agent wrote it and left the
-doc link) → `aprobado` (Gabriel, in the dashboard) → `publicado`, or `descartado`. The agent can never
-approve, and can only mark `publicado` what was approved (409 otherwise). Gabriel can also mark one
-`publicado` when he uploaded it by hand.
+Each article of a `plan` report has a state: `por_escribir` → `borrador` (the agent wrote it) →
+`aprobado` (Gabriel, in **Por aprobar**) → `publicado`; Gabriel can also send it back as `cambios` (with a
+comment) or mark it `descartado`. **The draft lives in Minilytics** (`contenido`, the whole post in
+Markdown with its frontmatter), so Gabriel reads and comments it in the dashboard and the agent takes it
+from here whenever it runs. The agent can never approve, and can only mark `publicado` what was approved
+(409 otherwise). Gabriel can mark one `publicado` when he uploaded it by hand.
 
 | Call | What it does |
 |---|---|
-| `GET /api/v1/seo/plan` | The site's latest plan: `{ reporte_id, titulo, fecha, siguiente, articulos }`. `siguiente` is the first `aprobado` (publish it) or, if none, the first `por_escribir` that is not a video (write it). Each article carries its plan fields plus `estado`, `doc_url`, `url`. |
-| `GET /api/v1/seo/reportes/:id/articulos` | The same list for one plan. |
-| `POST /api/v1/seo/reportes/:id/articulos/:n` `{"estado":"borrador","doc_url":"https://…"}` | The agent leaves a draft for review; `doc_url` is required. Header `x-quien` names the agent. |
+| `GET /api/v1/seo/plan` | The site's latest plan: `{ reporte_id, titulo, fecha, siguiente, articulos }`. `siguiente.accion` says what to do: `publicar` (an approved one, with its `contenido` and `comentarios`), `corregir` (Gabriel asked for changes: read `comentarios`, fix `contenido`) or `escribir` (the next one, videos skipped). `null` when there is nothing to do. |
+| `GET /api/v1/seo/reportes/:id/articulos` | The plan's articles with `estado`, `url`, `tiene_contenido` (no text). |
+| `GET /api/v1/seo/reportes/:id/articulos/:n` | One article with `contenido` and `comentarios` (oldest first). |
+| `POST /api/v1/seo/reportes/:id/articulos/:n` `{"estado":"borrador","contenido":"---\ntitle: …\n---\n\nTexto…"}` | Leaves the draft for approval (also after `cambios`). A new `contenido` replaces the old one; changing only `estado` keeps it. Header `x-quien` names the agent. |
 | `POST /api/v1/seo/reportes/:id/articulos/:n` `{"estado":"publicado","url":"https://…"}` | Only if it is `aprobado`. |
+| `POST /api/v1/seo/reportes/:id/articulos/:n/comentarios` `{"texto":"…"}` | The agent answers in the thread (what it changed, a question). |
 
 `GET /api/v1/seo/reporte-todos?dias=7` returns the weekly SEO summary of **every** site (clicks and
 impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the

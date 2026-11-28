@@ -167,5 +167,6 @@ export async function leerReporte(env: Env, siteId: string, id: string) {
 export async function borrarReporte(env: Env, siteId: string, id: string) {
   const r = await env.DB.prepare('DELETE FROM seo_reportes WHERE site_id = ? AND id = ?').bind(siteId, id).run();
   await env.DB.prepare('DELETE FROM seo_articulos WHERE site_id = ? AND reporte_id = ?').bind(siteId, id).run();
+  await env.DB.prepare('DELETE FROM seo_comentarios WHERE site_id = ? AND reporte_id = ?').bind(siteId, id).run();
   return (r.meta?.changes ?? 0) > 0;
 }

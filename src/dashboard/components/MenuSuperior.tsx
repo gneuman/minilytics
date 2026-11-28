@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { navigate } from '../App';
 import { api, type Site } from '../lib/api';
 import { useT } from '../lib/i18n';
@@ -19,6 +20,15 @@ export function MenuSuperior({ path }: { path: string }) {
   const siteId = m?.[1] ?? null;
   const resto = m?.[2] ?? '';
   const site = sites?.find((s) => s.id === siteId);
+  // How many drafts wait on Gabriel in this site: shown on the «Por aprobar» tab.
+  const [aviso, setAviso] = useState(0);
+  useEffect(() => {
+    const f = () => setAviso((x) => x + 1);
+    window.addEventListener('ml:por-aprobar', f);
+    return () => window.removeEventListener('ml:por-aprobar', f);
+  }, []);
+  const { data: pendientes } = useApi<Array<{ estado: string }>>(siteId && esAdmin ? `/api/sites/${siteId}/seo/por-aprobar` : null, aviso);
+  const esperan = pendientes?.filter((p) => p.estado === 'borrador').length ?? 0;
 
   const generales = [
     { a: '/', texto: 'Sitios', activo: path === '/' },
@@ -35,6 +45,7 @@ export function MenuSuperior({ path }: { path: string }) {
         { a: `/site/${siteId}/seo/reportes`, texto: 'Reportes SEO', activo: resto.startsWith('/seo/reportes') },
         ...(esAdmin
           ? [
+              { a: `/site/${siteId}/por-aprobar`, texto: 'Por aprobar', activo: resto.startsWith('/por-aprobar'), cuenta: esperan },
               { a: `/site/${siteId}/atribuir`, texto: 'Atribución', activo: resto.startsWith('/atribuir') },
               { a: `/site/${siteId}/settings`, texto: 'Ajustes', activo: resto.startsWith('/settings') },
             ]
@@ -45,7 +56,7 @@ export function MenuSuperior({ path }: { path: string }) {
   /** Switching site keeps you in the same section (reports stay reports, settings stay settings). */
   function cambiarSitio(id: string) {
     if (!id) return;
-    const seccion = resto.startsWith('/seo/reportes') ? '/seo/reportes' : resto.startsWith('/atribuir') ? '/atribuir' : resto.startsWith('/settings') ? '/settings' : '';
+    const seccion = resto.startsWith('/seo/reportes') ? '/seo/reportes' : resto.startsWith('/por-aprobar') ? '/por-aprobar' : resto.startsWith('/atribuir') ? '/atribuir' : resto.startsWith('/settings') ? '/settings' : '';
     navigate(`/site/${id}${seccion}`);
   }
 
@@ -94,6 +105,7 @@ export function MenuSuperior({ path }: { path: string }) {
           {delSitio.map((e) => (
             <button key={e.a} onClick={() => navigate(e.a)} className={boton(e.activo)}>
               {e.texto}
+              {'cuenta' in e && !!e.cuenta && <span className="ml-1.5 rounded-full bg-[#e07b5f] px-1.5 py-0.5 text-[11px] font-semibold text-white">{e.cuenta}</span>}
             </button>
           ))}
           {delSitio.length > 0 && <span className="mx-1 my-1.5 w-px shrink-0 bg-stone-200" />}

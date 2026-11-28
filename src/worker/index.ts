@@ -21,7 +21,7 @@ import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
-import { articulosDelPlan, marcarArticulo, siguienteArticulo } from './articulos';
+import { articulosDelPlan, comentar, leerArticulo, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
@@ -115,6 +115,22 @@ app.get('/api/v1/seo/reportes/:rid/articulos', async (c) => {
   try {
     const a = await articulosDelPlan(c.env, c.get('site').id, c.req.param('rid') ?? '');
     return a ? c.json(a) : c.json({ error: 'No existe ese reporte' }, 404);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.get('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
+  const a = await leerArticulo(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n'))).catch(() => null);
+  return a ? c.json(a) : c.json({ error: 'No existe ese artículo' }, 404);
+});
+app.post('/api/v1/seo/reportes/:rid/articulos/:n/comentarios', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const site = c.get('site');
+    const rid = c.req.param('rid') ?? '';
+    const n = Number(c.req.param('n'));
+    await comentar(c.env, site.id, rid, n, body.texto, (c.req.header('x-quien') || 'agente').slice(0, 40));
+    return c.json(await leerArticulo(c.env, site.id, rid, n), 201);
   } catch (e) {
     return c.json({ error: (e as Error).message }, 400);
   }
@@ -667,6 +683,27 @@ app.get('/api/sites/:id/seo/reportes/:rid/articulos', async (c) => {
     return a ? c.json(a) : c.json({ error: 'No existe ese reporte' }, 404);
   } catch (e) {
     return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.get('/api/sites/:id/seo/por-aprobar', async (c) => c.json(await porAprobar(c.env, c.get('site').id)));
+app.get('/api/sites/:id/seo/reportes/:rid/articulos/:n', async (c) => {
+  const a = await leerArticulo(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n'))).catch(() => null);
+  return a ? c.json(a) : c.json({ error: 'No existe ese artículo' }, 404);
+});
+// Gabriel comments a draft; with "estado" the same call asks for changes or approves.
+app.post('/api/sites/:id/seo/reportes/:rid/articulos/:n/comentarios', requireAdmin, async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const site = c.get('site');
+    const rid = c.req.param('rid') ?? '';
+    const n = Number(c.req.param('n'));
+    if (body.estado && body.estado !== 'cambios' && body.estado !== 'aprobado') throw new Error('Con un comentario solo se puede pedir cambios o aprobar');
+    if (body.estado === 'cambios' && !(typeof body.texto === 'string' && body.texto.trim())) throw new Error('Di qué cambiar');
+    if (body.estado) await marcarArticulo(c.env, site.id, rid, n, { estado: body.estado }, 'admin', 'Gabriel');
+    if (typeof body.texto === 'string' && body.texto.trim()) await comentar(c.env, site.id, rid, n, body.texto, 'Gabriel');
+    return c.json(await leerArticulo(c.env, site.id, rid, n));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 409);
   }
 });
 app.post('/api/sites/:id/seo/reportes/:rid/articulos/:n', requireAdmin, async (c) => {

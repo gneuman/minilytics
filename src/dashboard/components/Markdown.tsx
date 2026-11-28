@@ -1,0 +1,136 @@
+import type { ReactNode } from 'react';
+
+/**
+ * A small, safe Markdown viewer for article drafts: headings, paragraphs, lists, quotes, bold, italics,
+ * links, inline code and images (shown as a labelled box, since the files live on the site). It builds
+ * React elements, never HTML strings, so whatever the agent writes is shown as text, never run.
+ * The YAML frontmatter is split off and returned apart, to show as the article's SEO card.
+ */
+export function separarFrontmatter(md: string): { ficha: Array<[string, string]>; cuerpo: string } {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(md);
+  if (!m) return { ficha: [], cuerpo: md };
+  const ficha: Array<[string, string]> = [];
+  let ultimo: [string, string] | null = null;
+  for (const linea of m[1].split(/\r?\n/)) {
+    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(linea);
+    if (kv) {
+      ultimo = [kv[1], kv[2].replace(/^["']|["']$/g, '')];
+      ficha.push(ultimo);
+    } else if (ultimo && linea.trim()) {
+      // List items of a field (faq: - q: … / a: …): one line each, «?» for questions, without the YAML quotes.
+      const item = linea.trim().replace(/^-\s*/, '');
+      const kv2 = /^(q|a|pregunta|respuesta):\s*(.*)$/.exec(item);
+      const valor = (kv2 ? kv2[2] : item).replace(/^["']|["']$/g, '');
+      const esPregunta = kv2 && (kv2[1] === 'q' || kv2[1] === 'pregunta');
+      ultimo[1] += (ultimo[1] ? '\n' : '') + (esPregunta ? '\n' : '') + valor;
+    }
+  }
+  return { ficha, cuerpo: md.slice(m[0].length) };
+}
+
+const seguro = (url: string) => /^(https?:\/\/|\/|#|mailto:)/i.test(url);
+
+function enLinea(texto: string, k = 0, base = ''): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /(!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\))|(\*\*([^*]+)\*\*)|(`([^`]+)`)|(\*([^*\s][^*]*)\*)|(_([^_\s][^_]*)_)/g;
+  let i = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(texto))) {
+    if (m.index > i) out.push(texto.slice(i, m.index));
+    const key = `${k}-${m.index}`;
+    if (m[1] && m[1].startsWith('!')) {
+      out.push(
+        <span key={key} className="my-2 flex items-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-xs text-stone-600">
+          🖼 <span><b>Imagen:</b> {m[2] || 'sin texto alternativo'} <span className="text-stone-400">({m[3].split('/').pop()})</span></span>
+        </span>,
+      );
+    } else if (m[1]) {
+      out.push(
+        seguro(m[3]) ? (
+          <a key={key} href={m[3].startsWith('/') && base ? base + m[3] : m[3]} target="_blank" rel="noreferrer" className="text-[#c2603f] underline" title={m[3]}>
+            {enLinea(m[2], k + 1, base)}
+          </a>
+        ) : (
+          <span key={key}>{m[2]}</span>
+        ),
+      );
+    } else if (m[4]) out.push(<strong key={key}>{enLinea(m[5], k + 1, base)}</strong>);
+    else if (m[6]) out.push(<code key={key} className="rounded bg-stone-100 px-1 text-[0.9em]">{m[7]}</code>);
+    else if (m[8]) out.push(<em key={key}>{enLinea(m[9], k + 1, base)}</em>);
+    else if (m[10]) out.push(<em key={key}>{enLinea(m[11], k + 1, base)}</em>);
+    i = m.index + m[0].length;
+  }
+  if (i < texto.length) out.push(texto.slice(i));
+  return out;
+}
+
+/** `base` (e.g. https://www.gabrielneuman.com) turns the post's own links (/diagnostico/) into links to the site. */
+export function Markdown({ texto, base = '' }: { texto: string; base?: string }) {
+  const lineas = texto.replace(/\r\n/g, '\n').split('\n');
+  const bloques: ReactNode[] = [];
+  let i = 0;
+  while (i < lineas.length) {
+    const l = lineas[i];
+    if (!l.trim()) {
+      i++;
+      continue;
+    }
+    const h = /^(#{1,4})\s+(.*)$/.exec(l);
+    if (h) {
+      const nivel = h[1].length;
+      const cls = ['', 'text-2xl font-semibold mt-2', 'text-xl font-semibold mt-6', 'text-lg font-semibold mt-5', 'font-semibold mt-4'][nivel];
+      bloques.push(
+        <div key={i} className={cls} role="heading" aria-level={nivel}>
+          {enLinea(h[2], i, base)}
+        </div>,
+      );
+      i++;
+      continue;
+    }
+    if (/^```/.test(l)) {
+      const code: string[] = [];
+      i++;
+      while (i < lineas.length && !/^```/.test(lineas[i])) code.push(lineas[i++]);
+      i++;
+      bloques.push(
+        <pre key={i} className="overflow-x-auto rounded-lg bg-stone-100 p-3 text-xs">
+          {code.join('\n')}
+        </pre>,
+      );
+      continue;
+    }
+    if (/^>\s?/.test(l)) {
+      const q: string[] = [];
+      while (i < lineas.length && /^>\s?/.test(lineas[i])) q.push(lineas[i++].replace(/^>\s?/, ''));
+      bloques.push(
+        <blockquote key={i} className="border-l-4 border-[#e07b5f] bg-[#fdf1ec] px-4 py-2 text-stone-700">
+          {enLinea(q.join(' '), i, base)}
+        </blockquote>,
+      );
+      continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+      const ordenada = /^\s*\d+\./.test(l);
+      const items: string[] = [];
+      while (i < lineas.length && /^\s*([-*]|\d+\.)\s+/.test(lineas[i])) items.push(lineas[i++].replace(/^\s*([-*]|\d+\.)\s+/, ''));
+      const Tag = ordenada ? 'ol' : 'ul';
+      bloques.push(
+        <Tag key={i} className={`space-y-1 pl-6 ${ordenada ? 'list-decimal' : 'list-disc'}`}>
+          {items.map((it, j) => (
+            <li key={j}>{enLinea(it, i * 100 + j, base)}</li>
+          ))}
+        </Tag>,
+      );
+      continue;
+    }
+    const p: string[] = [];
+    while (i < lineas.length && lineas[i].trim() && !/^(#{1,4}\s|>|```|\s*([-*]|\d+\.)\s+)/.test(lineas[i])) p.push(lineas[i++]);
+    if (!p.length) p.push(lineas[i++]);
+    bloques.push(
+      <p key={i} className="leading-relaxed">
+        {enLinea(p.join(' '), i, base)}
+      </p>,
+    );
+  }
+  return <div className="space-y-4 text-[15px] text-stone-800">{bloques}</div>;
+}
