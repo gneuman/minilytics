@@ -20,6 +20,19 @@ interface Reporte extends Fila {
   bloques: Bloque[];
 }
 
+type EstadoArt = 'por_escribir' | 'borrador' | 'aprobado' | 'publicado' | 'descartado';
+interface Art {
+  n: number;
+  titulo?: string;
+  formato?: 'articulo' | 'video';
+  estado: EstadoArt;
+  doc_url: string | null;
+  url: string | null;
+  nota: string | null;
+  quien: string | null;
+  actualizado: number | null;
+}
+
 const NOMBRE: Record<Tipo, string> = { linea_base: 'Línea base', plan: 'Plan', medicion: 'Medición' };
 const COLOR: Record<Tipo, string> = {
   linea_base: 'bg-stone-100 text-stone-700',
@@ -40,6 +53,19 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
   const { data: lista } = useApi<Fila[]>(`/api/sites/${siteId}/seo/reportes`);
   const { data: rep, error } = useApi<Reporte>(reporteId ? `/api/sites/${siteId}/seo/reportes/${reporteId}` : null);
   const esAdmin = useEsAdmin();
+  const { data: estados, setData: setEstados } = useApi<Art[]>(
+    reporteId && rep?.tipo === 'plan' ? `/api/sites/${siteId}/seo/reportes/${reporteId}/articulos` : null,
+  );
+
+  /** Gabriel moves an article (approve, discard, mark published). The server checks the move. */
+  async function marcar(nArt: number, cambio: Record<string, unknown>) {
+    try {
+      const a = await api<Art>(`/api/sites/${siteId}/seo/reportes/${reporteId}/articulos/${nArt}`, { method: 'POST', json: cambio });
+      setEstados((prev) => (prev ?? []).map((x) => (x.n === a.n ? a : x)));
+    } catch (e) {
+      window.alert((e as Error).message);
+    }
+  }
 
   async function borrar() {
     if (!rep || !window.confirm(`¿Borrar «${rep.titulo}»? No se puede deshacer.`)) return;
@@ -99,8 +125,9 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
             </h1>
             {rep.resumen && <p className="max-w-2xl text-[15px] leading-relaxed text-stone-600">{rep.resumen}</p>}
           </header>
+          {rep.tipo === 'plan' && estados && <ResumenArticulos estados={estados} />}
           {rep.bloques.map((b, i) => (
-            <BloqueVista key={i} b={b} />
+            <BloqueVista key={i} b={b} estados={estados} esAdmin={esAdmin} marcar={marcar} />
           ))}
           {rep.fuentes && <footer className="border-t border-stone-100 pt-4 text-xs text-stone-500">Fuentes: {rep.fuentes}</footer>}
           {esAdmin && (
@@ -127,7 +154,7 @@ const Pie = ({ b }: { b: Bloque }) => (b.pie ? <p className="text-xs text-stone-
 
 const TONO: Record<string, string> = { bien: 'text-emerald-700', mal: 'text-amber-700', nota: 'text-stone-500', alerta: 'text-amber-700' };
 
-function BloqueVista({ b }: { b: Bloque }) {
+function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art[] | null; esAdmin?: boolean; marcar?: (n: number, c: Record<string, unknown>) => void }) {
   switch (b.tipo) {
     case 'texto':
       return (
@@ -273,6 +300,7 @@ function BloqueVista({ b }: { b: Bloque }) {
               <thead>
                 <tr className="border-b border-stone-100 text-left text-xs uppercase tracking-wide text-stone-500">
                   <th className="px-3 py-2.5 font-medium">#</th>
+                  {estados && <th className="px-3 py-2.5 font-medium">Estado</th>}
                   <th className="px-3 py-2.5 font-medium">Artículo</th>
                   <th className="px-3 py-2.5 font-medium">Ángulo</th>
                   <th className="px-3 py-2.5 text-right font-medium">Búsquedas al mes</th>
@@ -287,6 +315,11 @@ function BloqueVista({ b }: { b: Bloque }) {
                 {b.items.map((it: any, i: number) => (
                   <tr key={i} className="border-b border-stone-50 align-top last:border-0">
                     <td className="px-3 py-2.5 tabular-nums text-stone-400">{it.n}</td>
+                    {estados && (
+                      <td className="px-3 py-2.5">
+                        <EstadoArticulo a={estados.find((x) => x.n === it.n)} esAdmin={!!esAdmin} marcar={marcar} />
+                      </td>
+                    )}
                     <td className="min-w-[16rem] px-3 py-2.5">
                       <div className="font-medium">
                         {it.formato === 'video' && <span className="mr-1.5 rounded bg-red-50 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-red-700">Video</span>}
@@ -311,7 +344,7 @@ function BloqueVista({ b }: { b: Bloque }) {
               {conClics && (
                 <tfoot>
                   <tr className="border-t border-stone-200 font-semibold">
-                    <td className="px-3 py-2.5" colSpan={3}>
+                    <td className="px-3 py-2.5" colSpan={estados ? 4 : 3}>
                       Si se hacen los {b.items.length}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{n(suma('volumen'))}</td>
@@ -358,4 +391,96 @@ function Estado({ e }: { e: string }) {
   };
   const [t, c] = m[e] ?? [e, 'bg-stone-100 text-stone-600'];
   return <span className={`h-fit shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{t}</span>;
+}
+
+const ESTADO_ART: Record<EstadoArt, [string, string]> = {
+  por_escribir: ['Por escribir', 'bg-stone-100 text-stone-600'],
+  borrador: ['Por aprobar', 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'],
+  aprobado: ['Aprobado', 'bg-sky-50 text-sky-700'],
+  publicado: ['Publicado', 'bg-emerald-50 text-emerald-700'],
+  descartado: ['Descartado', 'bg-stone-100 text-stone-400 line-through'],
+};
+
+/** How the plan is going, on top of the report: what waits for Gabriel first. */
+function ResumenArticulos({ estados }: { estados: Art[] }) {
+  const cuenta = (e: EstadoArt) => estados.filter((a) => a.estado === e).length;
+  const porAprobar = estados.filter((a) => a.estado === 'borrador');
+  return (
+    <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-5">
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        {(['borrador', 'aprobado', 'publicado', 'por_escribir'] as EstadoArt[]).map((e) => (
+          <div key={e}>
+            <span className="text-2xl font-semibold tabular-nums">{cuenta(e)}</span> <span className="text-stone-500">{ESTADO_ART[e][0].toLowerCase()}</span>
+          </div>
+        ))}
+      </div>
+      {porAprobar.length > 0 ? (
+        <ul className="space-y-1 text-sm">
+          {porAprobar.map((a) => (
+            <li key={a.n}>
+              <span className="font-medium">#{a.n} {a.titulo}</span>
+              {a.doc_url && (
+                <>
+                  {' · '}
+                  <a className="text-[#c2603f] underline" href={a.doc_url} target="_blank" rel="noreferrer">
+                    leer el borrador
+                  </a>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-stone-500">Nada espera tu sí. El agente deja aquí cada artículo como «por aprobar», con la liga para leerlo, y solo publica lo que apruebas.</p>
+      )}
+    </section>
+  );
+}
+
+function EstadoArticulo({ a, esAdmin, marcar }: { a?: Art; esAdmin: boolean; marcar?: (n: number, c: Record<string, unknown>) => void }) {
+  if (!a) return null;
+  const [t, c] = ESTADO_ART[a.estado];
+  const publicar = () => {
+    const url = window.prompt('¿En qué URL quedó publicado?', a.url ?? 'https://');
+    if (url) marcar?.(a.n, { estado: 'publicado', url });
+  };
+  return (
+    <div className="flex min-w-[8.5rem] flex-col items-start gap-1">
+      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{t}</span>
+      {a.doc_url && a.estado !== 'publicado' && (
+        <a className="text-xs text-[#c2603f] underline" href={a.doc_url} target="_blank" rel="noreferrer">
+          Leer borrador
+        </a>
+      )}
+      {a.url && a.estado === 'publicado' && (
+        <a className="text-xs text-emerald-700 underline" href={a.url} target="_blank" rel="noreferrer">
+          Ver publicado
+        </a>
+      )}
+      {esAdmin && marcar && (
+        <div className="flex flex-wrap gap-x-2 text-xs">
+          {a.estado === 'borrador' && (
+            <button className="font-medium text-emerald-700 hover:underline" onClick={() => marcar(a.n, { estado: 'aprobado' })}>
+              Aprobar
+            </button>
+          )}
+          {a.estado !== 'publicado' && a.estado !== 'descartado' && (
+            <button className="text-stone-500 hover:underline" onClick={() => marcar(a.n, { estado: 'descartado' })}>
+              Descartar
+            </button>
+          )}
+          {a.estado !== 'publicado' && a.estado !== 'descartado' && (
+            <button className="text-stone-500 hover:underline" onClick={publicar}>
+              Ya lo subí
+            </button>
+          )}
+          {(a.estado === 'descartado' || a.estado === 'aprobado') && (
+            <button className="text-stone-500 hover:underline" onClick={() => marcar(a.n, { estado: a.doc_url ? 'borrador' : 'por_escribir' })}>
+              Regresar
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

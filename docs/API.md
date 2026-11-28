@@ -297,6 +297,20 @@ with it is charged to their DataForSEO account and doesn't count in the admin's 
 key (they already paid the ×1), $0 if the client is marked "incluido". Both multipliers are in
 Ajustes. Credits are in USD, loaded by hand in Clientes for now.
 
+### The plan's articles: nothing goes live without approval
+
+Each article of a `plan` report has a state: `por_escribir` → `borrador` (the agent wrote it and left the
+doc link) → `aprobado` (Gabriel, in the dashboard) → `publicado`, or `descartado`. The agent can never
+approve, and can only mark `publicado` what was approved (409 otherwise). Gabriel can also mark one
+`publicado` when he uploaded it by hand.
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/seo/plan` | The site's latest plan: `{ reporte_id, titulo, fecha, siguiente, articulos }`. `siguiente` is the first `aprobado` (publish it) or, if none, the first `por_escribir` that is not a video (write it). Each article carries its plan fields plus `estado`, `doc_url`, `url`. |
+| `GET /api/v1/seo/reportes/:id/articulos` | The same list for one plan. |
+| `POST /api/v1/seo/reportes/:id/articulos/:n` `{"estado":"borrador","doc_url":"https://…"}` | The agent leaves a draft for review; `doc_url` is required. Header `x-quien` names the agent. |
+| `POST /api/v1/seo/reportes/:id/articulos/:n` `{"estado":"publicado","url":"https://…"}` | Only if it is `aprobado`. |
+
 `GET /api/v1/seo/reporte-todos?dias=7` returns the weekly SEO summary of **every** site (clicks and
 impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the
 Monday report. Only the key of one of the admin's own sites can read it; a client site's key gets 403.

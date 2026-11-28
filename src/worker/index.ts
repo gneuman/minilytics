@@ -21,6 +21,7 @@ import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
+import { articulosDelPlan, marcarArticulo, siguienteArticulo } from './articulos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
@@ -99,6 +100,33 @@ app.get('/api/v1/seo/reportes', async (c) => c.json(await listarReportes(c.env, 
 app.get('/api/v1/seo/reportes/:rid', async (c) => {
   const r = await leerReporte(c.env, c.get('site').id, c.req.param('rid') ?? '');
   return r ? c.json(r) : c.json({ error: 'No existe ese reporte' }, 404);
+});
+// The plan's articles and their state. The agent leaves a «borrador» with its doc link and may only
+// mark «publicado» what Gabriel approved here (src/worker/articulos.ts).
+app.get('/api/v1/seo/plan', async (c) => {
+  const site = c.get('site');
+  const plan = (await listarReportes(c.env, site.id)).find((r) => r.tipo === 'plan');
+  if (!plan) return c.json({ error: 'Este sitio todavía no tiene plan' }, 404);
+  const articulos = (await articulosDelPlan(c.env, site.id, plan.id)) ?? [];
+  const siguiente = await siguienteArticulo(c.env, site.id, plan.id);
+  return c.json({ reporte_id: plan.id, titulo: plan.titulo, fecha: plan.fecha, siguiente, articulos });
+});
+app.get('/api/v1/seo/reportes/:rid/articulos', async (c) => {
+  try {
+    const a = await articulosDelPlan(c.env, c.get('site').id, c.req.param('rid') ?? '');
+    return a ? c.json(a) : c.json({ error: 'No existe ese reporte' }, 404);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.post('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const quien = (c.req.header('x-quien') || 'agente').slice(0, 40);
+    return c.json(await marcarArticulo(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), body, 'agente', quien));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 409);
+  }
 });
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
 // Agents (the worker and n8n): one key for every site. Nothing runs without Gabriel's approval:
@@ -632,6 +660,22 @@ app.get('/api/sites/:id/seo/reportes', async (c) => c.json(await listarReportes(
 app.get('/api/sites/:id/seo/reportes/:rid', async (c) => {
   const r = await leerReporte(c.env, c.get('site').id, c.req.param('rid') ?? '');
   return r ? c.json(r) : c.json({ error: 'No existe ese reporte' }, 404);
+});
+app.get('/api/sites/:id/seo/reportes/:rid/articulos', async (c) => {
+  try {
+    const a = await articulosDelPlan(c.env, c.get('site').id, c.req.param('rid') ?? '');
+    return a ? c.json(a) : c.json({ error: 'No existe ese reporte' }, 404);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.post('/api/sites/:id/seo/reportes/:rid/articulos/:n', requireAdmin, async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json(await marcarArticulo(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), body, 'admin', 'Gabriel'));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 409);
+  }
 });
 app.delete('/api/sites/:id/seo/reportes/:rid', requireAdmin, async (c) =>
   (await borrarReporte(c.env, c.get('site').id, c.req.param('rid') ?? '')) ? c.json({ ok: true }) : c.json({ error: 'No existe ese reporte' }, 404),
