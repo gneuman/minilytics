@@ -52,6 +52,21 @@ export async function gastoDelMes(env: Env) {
   };
 }
 
+/**
+ * The account's balance in USD, from DataForSEO's free endpoint (appendix/user_data costs nothing).
+ * null when it isn't configured; { error } when DataForSEO answers badly.
+ */
+export async function saldo(env: Env, fetcher = fetch): Promise<{ saldo: number; gastadoTotal: number | null } | { error: string } | null> {
+  if (!dfsConfigurado(env)) return null;
+  const res = await fetcher(API + 'appendix/user_data', {
+    headers: { Authorization: 'Basic ' + btoa(`${env.DATAFORSEO_LOGIN}:${env.DATAFORSEO_PASSWORD}`) },
+  });
+  const data: any = await res.json().catch(() => ({}));
+  const r = data?.tasks?.[0]?.result?.[0];
+  if (!res.ok || data?.status_code !== 20000 || !r) return { error: `DataForSEO: ${data?.tasks?.[0]?.status_message || data?.status_message || res.status}` };
+  return { saldo: Number(r.money?.balance) || 0, gastadoTotal: r.money?.total != null ? Number(r.money.total) : null };
+}
+
 async function log(env: Env, endpoint: string, cost: number, cached: boolean, quien: string | null) {
   await env.DB.prepare('INSERT INTO dataforseo_log (ts, endpoint, cost, cached, quien) VALUES (?, ?, ?, ?, ?)')
     .bind(Date.now(), endpoint, cost, cached ? 1 : 0, quien ? quien.slice(0, 40) : null)
