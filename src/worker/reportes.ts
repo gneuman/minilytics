@@ -85,6 +85,9 @@ function bloque(b: Raw): Raw | null {
       return limpio({
         tipo: 'articulos',
         ...base,
+        // The CTRs behind clicsMax / clicsEsperados, shown in the column headers (e.g. 0.112 = 11.2%).
+        ctrMax: num(b.ctrMax),
+        ctrEsperado: num(b.ctrEsperado),
         items: lista(b.items).map((i, n) =>
           limpio({
             n: num(i.n) ?? n + 1,
@@ -96,6 +99,9 @@ function bloque(b: Raw): Raw | null {
             herramienta: txt(i.herramienta, 120),
             semana: txt(i.semana, 40),
             iaArriba: i.iaArriba === true || undefined,
+            formato: uno(i.formato, ['articulo', 'video'] as const),
+            clicsMax: num(i.clicsMax),
+            clicsEsperados: num(i.clicsEsperados),
           }),
         ),
       });

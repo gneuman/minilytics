@@ -73,5 +73,22 @@ describe('respuesta de IA arriba en Google', () => {
     );
     expect(s.iaArriba).toBe(true);
     expect(s.iaFuentes).toEqual(['uno.mx', 'dos.com']);
+    expect(s.hayVideos).toBe(false);
+  });
+
+  it('marca cuando Google muestra videos de YouTube', () => {
+    const s = leerSerp(
+      {
+        items: [
+          { type: 'video', items: [{ title: 'Cómo automatizar', url: 'https://www.youtube.com/watch?v=a' }] },
+          { type: 'organic', rank_group: 1, domain: 'www.youtube.com', url: 'https://www.youtube.com/watch?v=b', title: 'Otro' },
+          { type: 'organic', rank_group: 2, domain: 'tres.com', url: 'https://tres.com' },
+        ],
+      },
+      'como automatizar procesos',
+      10,
+    );
+    expect(s.hayVideos).toBe(true);
+    expect(s.videos.map((v) => v.url)).toEqual(['https://www.youtube.com/watch?v=a', 'https://www.youtube.com/watch?v=b']);
   });
 });

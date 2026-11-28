@@ -12,14 +12,15 @@ describe('reportes SEO', () => {
         { tipo: 'cifras', items: [{ etiqueta: 'Clics', valor: 338, detalle: '+12%', tono: 'bien', extra: 'x' }] },
         { tipo: 'script', texto: '<script>alert(1)</script>' },
         { tipo: 'tabla', columnas: ['Página', 'Clics'], filas: [['/a/', 5, 'sobra'], 'no-es-fila'] },
-        { tipo: 'articulos', items: [{ titulo: 'Cuánto cuesta automatizar', volumen: 320, dificultad: 12, herramienta: 'Calculadora' }] },
+        { tipo: 'articulos', ctrMax: 0.112, items: [{ titulo: 'Cuánto cuesta automatizar', volumen: 320, dificultad: 12, herramienta: 'Calculadora', formato: 'video', clicsMax: 36, clicsEsperados: 3 }] },
       ],
     });
     expect(r.titulo).toBe('El antes');
     expect(r.bloques.map((b) => b.tipo)).toEqual(['cifras', 'tabla', 'articulos']);
     expect(r.bloques[0].items[0]).toEqual({ etiqueta: 'Clics', valor: '338', detalle: '+12%', tono: 'bien' });
     expect(r.bloques[1].filas).toEqual([['/a/', 5]]);
-    expect(r.bloques[2].items[0]).toMatchObject({ n: 1, volumen: 320, dificultad: 12 });
+    expect(r.bloques[2].items[0]).toMatchObject({ n: 1, volumen: 320, dificultad: 12, formato: 'video', clicsMax: 36, clicsEsperados: 3 });
+    expect(r.bloques[2].ctrMax).toBe(0.112);
   });
 
   it('dice qué falta', () => {

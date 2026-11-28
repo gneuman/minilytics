@@ -290,6 +290,9 @@ export interface Serp {
   /** Google shows an AI Overview on top for this search, and the domains it cites. */
   iaArriba: boolean;
   iaFuentes: string[];
+  /** Google shows videos for this search (a video carousel or YouTube among the results). */
+  hayVideos: boolean;
+  videos: { titulo: string; url: string }[];
   deCache: boolean;
 }
 
@@ -318,8 +321,21 @@ export function leerSerp(r: any, keyword: string, depth: number, fecha = new Dat
           .filter(Boolean),
       ),
     ].slice(0, 10),
+    ...videosDe(items),
     deCache: false,
   };
+}
+
+/** Videos Google shows for a search: its video carousel plus YouTube links among the organic results. */
+function videosDe(items: any[]) {
+  const videos = [
+    ...items.filter((i) => i.type === 'video').flatMap((i) => i.items ?? []),
+    ...items.filter((i) => i.type === 'organic' && /(^|\.)youtube\.com$/.test(String(i.domain || ''))),
+  ]
+    .map((v: any) => ({ titulo: String(v.title || ''), url: String(v.url || '') }))
+    .filter((v) => v.url)
+    .slice(0, 6);
+  return { hayVideos: videos.length > 0, videos };
 }
 
 const claveSerp = (k: string, depth: number) => `dfs:serp:${MEXICO}:${depth}:${k}`;

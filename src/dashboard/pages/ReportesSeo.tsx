@@ -261,7 +261,10 @@ function BloqueVista({ b }: { b: Bloque }) {
           </div>
         </section>
       );
-    case 'articulos':
+    case 'articulos': {
+      const conClics = b.items.some((it: any) => it.clicsMax != null || it.clicsEsperados != null);
+      const suma = (k: string) => b.items.reduce((t: number, it: any) => t + (typeof it[k] === 'number' ? it[k] : 0), 0);
+      const pct = (x: unknown) => (typeof x === 'number' ? ` (${(x * 100).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%)` : '');
       return (
         <section className="space-y-3">
           <Encabezado b={b} />
@@ -274,6 +277,8 @@ function BloqueVista({ b }: { b: Bloque }) {
                   <th className="px-3 py-2.5 font-medium">Ángulo</th>
                   <th className="px-3 py-2.5 text-right font-medium">Búsquedas al mes</th>
                   <th className="px-3 py-2.5 text-right font-medium">Dificultad</th>
+                  {conClics && <th className="px-3 py-2.5 text-right font-medium">Clics al mes si queda top 3{pct(b.ctrMax)}</th>}
+                  {conClics && <th className="px-3 py-2.5 text-right font-medium">Clics al mes con tu CTR{pct(b.ctrEsperado)}</th>}
                   <th className="px-3 py-2.5 font-medium">Lleva a</th>
                   <th className="px-3 py-2.5 font-medium">Cuándo</th>
                 </tr>
@@ -283,7 +288,10 @@ function BloqueVista({ b }: { b: Bloque }) {
                   <tr key={i} className="border-b border-stone-50 align-top last:border-0">
                     <td className="px-3 py-2.5 tabular-nums text-stone-400">{it.n}</td>
                     <td className="min-w-[16rem] px-3 py-2.5">
-                      <div className="font-medium">{it.titulo}</div>
+                      <div className="font-medium">
+                        {it.formato === 'video' && <span className="mr-1.5 rounded bg-red-50 px-1.5 py-0.5 align-middle text-[11px] font-semibold text-red-700">Video</span>}
+                        {it.titulo}
+                      </div>
                       {it.busqueda && (
                         <div className="text-xs text-stone-500">
                           «{it.busqueda}»{it.iaArriba && ' · Google responde con IA arriba'}
@@ -293,16 +301,33 @@ function BloqueVista({ b }: { b: Bloque }) {
                     <td className="whitespace-nowrap px-3 py-2.5 text-stone-600">{it.angulo}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{it.volumen != null ? n(it.volumen) : '—'}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{it.dificultad != null ? it.dificultad : '—'}</td>
+                    {conClics && <td className="px-3 py-2.5 text-right tabular-nums">{it.clicsMax != null ? n(it.clicsMax) : '—'}</td>}
+                    {conClics && <td className="px-3 py-2.5 text-right tabular-nums">{it.clicsEsperados != null ? n(it.clicsEsperados) : '—'}</td>}
                     <td className="whitespace-nowrap px-3 py-2.5">{it.herramienta}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-stone-500">{it.semana}</td>
                   </tr>
                 ))}
               </tbody>
+              {conClics && (
+                <tfoot>
+                  <tr className="border-t border-stone-200 font-semibold">
+                    <td className="px-3 py-2.5" colSpan={3}>
+                      Si se hacen los {b.items.length}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{n(suma('volumen'))}</td>
+                    <td />
+                    <td className="px-3 py-2.5 text-right tabular-nums">{n(suma('clicsMax'))}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{n(suma('clicsEsperados'))}</td>
+                    <td colSpan={2} />
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
           <Pie b={b} />
         </section>
       );
+    }
     case 'objetivo':
       return (
         <section className="space-y-2 rounded-xl bg-emerald-50/70 p-5">
