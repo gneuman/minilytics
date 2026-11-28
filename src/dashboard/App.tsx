@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './lib/api';
 import { YoContext, type Yo } from './lib/yo';
+import { Agentes } from './pages/Agentes';
 import { Atribuir } from './pages/Atribuir';
 import { Clientes } from './pages/Clientes';
 import { Referidor } from './pages/Referidor';
@@ -60,6 +61,7 @@ export function App() {
 
 function Rutas({ path, admin }: { path: string; admin: boolean }) {
   if (admin && /^\/clientes\/?$/.test(path)) return <Clientes />;
+  if (admin && /^\/agentes\/?$/.test(path)) return <Agentes />;
 
   // Settings and attribution are for the admin; a client reading a link to them lands on the dashboard.
   const settings = /^\/site\/([\w-]+)\/settings\/?$/.exec(path);

@@ -300,3 +300,23 @@ Ajustes. Credits are in USD, loaded by hand in Clientes for now.
 `GET /api/v1/seo/reporte-todos?dias=7` returns the weekly SEO summary of **every** site (clicks and
 impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the
 Monday report. Only the key of one of the admin's own sites can read it; a client site's key gets 403.
+
+---
+
+## Agents (`/api/v1/agentes/*`)
+
+The same monthly work (SEO plan, backlinks…) for every site. **Nothing runs by itself:** each month
+a job is proposed per site and active agent («propuesto»), Gabriel approves or discards it in
+**Agentes** (dashboard, `/agentes`), and the worker only takes «aprobado» jobs.
+
+One **agents key** (`mla_…`, generated once in Agentes; only its hash is stored) works for every
+site: send `Authorization: Bearer mla_…` plus `x-sitio: <site id>` and every `/api/v1/seo/*`,
+`/api/v1/read/*` and `/api/v1/summary` route acts on that site (on a client's site, research charges
+the client's credits as usual).
+
+| Endpoint (agents key) | What it does |
+|---|---|
+| `POST /api/v1/agentes/proponer` | Creates this month's jobs, «propuesto», one per site × active agent (once per month). Approves nothing. For the monthly n8n flow. |
+| `GET /api/v1/agentes/trabajos?estado=aprobado` | The jobs the worker may run: site, agent, skill, cap (`costo_estimado`). |
+| `GET /api/v1/agentes/sitios/:id` | The site's file (ideal client, offer, topics, competitors) and its agents with their caps. |
+| `POST /api/v1/agentes/trabajos/:id` `{"estado":"corriendo"}` then `{"estado":"listo","costo_real":0.25,"costo_agente":1.4,"reporte_id":"…","nota":"…"}` | Progress: aprobado → corriendo → listo \| error. `costo_real` is the DataForSEO spend of the run, `costo_agente` what the agent's run cost. They feed «Lo que cuesta cada sitio». |
