@@ -31,6 +31,23 @@ const AUTH_DAYS = 30;
 const MAX_FAILURES = 10;
 const LOCKOUT_MS = 15 * 60_000;
 
+// Blindaje básico para todo lo que responde el Worker (API y páginas de la app). Los archivos
+// estáticos reciben los mismos encabezados desde public/_headers. El script de rastreo y su
+// endpoint siguen embebibles en los sitios de los clientes.
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (c.req.path.startsWith('/api/')) {
+    // Estadísticas, ajustes y secretos nunca deben quedar en una caché compartida o del navegador.
+    if (c.req.path !== '/api/event' && !c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
+  } else {
+    // El dashboard no puede ser enmarcado por otro sitio (clickjacking).
+    c.header('X-Frame-Options', 'DENY');
+    c.header('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+  }
+});
+
 // ---------- public: tracking, webhooks, server-side API
 
 app.use('/api/event', cors({ origin: '*', allowMethods: ['POST', 'OPTIONS'], maxAge: 86400 }));
@@ -202,12 +219,16 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'Set ADMIN_PASSWORD and SESSION_SECRET (see README).' }, 500);
   }
   // Lock an IP out after too many wrong passwords, so a public dashboard can't be brute-forced.
+  // El intento se registra y se cuenta en un solo batch atómico ANTES de verificar la contraseña:
+  // verificar primero y registrar después dejaría pasar una ráfaga de intentos en paralelo bajo el límite.
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
   const now = Date.now();
-  const recent = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE ip = ? AND ts > ?')
-    .bind(ip, now - LOCKOUT_MS)
-    .first<{ n: number }>();
-  if ((recent?.n ?? 0) >= MAX_FAILURES) {
+  const [, , attempts] = await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM login_failures WHERE ts < ?').bind(now - LOCKOUT_MS),
+    c.env.DB.prepare('INSERT INTO login_failures (ip, ts) VALUES (?, ?)').bind(ip, now),
+    c.env.DB.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE ip = ? AND ts > ?').bind(ip, now - LOCKOUT_MS),
+  ]);
+  if (((attempts.results[0] as { n: number } | undefined)?.n ?? 0) > MAX_FAILURES) {
     return c.json({ error: 'Too many wrong attempts. Try again in 15 minutes.' }, 429);
   }
   const { password, email } = await c.req.json<{ password?: string; email?: string }>().catch(() => ({ password: undefined, email: undefined }));
@@ -224,10 +245,7 @@ app.post('/api/auth/login', async (c) => {
     who = 'admin';
   }
   if (!who) {
-    await c.env.DB.batch([
-      c.env.DB.prepare('INSERT INTO login_failures (ip, ts) VALUES (?, ?)').bind(ip, now),
-      c.env.DB.prepare('DELETE FROM login_failures WHERE ts < ?').bind(now - LOCKOUT_MS),
-    ]);
+    // El intento ya quedó contado arriba (batch atómico); aquí solo frenamos y respondemos.
     await new Promise((r) => setTimeout(r, 500));
     return c.json({ error: correo ? 'Correo o contraseña incorrectos' : 'Wrong password' }, 401);
   }
@@ -600,7 +618,8 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
 app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
-    ['events', 'sessions', 'visitors', 'payments', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers'].map((t) =>
+    // Todo lo guardado del sitio, para que borrarlo elimine de verdad los datos de sus visitantes.
+    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );

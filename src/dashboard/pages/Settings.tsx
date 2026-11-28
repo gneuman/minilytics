@@ -262,6 +262,7 @@ const session = await stripe.checkout.sessions.create({
   metadata: {
     ml_visitor_id: jar.get('ml_vid')?.value ?? '',
     ml_session_id: jar.get('ml_sid')?.value ?? '',
+    ml_site_id: '${site.id}', // solo si una cuenta de Stripe vende para varios sitios
   },
 });`}</Code>
             </div>

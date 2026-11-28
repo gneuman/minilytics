@@ -1,3 +1,11 @@
+# Cada archivo estático. El dashboard no puede ser enmarcado por otros sitios (clickjacking); nada se adivina por MIME.
+# Sin restricciones de script/estilo aquí: la app usa un script de tema inline, tiles de mapa y avatares de Google.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+
 /js/script.js
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=3600

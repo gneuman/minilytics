@@ -326,9 +326,39 @@ function stripeContext(obj: Record<string, any>) {
     visitorId: pickMeta(meta, ['ml_visitor_id', 'visitor_id', 'minilytics_visitor_id']) ?? str(obj.client_reference_id),
     sessionId: pickMeta(meta, ['ml_session_id', 'session_id', 'minilytics_session_id']),
     customerId: str(obj.customer),
+    taggedSite: pickMeta(meta, ['ml_site_id']),
     email: str(obj.receipt_email)?.toLowerCase() ?? str(billing.email)?.toLowerCase() ?? str(details.email)?.toLowerCase() ?? null,
     name: str(billing.name) ?? str(details.name) ?? null,
   };
+}
+
+/**
+ * Una sola cuenta de Stripe puede alimentar varios sitios, y Stripe manda cada evento a todos los
+ * endpoints. Sin esto, un pago cae en el sitio cuyo webhook llegue primero. Un pago es de otro sitio
+ * cuando su checkout trae la etiqueta de ese sitio (metadata ml_site_id), cuando el id de visitante del
+ * comprador solo se ha visto en otros sitios, o (renovaciones, que no traen visitante) cuando el cliente
+ * solo ha pagado en otros sitios. Sin evidencia en ningún sentido, se registra, como antes.
+ */
+export async function stripePaymentIsElsewhere(
+  db: D1Database,
+  site: Site,
+  p: { taggedSite?: string | null; visitorId?: string | null; customerId?: string | null },
+): Promise<boolean> {
+  if (p.taggedSite) return p.taggedSite !== site.id;
+  if (p.visitorId) {
+    const r = await db.prepare('SELECT site_id FROM visitors WHERE id = ? LIMIT 20').bind(p.visitorId).all<{ site_id: string }>();
+    const sites = r.results.map((x) => x.site_id);
+    if (sites.length) return !sites.includes(site.id);
+  }
+  if (p.customerId) {
+    const r = await db
+      .prepare("SELECT DISTINCT site_id FROM payments WHERE provider = 'stripe' AND customer_id = ? LIMIT 20")
+      .bind(p.customerId)
+      .all<{ site_id: string }>();
+    const sites = r.results.map((x) => x.site_id);
+    if (sites.length) return !sites.includes(site.id);
+  }
+  return false;
 }
 
 /**
@@ -388,6 +418,10 @@ export async function handleStripeWebhook(c: Context<AppEnv>) {
     }
   } else if (type === 'payment_intent.succeeded') {
     const minor = stripeToMinor(Number(obj.amount_received ?? obj.amount ?? 0) || 0, String(obj.currency ?? site.currency).toUpperCase());
+    // Una cuenta de Stripe que vende para varios sitios: salta el pago si claramente no es de este sitio.
+    if (await stripePaymentIsElsewhere(c.env.DB, site, { taggedSite: ctx.taggedSite, visitorId: ctx.visitorId, customerId: ctx.customerId })) {
+      return c.json({ ok: true, ignored: "not this site's payment" });
+    }
     // A zero-value intent (e.g. a free trial starting) is not a paying customer.
     if (minor > 0) {
       await recordPayment(c.env.DB, site, {
