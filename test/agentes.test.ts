@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, nuevaLlaveAgentes, proponer, trabajos } from '../src/worker/agentes';
+import { agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, marcarHecho, nuevaLlaveAgentes, proponer, trabajos } from '../src/worker/agentes';
 import { moverCreditos, saldoCreditos } from '../src/worker/creditos';
 import { d1 } from './d1';
 
@@ -107,5 +107,18 @@ describe('agentes por sitio', () => {
     const [t] = await trabajos(e, { estado: 'propuesto' });
     expect(t.precio_usd).toBe(0);
     await decidir(e, t.id, true);
+  });
+
+  it('un trabajo hecho a mano se cierra ligado al último plan del sitio', async () => {
+    const e = env();
+    await sitio(e, 'a');
+    await configurarAgente(e, 'a', 'estrategia-seo', true);
+    await proponer(e, '2026-11');
+    await e.DB.prepare("INSERT INTO seo_reportes (id, site_id, tipo, titulo, fecha, datos, creado) VALUES ('p1', 'a', 'plan', 'Plan', '2026-11-28', '{}', 1)").run();
+    const [t] = await trabajos(e, { estado: 'propuesto' });
+    await marcarHecho(e, t.id, { costo_real: 0.2535 });
+    const [l] = await trabajos(e, { estado: 'listo' });
+    expect(l).toMatchObject({ id: t.id, reporte_id: 'p1', costo_real: 0.2535, nota: 'Hecho a mano' });
+    await expect(marcarHecho(e, t.id, {})).rejects.toThrow(/ya está listo/);
   });
 });

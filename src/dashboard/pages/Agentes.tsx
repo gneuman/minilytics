@@ -139,6 +139,18 @@ export function Agentes() {
               <button className="btn text-xs" onClick={() => hacer(() => api(`/api/agentes/trabajos/${t.id}/decidir`, { method: 'POST', json: { aprobar: false } }))}>
                 Descartar
               </button>
+              <button
+                className="text-xs text-stone-500 underline"
+                title="Si ya lo hiciste por fuera: lo marca como listo y lo liga al último plan del sitio"
+                onClick={() => {
+                  const c = window.prompt('¿Cuánto costó en DataForSEO (USD)? Déjalo vacío si no sabes.', '');
+                  if (c === null) return;
+                  const costo = c.trim() ? Number(c.replace(',', '.')) : undefined;
+                  hacer(() => api(`/api/agentes/trabajos/${t.id}/hecho`, { method: 'POST', json: { costo_real: costo } }), 'Marcado como listo.');
+                }}
+              >
+                Ya está hecho
+              </button>
             </div>
           ))}
           {data && !porAprobar.length && <div className="p-5 text-sm text-stone-500">No hay nada por aprobar.</div>}

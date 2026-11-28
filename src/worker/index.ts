@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import { handleEvent } from './collect';
 import { forgetSite, getSite, requireApiKey, type AppEnv, type Site, type Who } from './env';
-import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, mesDe, nuevaLlaveAgentes, proponer, trabajos } from './agentes';
+import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, marcarHecho, mesDe, nuevaLlaveAgentes, proponer, trabajos } from './agentes';
 import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
@@ -408,6 +408,14 @@ app.post('/api/agentes/trabajos/:id/decidir', async (c) => {
   const b = await c.req.json<{ aprobar?: boolean }>().catch(() => ({}) as { aprobar?: boolean });
   try {
     await decidir(c.env, c.req.param('id') ?? '', b.aprobar === true);
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.post('/api/agentes/trabajos/:id/hecho', async (c) => {
+  try {
+    await marcarHecho(c.env, c.req.param('id') ?? '', await c.req.json().catch(() => ({})));
     return c.json({ ok: true });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 400);

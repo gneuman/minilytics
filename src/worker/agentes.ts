@@ -237,3 +237,24 @@ export async function costos(env: Env, meses = 6) {
     return { ...x, agenteNombre: agente(x.agente)?.nombre ?? x.agente, total, margen: r4(x.cobrado - total) };
   });
 }
+
+/**
+ * A job done outside the worker (by hand, in a session): approve it if needed and close it as «listo»,
+ * linked to the site's newest report of that month unless another is given. Charges the client like
+ * a normal run.
+ */
+export async function marcarHecho(env: Env, id: string, b: any) {
+  const t = await env.DB.prepare('SELECT * FROM trabajos WHERE id = ?').bind(id).first<Trabajo>();
+  if (!t) throw new Error('No existe ese trabajo');
+  if (t.estado === 'listo') throw new Error('Ese trabajo ya está listo');
+  if (t.estado === 'descartado') throw new Error('Ese trabajo está descartado');
+  let reporte = txt(b?.reporte_id, 40);
+  if (!reporte) {
+    const r = await env.DB.prepare("SELECT id FROM seo_reportes WHERE site_id = ? AND tipo = 'plan' ORDER BY creado DESC LIMIT 1").bind(t.site_id).first<{ id: string }>();
+    reporte = r?.id ?? null;
+  }
+  if (t.estado === 'propuesto') await decidir(env, id, true);
+  if (t.estado === 'propuesto' || t.estado === 'aprobado') await avanzar(env, id, { estado: 'corriendo' });
+  await avanzar(env, id, { estado: 'listo', costo_real: b?.costo_real, costo_agente: b?.costo_agente, reporte_id: reporte, nota: txt(b?.nota, 1000) ?? 'Hecho a mano' });
+}
+
