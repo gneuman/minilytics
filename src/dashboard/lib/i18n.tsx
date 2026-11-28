@@ -51,6 +51,8 @@ const en: Dict = {
   'toolbar.prevPeriod': 'Previous period',
   'toolbar.nextPeriod': 'Next period',
   'toolbar.refresh': 'Refresh',
+  'toolbar.live': 'Live',
+  'toolbar.liveMap': 'Live map (M)',
   'toolbar.language': 'Language',
 
   // Metrics
@@ -159,6 +161,8 @@ const en: Dict = {
 
   // Overview
   'overview.online': 'Online',
+  'overview.viewOnMap': 'View on map →',
+  'overview.openLiveMap': 'Open the live map (M)',
   'overview.showHide': 'Show/hide on chart',
   'overview.revenuePerVisitor': 'Revenue/visitor',
 
@@ -512,6 +516,8 @@ const es: Dict = {
   'toolbar.prevPeriod': 'Periodo anterior',
   'toolbar.nextPeriod': 'Periodo siguiente',
   'toolbar.refresh': 'Actualizar',
+  'toolbar.live': 'En vivo',
+  'toolbar.liveMap': 'Mapa en vivo (M)',
   'toolbar.language': 'Idioma',
 
   // Metrics
@@ -620,6 +626,8 @@ const es: Dict = {
 
   // Overview
   'overview.online': 'En línea',
+  'overview.viewOnMap': 'Ver en el mapa →',
+  'overview.openLiveMap': 'Abrir el mapa en vivo (M)',
   'overview.showHide': 'Mostrar/ocultar en la gráfica',
   'overview.revenuePerVisitor': 'Ingreso/visitante',
 

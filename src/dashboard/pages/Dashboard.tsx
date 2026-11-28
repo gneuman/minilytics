@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { navigate } from '../App';
 import { AtribucionPanel } from '../components/AtribucionPanel';
 import { BotAnalytics } from '../components/BotAnalytics';
@@ -17,6 +17,9 @@ import { useT } from '../lib/i18n';
 import { useApi } from '../lib/useApi';
 import { useQueryState } from '../lib/useQueryState';
 import { useEsAdmin } from '../lib/yo';
+
+// El globo carga una librería de mapa, así que solo se descarga al abrirlo.
+const LiveView = lazy(() => import('../components/LiveView'));
 
 const FILTER_LABELS: Record<string, { tKey: string; dim: string }> = {
   channel: { tKey: 'dashboard.filter.channel', dim: 'channel' },
@@ -47,6 +50,17 @@ export function Dashboard({ siteId }: { siteId: string }) {
   // undefined = closed, null = every sale of the period, string = one chart bucket.
   const [ventasDe, setVentasDe] = useState<string | null | undefined>(undefined);
   const [ventasCambiaron, setVentasCambiaron] = useState(false);
+  const [live, setLive] = useState(() => new URLSearchParams(window.location.search).get('live') === '1');
+
+  // "M" abre el mapa en vivo, como DataFast.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(el.tagName)) setLive(true);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
   const { data: sites } = useApi<Site[]>('/api/sites');
   const site = sites?.find((s) => s.id === siteId);
   const { data: overview, loading } = useApi<Overview>(site ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
@@ -86,7 +100,7 @@ export function Dashboard({ siteId }: { siteId: string }) {
   return (
     <DashContext.Provider value={dash}>
       <div className="mx-auto max-w-[1480px] px-3 py-6 sm:px-6 lg:py-10">
-        <Toolbar site={site} q={q} update={update} overview={overview} onRefresh={() => setReloadKey((k) => k + 1)} loading={loading} />
+        <Toolbar site={site} q={q} update={update} overview={overview} onRefresh={() => setReloadKey((k) => k + 1)} onLive={() => setLive(true)} loading={loading} />
 
         {Object.keys(q.filters).length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -106,7 +120,7 @@ export function Dashboard({ siteId }: { siteId: string }) {
         )}
 
         <div className="mt-5">
-          <OverviewCard data={overview} onBucketClick={esAdmin ? (b) => setVentasDe(b) : undefined} />
+          <OverviewCard data={overview} onBucketClick={esAdmin ? (b) => setVentasDe(b) : undefined} onLive={() => setLive(true)} />
         </div>
 
         <div className="mt-5">
@@ -184,6 +198,11 @@ export function Dashboard({ siteId }: { siteId: string }) {
           }
         }}
       />
+      {live && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-[#070b1a]" />}>
+          <LiveView onClose={() => setLive(false)} />
+        </Suspense>
+      )}
       <VisitorModal key={visitor ?? 'none'} visitorId={visitor} onClose={() => setVisitor(null)} />
     </DashContext.Provider>
   );

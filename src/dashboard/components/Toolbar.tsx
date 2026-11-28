@@ -75,6 +75,7 @@ export function Toolbar({
   update,
   overview,
   onRefresh,
+  onLive,
   loading,
 }: {
   site: Site;
@@ -82,6 +83,7 @@ export function Toolbar({
   update: (p: Partial<Query>) => void;
   overview: Overview | null;
   onRefresh: () => void;
+  onLive?: () => void;
   loading: boolean;
 }) {
   const { t, lang, setLang } = useI18n();
@@ -214,6 +216,12 @@ export function Toolbar({
           ))
         }
       </Dropdown>
+
+      {onLive && (
+        <button className="btn h-11 px-4 text-base" onClick={onLive} title={t('toolbar.liveMap')}>
+          <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" /> {t('toolbar.live')}
+        </button>
+      )}
 
       <button className="btn h-11 w-11 px-0" onClick={onRefresh} aria-label={t('toolbar.refresh')}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={loading ? 'animate-spin' : ''}>
