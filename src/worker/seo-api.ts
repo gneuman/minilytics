@@ -10,6 +10,8 @@ import { DfsError, gastoDelMes, saldo, serp, volumen } from './lib/dataforseo';
 import { resolveRange } from './lib/time';
 import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
 import { posiciones, recogerTodo } from './rankings';
+import { estimar, investigacionGuardada, investigar, normalizar } from './lib/investigar';
+import { moverCreditos, precioPara } from './creditos';
 
 const quien = (c: Context<AppEnv>) => (c.req.header('x-quien') || c.req.query('quien') || 'api').slice(0, 40);
 
@@ -63,6 +65,43 @@ export async function seoVolumen(c: Context<AppEnv>) {
     await alDia(c);
     const r = await volumen(c.env, kws, { quien: quien(c) });
     return c.json(r, r.pendientes.length ? 202 : 200);
+  } catch (e) {
+    return fallo(c, e);
+  }
+}
+
+/**
+ * Keyword research for a content plan (ideas + competitors' searches). Two steps, never by surprise:
+ * without `aprobar` it answers the maximum cost and what the client would pay; with `aprobar: true`
+ * it runs (DataForSEO Labs, live: it has no queue), charges the client's credits if it applies,
+ * and saves it 30 days. The same request again comes from the cache, free.
+ */
+export async function seoInvestigar(c: Context<AppEnv>) {
+  const site = c.get('site');
+  const b = await c.req.json<any>().catch(() => ({}));
+  try {
+    const p = normalizar(b, site.domain);
+    const guardada = await investigacionGuardada(c.env, p);
+    if (guardada) return c.json({ estado: 'lista', ...guardada });
+    const est = estimar(p);
+    const precio = await precioPara(c.env, site.client_id ?? null, est.maximoUsd);
+    if (b?.aprobar !== true) {
+      return c.json({
+        estado: 'estimado',
+        peticion: p,
+        ...est,
+        cliente: site.client_id ? { precioMaximoUsd: precio.precio, multiplicador: precio.multiplicador, saldo: precio.saldo, alcanza: precio.alcanza } : null,
+        mensaje: 'No se ha gastado nada. Para correrla, manda lo mismo con "aprobar": true.',
+      });
+    }
+    if (site.client_id && !precio.alcanza) return c.json({ error: `Faltan créditos: cuesta hasta ${precio.precio} USD y tiene ${precio.saldo} USD` }, 402);
+    const owner = site.client_id ? (`client:${site.client_id}` as const) : 'admin';
+    const r = await investigar(c.env, p, { owner, quien: quien(c) });
+    if (site.client_id) {
+      const real = await precioPara(c.env, site.client_id, r.costoUsd);
+      if (real.precio > 0) await moverCreditos(c.env, site.client_id, -real.precio, `Investigación de palabras (${p.semillas.length} temas)`, `inv:${r.fecha}`);
+    }
+    return c.json({ estado: 'lista', ...r });
   } catch (e) {
     return fallo(c, e);
   }

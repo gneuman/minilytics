@@ -9,6 +9,8 @@
  *  - each answer is paid once: answers are cached in seo_cache (SERP 7 days, volume 30 days), and a
  *    search already waiting in the queue is not posted again;
  *  - spend is logged per call (dataforseo_log) and the admin's key is capped per month.
+ *  - the only exception is DataForSEO Labs (keyword ideas, a competitor's keywords): it has no queue,
+ *    so it goes live through `enVivo`, which checks the cap against the run's maximum cost first.
  */
 import type { Env } from '../env';
 import { cacheGet, cacheSet } from '../seo';
@@ -221,6 +223,44 @@ async function encolar(env: Env, endpoint: string, task: Record<string, unknown>
   return t.id as string;
 }
 
+/**
+ * Live call, only for endpoints without a standard queue (DataForSEO Labs). The caller passes the
+ * run's maximum cost: with the admin's key it's refused when it would go over the month's cap.
+ */
+export async function enVivo(
+  env: Env,
+  endpoint: string,
+  task: Record<string, unknown>,
+  p: { quien: string | null; owner: Owner; maximoUsd: number; fetcher?: typeof fetch },
+): Promise<{ resultado: any; costo: number }> {
+  const cred = await credenciales(env, p.owner);
+  if (!cred) throw new DfsError('DataForSEO no está configurado: pon la llave en Ajustes', 503);
+  if (cred.owner === 'admin') {
+    const { gasto } = await gastoDelMes(env);
+    const tope = await presupuesto(env);
+    if (gasto + p.maximoUsd > tope)
+      throw new DfsError(`Se pasaría del tope de DataForSEO del mes (${gasto.toFixed(2)} + hasta ${p.maximoUsd.toFixed(2)} de ${tope} USD). Súbelo en Ajustes.`, 429);
+  }
+  let res: Response;
+  try {
+    res = await (p.fetcher ?? fetch)(API + endpoint, {
+      method: 'POST',
+      headers: { Authorization: auth(cred), 'Content-Type': 'application/json' },
+      body: JSON.stringify([task]),
+    });
+  } catch (e) {
+    throw new DfsError(`No se pudo conectar con DataForSEO: ${(e as Error).message}`, 502);
+  }
+  const data: any = await res.json().catch(() => ({}));
+  const t = data?.tasks?.[0];
+  const costo = Number(t?.cost ?? data?.cost) || 0;
+  await log(env, endpoint, costo, false, p.quien, cred.owner);
+  if (!res.ok || data?.status_code !== 20000 || t?.status_code !== 20000) {
+    throw new DfsError(`DataForSEO: ${t?.status_message || data?.status_message || res.status}`, 502);
+  }
+  return { resultado: t.result?.[0] ?? null, costo };
+}
+
 async function enCola(env: Env, clave: string) {
   return env.DB.prepare("SELECT id, creada FROM dfs_tareas WHERE clave = ? AND estado = 'pendiente' ORDER BY creada DESC LIMIT 1")
     .bind(clave)
@@ -247,6 +287,9 @@ export interface Serp {
   fecha: string;
   organicos: { posicion: number; dominio: string; url: string; titulo: string }[];
   preguntas: string[];
+  /** Google shows an AI Overview on top for this search, and the domains it cites. */
+  iaArriba: boolean;
+  iaFuentes: string[];
   deCache: boolean;
 }
 
@@ -265,6 +308,16 @@ export function leerSerp(r: any, keyword: string, depth: number, fecha = new Dat
       .flatMap((i) => (i.items ?? []).map((q: any) => q.title))
       .filter(Boolean)
       .slice(0, 10),
+    iaArriba: items.some((i) => i.type === 'ai_overview'),
+    iaFuentes: [
+      ...new Set(
+        items
+          .filter((i) => i.type === 'ai_overview')
+          .flatMap((i) => [...(i.references ?? []), ...(i.items ?? []).flatMap((x: any) => x.references ?? [])])
+          .map((r: any) => String(r?.domain || '').replace(/^www\./, ''))
+          .filter(Boolean),
+      ),
+    ].slice(0, 10),
     deCache: false,
   };
 }

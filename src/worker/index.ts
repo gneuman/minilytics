@@ -15,7 +15,7 @@ import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
 import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
-import { seoDr, seoGasto, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
+import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos } from './creditos';
@@ -63,6 +63,7 @@ app.get('/api/v1/seo/dr', seoDr);
 app.get('/api/v1/seo/posiciones', seoPosiciones);
 app.get('/api/v1/seo/gasto', seoGasto);
 app.post('/api/v1/seo/recoger', seoRecoger);
+app.post('/api/v1/seo/investigar', seoInvestigar);
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
 // For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
 app.use('/api/v1/atribucion/*', requireApiKey);
