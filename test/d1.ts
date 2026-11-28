@@ -24,8 +24,8 @@ export function d1(): D1Database {
         return { results: db.prepare(sql).all(...(args as any[])) as T[] };
       },
       async run() {
-        db.prepare(sql).run(...(args as any[]));
-        return { success: true };
+        const r = db.prepare(sql).run(...(args as any[]));
+        return { success: true, meta: { changes: Number(r.changes) } };
       },
     };
     return stmt;

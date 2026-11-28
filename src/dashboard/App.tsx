@@ -4,6 +4,7 @@ import { YoContext, type Yo } from './lib/yo';
 import { Atribuir } from './pages/Atribuir';
 import { Clientes } from './pages/Clientes';
 import { Referidor } from './pages/Referidor';
+import { ReportesSeo } from './pages/ReportesSeo';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { Settings } from './pages/Settings';
@@ -65,6 +66,8 @@ function Rutas({ path, admin }: { path: string; admin: boolean }) {
   if (settings) return admin ? <Settings siteId={settings[1]} /> : <Dashboard siteId={settings[1]} />;
   const atribuir = /^\/site\/([\w-]+)\/atribuir\/?$/.exec(path);
   if (atribuir) return admin ? <Atribuir siteId={atribuir[1]} /> : <Dashboard siteId={atribuir[1]} />;
+  const reportes = /^\/site\/([\w-]+)\/seo\/reportes(?:\/([\w-]+))?\/?$/.exec(path);
+  if (reportes) return <ReportesSeo siteId={reportes[1]} reporteId={reportes[2]} />;
   const site = /^\/site\/([\w-]+)\/?$/.exec(path);
   if (site) return <Dashboard siteId={site[1]} />;
   return <Sites />;
