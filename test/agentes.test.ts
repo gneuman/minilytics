@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, nuevaLlaveAgentes, proponer, trabajos } from '../src/worker/agentes';
+import { moverCreditos, saldoCreditos } from '../src/worker/creditos';
 import { d1 } from './d1';
 
 function env() {
@@ -68,5 +69,43 @@ describe('agentes por sitio', () => {
     await sitio(e, 'a');
     await expect(configurarAgente(e, 'a', 'estrategia-seo', true, 50)).rejects.toThrow(/5 USD/);
     await expect(configurarAgente(e, 'a', 'otro', true)).rejects.toThrow(/No existe/);
+  });
+
+  it('al cliente se le cobra el precio del mes una sola vez, al terminar; a tus sitios no', async () => {
+    const e = env();
+    await sitio(e, 'mio');
+    await sitio(e, 'cli');
+    await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at) VALUES ('c1', 'Cliente', 'c@x.com', 'x', 0)").run();
+    await e.DB.prepare("UPDATE sites SET client_id = 'c1' WHERE id = 'cli'").run();
+    await configurarAgente(e, 'mio', 'estrategia-seo', true);
+    await configurarAgente(e, 'cli', 'estrategia-seo', true, 0.7, 10);
+    await proponer(e, '2026-12');
+    const ts = await trabajos(e, { estado: 'propuesto' });
+    const mio = ts.find((t) => t.site_id === 'mio')!;
+    const cli = ts.find((t) => t.site_id === 'cli')!;
+    expect(mio.precio_usd).toBe(0);
+    expect(cli.precio_usd).toBe(10);
+    // Without credits it can't be approved.
+    await expect(decidir(e, cli.id, true)).rejects.toThrow(/Faltan créditos/);
+    await moverCreditos(e, 'c1', 15, 'Recarga');
+    await decidir(e, cli.id, true);
+    await avanzar(e, cli.id, { estado: 'corriendo' });
+    expect(await saldoCreditos(e, 'c1')).toBe(15);
+    await avanzar(e, cli.id, { estado: 'listo', costo_real: 0.3, costo_agente: 1.2 });
+    expect(await saldoCreditos(e, 'c1')).toBe(5);
+    const c = (await costos(e)).find((x) => x.site_id === 'cli')!;
+    expect(c).toMatchObject({ cobrado: 10, total: 1.5, margen: 8.5 });
+  });
+
+  it('si el cliente lo tiene incluido, el trabajo no se cobra', async () => {
+    const e = env();
+    await sitio(e, 'cli');
+    await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at, seo_incluido) VALUES ('c1', 'Cliente', 'c@x.com', 'x', 0, 1)").run();
+    await e.DB.prepare("UPDATE sites SET client_id = 'c1' WHERE id = 'cli'").run();
+    await configurarAgente(e, 'cli', 'backlinks', true);
+    await proponer(e, '2026-12');
+    const [t] = await trabajos(e, { estado: 'propuesto' });
+    expect(t.precio_usd).toBe(0);
+    await decidir(e, t.id, true);
   });
 });

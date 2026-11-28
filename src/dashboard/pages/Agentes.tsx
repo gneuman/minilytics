@@ -11,6 +11,7 @@ interface AgenteSitio {
   que: string;
   activo: boolean;
   tope: number;
+  precio: number;
 }
 interface Ficha {
   icp: string | null;
@@ -38,6 +39,7 @@ interface Trabajo {
   costo_estimado: number | null;
   costo_real: number | null;
   costo_agente: number | null;
+  precio_usd: number | null;
   reporte_id: string | null;
   nota: string | null;
 }
@@ -51,6 +53,8 @@ interface Costo {
   claude: number;
   sin_costo_agente: number;
   total: number;
+  cobrado: number;
+  margen: number;
 }
 interface Datos {
   sitios: Sitio[];
@@ -132,7 +136,8 @@ export function Agentes() {
                   {t.agenteNombre} · {t.sitio}
                 </div>
                 <div className="text-xs text-stone-500">
-                  {t.mes} · hasta {usd(t.costo_estimado)} USD en DataForSEO
+                  {t.mes} · hasta {usd(t.costo_estimado)} USD en DataForSEO ·{' '}
+                  {t.precio_usd ? `se cobra ${usd(t.precio_usd)} USD de sus créditos al terminar` : 'sin cobro (sitio propio o incluido)'}
                 </div>
               </div>
               <button className="btn-dark text-xs" onClick={() => hacer(() => api(`/api/agentes/trabajos/${t.id}/decidir`, { method: 'POST', json: { aprobar: true } }))}>
@@ -202,7 +207,9 @@ export function Agentes() {
                 <th className="px-4 py-2.5 font-medium">Agente</th>
                 <th className="px-4 py-2.5 text-right font-medium">DataForSEO</th>
                 <th className="px-4 py-2.5 text-right font-medium">Agente (Claude)</th>
-                <th className="px-4 py-2.5 text-right font-medium">Total</th>
+                <th className="px-4 py-2.5 text-right font-medium">Costo total</th>
+                <th className="px-4 py-2.5 text-right font-medium">Cobrado</th>
+                <th className="px-4 py-2.5 text-right font-medium">Margen</th>
               </tr>
             </thead>
             <tbody>
@@ -213,12 +220,14 @@ export function Agentes() {
                   <td className="px-4 py-2.5">{x.agenteNombre}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{usd(x.dataforseo)}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{x.sin_costo_agente ? 'sin medir' : usd(x.claude)}</td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums">{usd(x.total)}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{usd(x.total)}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{usd(x.cobrado)}</td>
+                  <td className={`px-4 py-2.5 text-right font-medium tabular-nums ${x.margen < 0 ? 'text-red-600' : ''}`}>{x.cobrado ? usd(x.margen) : '—'}</td>
                 </tr>
               ))}
               {data && !data.costos.length && (
                 <tr>
-                  <td className="px-4 py-4 text-sm text-stone-500" colSpan={6}>
+                  <td className="px-4 py-4 text-sm text-stone-500" colSpan={8}>
                     Todavía no termina ningún trabajo.
                   </td>
                 </tr>
@@ -267,7 +276,7 @@ function SitioAgentes({ s, onChange, setMsg }: { s: Sitio; onChange: () => void;
   async function guardar() {
     setMsg('');
     try {
-      await api(`/api/agentes/sitios/${s.id}`, { method: 'PUT', json: { ficha: f, agentes: ag.map((a) => ({ id: a.id, activo: a.activo, tope: a.tope })) } });
+      await api(`/api/agentes/sitios/${s.id}`, { method: 'PUT', json: { ficha: f, agentes: ag.map((a) => ({ id: a.id, activo: a.activo, tope: a.tope, precio: a.precio })) } });
       setMsg(`Guardado: ${s.name}.`);
       onChange();
     } catch (e) {
@@ -298,7 +307,16 @@ function SitioAgentes({ s, onChange, setMsg }: { s: Sitio; onChange: () => void;
                     <span className="block text-xs text-stone-500">{a.que}</span>
                   </span>
                 </label>
-                <label className="flex items-center gap-1 text-xs text-stone-500">
+                <label className="flex items-center gap-1 text-xs text-stone-500" title="Lo que se le cobra al cliente al mes. En tus sitios o si lo tiene incluido no se cobra.">
+                  Precio USD/mes
+                  <input
+                    className="input w-20"
+                    inputMode="decimal"
+                    value={a.precio}
+                    onChange={(e) => setAg(ag.map((x, j) => (j === i ? { ...x, precio: Number(e.target.value) || 0 } : x)))}
+                  />
+                </label>
+                <label className="flex items-center gap-1 text-xs text-stone-500" title="Lo más que puede gastar en DataForSEO por corrida">
                   Tope USD
                   <input
                     className="input w-20"

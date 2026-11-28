@@ -397,7 +397,7 @@ app.put('/api/agentes/sitios/:sid', async (c) => {
   const b = await c.req.json<any>().catch(() => ({}));
   try {
     if (b.ficha) await guardarFicha(c.env, sid, b.ficha);
-    for (const a of Array.isArray(b.agentes) ? b.agentes : []) await configurarAgente(c.env, sid, String(a.id), !!a.activo, a.tope);
+    for (const a of Array.isArray(b.agentes) ? b.agentes : []) await configurarAgente(c.env, sid, String(a.id), !!a.activo, a.tope, a.precio);
     return c.json({ ok: true });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 400);

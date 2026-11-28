@@ -14,6 +14,7 @@ CREATE TABLE sitio_agentes (
   agente TEXT NOT NULL,     -- id del catálogo (src/worker/agentes.ts)
   activo INTEGER NOT NULL DEFAULT 1,
   tope_usd REAL NOT NULL,   -- lo más que puede gastar en DataForSEO por corrida
+  precio_usd REAL NOT NULL DEFAULT 10, -- lo que se le cobra al cliente al mes por este agente (0 en sitios propios o si lo tiene incluido)
   PRIMARY KEY (site_id, agente)
 );
 CREATE TABLE trabajos (
@@ -25,6 +26,8 @@ CREATE TABLE trabajos (
   costo_estimado REAL,      -- USD en DataForSEO, antes de correr
   costo_real REAL,          -- USD en DataForSEO, lo que de verdad gastó
   costo_agente REAL,        -- USD de la corrida del agente (Claude), si se conoce
+  precio_usd REAL,          -- lo que se le cobra al cliente por este trabajo (se fija al proponerlo)
+  cobrado INTEGER NOT NULL DEFAULT 0, -- 1 = ya se descontó de sus créditos
   reporte_id TEXT,
   nota TEXT,
   creado INTEGER NOT NULL,

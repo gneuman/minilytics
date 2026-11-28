@@ -11,6 +11,7 @@
 import type { Env } from './env';
 import { randomId } from './lib/crypto';
 import { ajuste, guardarAjuste } from './lib/dataforseo';
+import { moverCreditos, saldoCreditos } from './creditos';
 
 export interface Agente {
   id: string;
@@ -20,11 +21,13 @@ export interface Agente {
   que: string;
   /** Default cap per run, USD in DataForSEO. */
   tope: number;
+  /** Default monthly price for a client, USD (Gabriel, 2026-11-28: 10 USD al mes por servicio). */
+  precio: number;
 }
 
 export const AGENTES: Agente[] = [
-  { id: 'estrategia-seo', nombre: 'Plan SEO del mes', skill: 'estrategia-seo', que: 'Investiga qué busca el cliente ideal y deja el plan de 4 herramientas y 30 contenidos.', tope: 0.7 },
-  { id: 'backlinks', nombre: 'Backlinks del mes', skill: 'backlinks-mensual', que: 'Enlaces nuevos y perdidos, y los que tienen los competidores y el sitio no.', tope: 0.3 },
+  { id: 'estrategia-seo', nombre: 'Plan SEO del mes', skill: 'estrategia-seo', que: 'Investiga qué busca el cliente ideal y deja el plan de 4 herramientas y 30 contenidos.', tope: 0.7, precio: 10 },
+  { id: 'backlinks', nombre: 'Backlinks del mes', skill: 'backlinks-mensual', que: 'Enlaces nuevos y perdidos, y los que tienen los competidores y el sitio no.', tope: 0.3, precio: 10 },
 ];
 export const agente = (id: string) => AGENTES.find((a) => a.id === id) ?? null;
 
@@ -83,22 +86,37 @@ export async function guardarFicha(env: Env, siteId: string, b: any) {
 }
 
 export async function agentesDelSitio(env: Env, siteId: string) {
-  const r = await env.DB.prepare('SELECT agente, activo, tope_usd FROM sitio_agentes WHERE site_id = ?').bind(siteId).all<{ agente: string; activo: number; tope_usd: number }>();
+  const r = await env.DB.prepare('SELECT agente, activo, tope_usd, precio_usd FROM sitio_agentes WHERE site_id = ?')
+    .bind(siteId)
+    .all<{ agente: string; activo: number; tope_usd: number; precio_usd: number }>();
   const por = new Map(r.results.map((x) => [x.agente, x]));
-  return AGENTES.map((a) => ({ ...a, activo: !!por.get(a.id)?.activo, tope: por.get(a.id)?.tope_usd ?? a.tope }));
+  return AGENTES.map((a) => ({ ...a, activo: !!por.get(a.id)?.activo, tope: por.get(a.id)?.tope_usd ?? a.tope, precio: por.get(a.id)?.precio_usd ?? a.precio }));
 }
 
-export async function configurarAgente(env: Env, siteId: string, agenteId: string, activo: boolean, tope?: number) {
+export async function configurarAgente(env: Env, siteId: string, agenteId: string, activo: boolean, tope?: number, precio?: number) {
   const a = agente(agenteId);
   if (!a) throw new Error(`No existe el agente «${agenteId}»`);
   const t = usd(tope) ?? a.tope;
   if (t > 5) throw new Error('El tope por corrida es de máximo 5 USD');
+  const p = usd(precio) ?? a.precio;
+  if (p > 1000) throw new Error('El precio al mes es de máximo 1,000 USD');
   await env.DB.prepare(
-    `INSERT INTO sitio_agentes (site_id, agente, activo, tope_usd) VALUES (?, ?, ?, ?)
-     ON CONFLICT(site_id, agente) DO UPDATE SET activo = excluded.activo, tope_usd = excluded.tope_usd`,
+    `INSERT INTO sitio_agentes (site_id, agente, activo, tope_usd, precio_usd) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(site_id, agente) DO UPDATE SET activo = excluded.activo, tope_usd = excluded.tope_usd, precio_usd = excluded.precio_usd`,
   )
-    .bind(siteId, agenteId, activo ? 1 : 0, t)
+    .bind(siteId, agenteId, activo ? 1 : 0, t, p)
     .run();
+}
+
+/**
+ * What this job is charged to the client: the agent's monthly price on a client's site, 0 on an
+ * own site or when the client has SEO «incluido».
+ */
+async function precioDelTrabajo(env: Env, siteId: string, precio: number) {
+  const s = await env.DB.prepare('SELECT s.client_id, c.seo_incluido FROM sites s LEFT JOIN clients c ON c.id = s.client_id WHERE s.id = ?')
+    .bind(siteId)
+    .first<{ client_id: string | null; seo_incluido: number | null }>();
+  return { clientId: s?.client_id ?? null, precio: s?.client_id && !s.seo_incluido ? precio : 0 };
 }
 
 // ---------- jobs
@@ -112,6 +130,8 @@ export interface Trabajo {
   costo_estimado: number | null;
   costo_real: number | null;
   costo_agente: number | null;
+  precio_usd: number | null;
+  cobrado: number;
   reporte_id: string | null;
   nota: string | null;
   creado: number;
@@ -124,16 +144,18 @@ export interface Trabajo {
  * anything. Returns how many it created.
  */
 export async function proponer(env: Env, mes = mesDe()) {
-  const activos = await env.DB.prepare('SELECT sa.site_id, sa.agente, sa.tope_usd FROM sitio_agentes sa JOIN sites s ON s.id = sa.site_id WHERE sa.activo = 1').all<{
+  const activos = await env.DB.prepare('SELECT sa.site_id, sa.agente, sa.tope_usd, sa.precio_usd FROM sitio_agentes sa JOIN sites s ON s.id = sa.site_id WHERE sa.activo = 1').all<{
     site_id: string;
     agente: string;
     tope_usd: number;
+    precio_usd: number;
   }>();
   let creados = 0;
   for (const a of activos.results) {
     if (!agente(a.agente)) continue;
-    const r = await env.DB.prepare('INSERT OR IGNORE INTO trabajos (id, site_id, agente, mes, estado, costo_estimado, creado) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(randomId(8), a.site_id, a.agente, mes, 'propuesto', a.tope_usd, Date.now())
+    const { precio } = await precioDelTrabajo(env, a.site_id, a.precio_usd);
+    const r = await env.DB.prepare('INSERT OR IGNORE INTO trabajos (id, site_id, agente, mes, estado, costo_estimado, precio_usd, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(randomId(8), a.site_id, a.agente, mes, 'propuesto', a.tope_usd, precio, Date.now())
       .run();
     creados += r.meta?.changes ?? 0;
   }
@@ -157,6 +179,17 @@ export async function trabajos(env: Env, f: { estado?: string; mes?: string; sit
 
 /** Gabriel approves or discards a proposal. Only «propuesto» jobs can be decided. */
 export async function decidir(env: Env, id: string, aprobar: boolean) {
+  if (aprobar) {
+    // A client pays the job from their credits when it's done: they must cover it before it runs.
+    const t = await env.DB.prepare('SELECT t.precio_usd, s.client_id FROM trabajos t JOIN sites s ON s.id = t.site_id WHERE t.id = ?').bind(id).first<{
+      precio_usd: number | null;
+      client_id: string | null;
+    }>();
+    if (t?.client_id && (t.precio_usd ?? 0) > 0) {
+      const saldo = await saldoCreditos(env, t.client_id);
+      if (saldo < (t.precio_usd ?? 0)) throw new Error(`Faltan créditos: cuesta ${t.precio_usd} USD y el cliente tiene ${saldo} USD`);
+    }
+  }
   const r = await env.DB.prepare("UPDATE trabajos SET estado = ?, decidido = ? WHERE id = ? AND estado = 'propuesto'")
     .bind(aprobar ? 'aprobado' : 'descartado', Date.now(), id)
     .run();
@@ -176,6 +209,14 @@ export async function avanzar(env: Env, id: string, b: any) {
   )
     .bind(a, usd(b?.costo_real), usd(b?.costo_agente), txt(b?.reporte_id, 40), txt(b?.nota, 1000), a === 'corriendo' ? null : Date.now(), id)
     .run();
+  // Done: charge the month's price to the client's credits, once. An error is not charged.
+  if (a === 'listo' && !t.cobrado && (t.precio_usd ?? 0) > 0) {
+    const s = await env.DB.prepare('SELECT client_id FROM sites WHERE id = ?').bind(t.site_id).first<{ client_id: string | null }>();
+    if (s?.client_id) {
+      const marcado = await env.DB.prepare('UPDATE trabajos SET cobrado = 1 WHERE id = ? AND cobrado = 0').bind(id).run();
+      if (marcado.meta?.changes) await moverCreditos(env, s.client_id, -(t.precio_usd ?? 0), `${agente(t.agente)?.nombre ?? t.agente} · ${t.mes}`, `trabajo:${id}`);
+    }
+  }
 }
 
 /** Spend per site and agent, by month: DataForSEO + the agent's run, from the finished jobs. */
@@ -183,11 +224,16 @@ export async function costos(env: Env, meses = 6) {
   const r = await env.DB.prepare(
     `SELECT t.mes, t.site_id, s.name AS sitio, t.agente, COUNT(*) AS corridas,
             COALESCE(SUM(t.costo_real), 0) AS dataforseo, COALESCE(SUM(t.costo_agente), 0) AS claude,
-            SUM(CASE WHEN t.costo_agente IS NULL THEN 1 ELSE 0 END) AS sin_costo_agente
+            SUM(CASE WHEN t.costo_agente IS NULL THEN 1 ELSE 0 END) AS sin_costo_agente,
+            COALESCE(SUM(CASE WHEN t.cobrado = 1 THEN t.precio_usd ELSE 0 END), 0) AS cobrado
      FROM trabajos t JOIN sites s ON s.id = t.site_id
      WHERE t.estado = 'listo' AND t.mes >= ? GROUP BY t.mes, t.site_id, t.agente ORDER BY t.mes DESC, s.name`,
   )
     .bind(mesDe(Date.now() - meses * 31 * 86_400_000))
-    .all<{ mes: string; site_id: string; sitio: string; agente: string; corridas: number; dataforseo: number; claude: number; sin_costo_agente: number }>();
-  return r.results.map((x) => ({ ...x, agenteNombre: agente(x.agente)?.nombre ?? x.agente, total: Math.round((x.dataforseo + x.claude) * 10000) / 10000 }));
+    .all<{ mes: string; site_id: string; sitio: string; agente: string; corridas: number; dataforseo: number; claude: number; sin_costo_agente: number; cobrado: number }>();
+  const r4 = (n: number) => Math.round(n * 10000) / 10000;
+  return r.results.map((x) => {
+    const total = r4(x.dataforseo + x.claude);
+    return { ...x, agenteNombre: agente(x.agente)?.nombre ?? x.agente, total, margen: r4(x.cobrado - total) };
+  });
 }

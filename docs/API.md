@@ -319,4 +319,5 @@ the client's credits as usual).
 | `POST /api/v1/agentes/proponer` | Creates this month's jobs, «propuesto», one per site × active agent (once per month). Approves nothing. For the monthly n8n flow. |
 | `GET /api/v1/agentes/trabajos?estado=aprobado` | The jobs the worker may run: site, agent, skill, cap (`costo_estimado`). |
 | `GET /api/v1/agentes/sitios/:id` | The site's file (ideal client, offer, topics, competitors) and its agents with their caps. |
+| Price | Each agent on each site has a monthly price for the client (default **10 USD**, editable in Agentes; 0 on own sites or when the client has SEO «incluido»). Approving a client's job checks their credits cover it; when the job ends «listo», the price is taken from their credits once. Research done with the agents key doesn't charge the client per run on top. |
 | `POST /api/v1/agentes/trabajos/:id` `{"estado":"corriendo"}` then `{"estado":"listo","costo_real":0.25,"costo_agente":1.4,"reporte_id":"…","nota":"…"}` | Progress: aprobado → corriendo → listo \| error. `costo_real` is the DataForSEO spend of the run, `costo_agente` what the agent's run cost. They feed «Lo que cuesta cada sitio». |
