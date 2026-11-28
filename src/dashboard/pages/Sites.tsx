@@ -3,7 +3,6 @@ import { Area, Bar, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveCon
 import { navigate } from '../App';
 import { Delta, DeltaAbs } from '../components/Delta';
 import { Favicon } from '../components/Icons';
-import { Logo } from '../components/Logo';
 import { Modal } from '../components/Modal';
 import { api, type Pair, type Portfolio, type PortfolioPoint, type PortfolioSite, type Site, type Trend } from '../lib/api';
 import { bucketLabel, fmtMoney, fmtNumber, fmtPct } from '../lib/format';
@@ -81,11 +80,6 @@ export function Sites() {
     if (data && !data.sites.length && esAdmin && grupo === 'mios') setAdding(true);
   }, [data]);
 
-  async function logout() {
-    await api('/api/auth/logout', { method: 'POST' });
-    window.dispatchEvent(new Event('ml:logout'));
-  }
-
   const counts = useMemo(() => {
     const c = { all: 0, growing: 0, steady: 0, declining: 0 };
     for (const s of list) {
@@ -140,29 +134,13 @@ export function Sites() {
 
   return (
     <div className="mx-auto max-w-[1480px] px-3 py-6 sm:px-6 lg:py-10">
-      <div className="flex items-center justify-between gap-3">
-        <Logo />
-        <div className="flex shrink-0 gap-2 whitespace-nowrap">
-          <button className="btn" onClick={logout}>
-            {t('sites.logOut')}
+      {esAdmin && (
+        <div className="flex justify-end">
+          <button className="btn-dark" onClick={() => setAdding(true)}>
+            {t('sites.addWebsiteBtn')}
           </button>
-          {esAdmin && (
-            <button className="btn" onClick={() => navigate('/clientes')}>
-              Clientes
-            </button>
-          )}
-          {esAdmin && (
-            <button className="btn" onClick={() => navigate('/agentes')}>
-              Agentes
-            </button>
-          )}
-          {esAdmin && (
-            <button className="btn-dark" onClick={() => setAdding(true)}>
-              {t('sites.addWebsiteBtn')}
-            </button>
-          )}
         </div>
-      </div>
+      )}
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">

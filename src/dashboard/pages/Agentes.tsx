@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { navigate } from '../App';
 import { Favicon } from '../components/Icons';
-import { Logo } from '../components/Logo';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
 
@@ -102,12 +101,6 @@ export function Agentes() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:py-12">
-      <div className="flex items-center justify-between">
-        <Logo />
-        <button className="btn" onClick={() => navigate('/')}>
-          ← Tus sitios
-        </button>
-      </div>
       <div>
         <h1 className="text-2xl font-semibold">Agentes</h1>
         <p className="mt-1 text-sm text-stone-500">

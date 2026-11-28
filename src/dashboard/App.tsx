@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './lib/api';
 import { YoContext, type Yo } from './lib/yo';
+import { MenuSuperior } from './components/MenuSuperior';
 import { Agentes } from './pages/Agentes';
 import { Atribuir } from './pages/Atribuir';
 import { Clientes } from './pages/Clientes';
@@ -54,6 +55,7 @@ export function App() {
   if (!auth) return <Login onLogin={cargar} />;
   return (
     <YoContext.Provider value={yo}>
+      <MenuSuperior path={path} />
       <Rutas path={path} admin={yo.role === 'admin'} />
     </YoContext.Provider>
   );
