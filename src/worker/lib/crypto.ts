@@ -136,3 +136,27 @@ export async function verifyPassword(password: string, stored: string): Promise<
   if (alg !== 'pbkdf2' || !iter || !salt || !hash) return false;
   return safeEqual(toB64(await pbkdf2(password, fromB64(salt), Number(iter))), hash);
 }
+
+// ---- secrets stored in D1 (DataForSEO keys): AES-GCM with a key derived from SESSION_SECRET
+async function llaveCifrado(secret: string): Promise<CryptoKey> {
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode(`minilytics:llaves:${secret}`));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+/** "iv.ciphertext" (base64). Only this Worker, with its SESSION_SECRET, can read it back. */
+export async function cifrar(secret: string, texto: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await llaveCifrado(secret), enc.encode(texto));
+  return `${toB64(iv)}.${bytesToB64(ct)}`;
+}
+
+export async function descifrar(secret: string, guardado: string): Promise<string | null> {
+  const [iv, ct] = guardado.split('.');
+  if (!iv || !ct) return null;
+  try {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv) }, await llaveCifrado(secret), b64ToBytes(ct));
+    return new TextDecoder().decode(pt);
+  } catch {
+    return null;
+  }
+}

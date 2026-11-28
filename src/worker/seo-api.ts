@@ -9,7 +9,7 @@ import type { AppEnv } from './env';
 import { DfsError, gastoDelMes, saldo, serp, volumen } from './lib/dataforseo';
 import { resolveRange } from './lib/time';
 import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
-import { posiciones } from './rankings';
+import { posiciones, recogerTodo } from './rankings';
 
 const quien = (c: Context<AppEnv>) => (c.req.header('x-quien') || c.req.query('quien') || 'api').slice(0, 40);
 
@@ -43,9 +43,14 @@ export async function seoResumen(c: Context<AppEnv>) {
   });
 }
 
+/** Collects what's ready in the queue before answering (free), so a second request usually finds it. */
+const alDia = (c: Context<AppEnv>) => recogerTodo(c.env).catch(() => null);
+
 export async function seoSerp(c: Context<AppEnv>) {
   try {
-    return c.json(await serp(c.env, c.req.query('q') ?? '', { quien: quien(c), profundidad: Number(c.req.query('profundidad')) || 20 }));
+    await alDia(c);
+    const r = await serp(c.env, c.req.query('q') ?? '', { quien: quien(c), profundidad: Number(c.req.query('profundidad')) || 20 });
+    return c.json(r, 'pendiente' in r ? 202 : 200);
   } catch (e) {
     return fallo(c, e);
   }
@@ -55,7 +60,9 @@ export async function seoVolumen(c: Context<AppEnv>) {
   const b = await c.req.json<{ keywords?: unknown }>().catch(() => ({}) as { keywords?: unknown });
   const kws = Array.isArray(b.keywords) ? b.keywords.filter((k): k is string => typeof k === 'string') : String(c.req.query('q') ?? '').split(',');
   try {
-    return c.json(await volumen(c.env, kws, { quien: quien(c) }));
+    await alDia(c);
+    const r = await volumen(c.env, kws, { quien: quien(c) });
+    return c.json(r, r.pendientes.length ? 202 : 200);
   } catch (e) {
     return fallo(c, e);
   }
@@ -88,6 +95,8 @@ export async function seoDr(c: Context<AppEnv>) {
 
 export const seoPosiciones = async (c: Context<AppEnv>) => c.json(await posiciones(c.env, c.get('site')));
 export const seoGasto = async (c: Context<AppEnv>) => c.json({ ...(await gastoDelMes(c.env)), cuenta: await saldo(c.env) });
+/** Collects the queued DataForSEO tasks now (free). For n8n or anyone who doesn't want to wait for the daily run. */
+export const seoRecoger = async (c: Context<AppEnv>) => c.json(await recogerTodo(c.env));
 
 /**
  * Weekly SEO report of every site in one call (for the Monday flow in n8n). Only a key of one of

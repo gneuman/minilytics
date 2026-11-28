@@ -272,15 +272,28 @@ Console, Ahrefs or DataForSEO directly. Same `Authorization: Bearer <site api ke
 | Call | What you get | Cost |
 |---|---|---|
 | `GET /api/v1/seo/resumen?period=30d` | Search Console (clicks, impressions, CTR, position vs previous period, top 50 searches and pages), Domain Rating DR4/DR3 with history, weekly Google positions. `&series=1` adds the daily series; `&limite=N` changes the top size. | free |
-| `GET /api/v1/seo/serp?q=<search>&profundidad=20` | Google México organic results + "people also ask". | DataForSEO, cached 7 days |
-| `POST /api/v1/seo/volumen` `{"keywords":["…"]}` | Monthly search volume in Mexico, CPC and competition. Only keywords not cached in the last 30 days are paid. | DataForSEO, cached 30 days |
+| `GET /api/v1/seo/serp?q=<search>&profundidad=20` | Google México organic results + "people also ask". **200** when it's cached; **202** `{ "pendiente": true, "tarea", "pedida" }` when it was just queued (or is still in the queue): ask again later. | DataForSEO standard queue, cached 7 days |
+| `POST /api/v1/seo/volumen` `{"keywords":["…"]}` | Monthly search volume in Mexico, CPC and competition. `palabras` has the cached ones; `pendientes` lists the ones queued (answer **202** while any is pending). Only keywords not cached in the last 30 days are paid, and one already in the queue is not posted again. | DataForSEO standard queue, cached 30 days |
 | `GET /api/v1/seo/dr?dominio=empresa.com` | DR4 and DR3 of any domain (prospects). Show "Domain Rating by Ahrefs" next to it. | free, cached 7 days |
 | `GET /api/v1/seo/posiciones` | Latest weekly position per search (Mondays) and the one before. | (paid by the Monday cron) |
-| `GET /api/v1/seo/gasto` | DataForSEO spend this month, budget, calls served from cache, by caller. | free |
+| `GET /api/v1/seo/gasto` | DataForSEO spend this month with the admin's key, cap, calls served from cache, tasks still in the queue, by caller, and the account balance (`cuenta`, read from DataForSEO's free endpoint). | free |
+| `POST /api/v1/seo/recoger` | Collects now whatever DataForSEO finished in its queue (the daily cron and every `serp`/`volumen` call also do it). | free |
 
-DataForSEO needs `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` as **Secrets in Runtime** variables
-(not Build). `DATAFORSEO_MONTHLY_BUDGET` (USD, default 20) caps the month: past it, paid calls answer
-429. Without credentials they answer 503 and the free parts keep working.
+**Standard queue, never live** (Gabriel, 2026-11-28: "nunca necesito inmediato"). Every paid call is
+posted to DataForSEO's standard queue (SERP $0.0006 vs $0.002 live) and collected later: it usually
+takes 5 to 45 minutes. Agents ask, get 202, and ask again later; the second ask is free.
+
+**The key.** The admin sets it in the dashboard → Ajustes → DataForSEO (saved encrypted with
+`SESSION_SECRET`, never shown again), or as `DATAFORSEO_LOGIN` / `DATAFORSEO_PASSWORD` **Secrets in
+Runtime** on Cloudflare, which win if present. Plain-text (Variable) values get wiped on every
+deploy from Git: use Secret. The monthly cap (USD, default 20) is set in Ajustes or with
+`DATAFORSEO_MONTHLY_BUDGET`; past it, paid calls answer 429. Without a key they answer 503 and the
+free parts keep working. A client can bring their own key (Clientes → their card): what's spent
+with it is charged to their DataForSEO account and doesn't count in the admin's cap.
+
+**What a client pays** for a paid run: DataForSEO cost × 5 with the admin's key, × 4 with their own
+key (they already paid the ×1), $0 if the client is marked "incluido". Both multipliers are in
+Ajustes. Credits are in USD, loaded by hand in Clientes for now.
 
 `GET /api/v1/seo/reporte-todos?dias=7` returns the weekly SEO summary of **every** site (clicks and
 impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the
