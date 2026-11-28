@@ -6,7 +6,7 @@
  */
 import type { Context } from 'hono';
 import type { AppEnv } from './env';
-import { DfsError, gastoDelMes, serp, volumen } from './lib/dataforseo';
+import { DfsError, gastoDelMes, saldo, serp, volumen } from './lib/dataforseo';
 import { resolveRange } from './lib/time';
 import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
 import { posiciones } from './rankings';
@@ -87,7 +87,7 @@ export async function seoDr(c: Context<AppEnv>) {
 }
 
 export const seoPosiciones = async (c: Context<AppEnv>) => c.json(await posiciones(c.env, c.get('site')));
-export const seoGasto = async (c: Context<AppEnv>) => c.json(await gastoDelMes(c.env));
+export const seoGasto = async (c: Context<AppEnv>) => c.json({ ...(await gastoDelMes(c.env)), cuenta: await saldo(c.env) });
 
 /**
  * Weekly SEO report of every site in one call (for the Monday flow in n8n). Only a key of one of

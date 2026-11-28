@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { serp, volumen, gastoDelMes } from '../src/worker/lib/dataforseo';
+import { serp, volumen, gastoDelMes, saldo } from '../src/worker/lib/dataforseo';
 
 /** Tiny in-memory stand-in for the D1 queries the DataForSEO door uses. */
 function fakeEnv(extra: Record<string, string> = {}) {
@@ -98,5 +98,23 @@ describe('DataForSEO door', () => {
   it('says clearly when it is not configured', async () => {
     const { env } = fakeEnv({ DATAFORSEO_LOGIN: '' });
     await expect(serp(env, 'uno')).rejects.toThrow(/no está configurado/);
+  });
+});
+
+describe('saldo', () => {
+  it('lee el saldo de la cuenta con el endpoint gratis y no anota gasto', async () => {
+    const { env, log } = fakeEnv();
+    let url = '';
+    const r = await saldo(env, (async (u: string) => {
+      url = u;
+      return new Response(JSON.stringify({ status_code: 20000, cost: 0, tasks: [{ status_code: 20000, result: [{ money: { balance: 49.5, total: 50 } }] }] }), { status: 200 });
+    }) as any);
+    expect(url).toContain('appendix/user_data');
+    expect(r).toEqual({ saldo: 49.5, gastadoTotal: 50 });
+    expect(log.length).toBe(0);
+  });
+  it('sin llaves no llama a DataForSEO', async () => {
+    const { env } = fakeEnv({ DATAFORSEO_LOGIN: '' });
+    expect(await saldo(env, (() => { throw new Error('no debe llamar'); }) as any)).toBeNull();
   });
 });
