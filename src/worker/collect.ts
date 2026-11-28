@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import { classify } from '../shared/sources';
 import { getSite, type AppEnv, type Site } from './env';
+import { isOwnerVisit } from './owner';
 import { isBot, isDatacenter, parseUA } from './lib/ua';
 import { creditedSessionSql } from './payments';
 
@@ -72,6 +73,8 @@ export async function handleEvent(c: Context<AppEnv>) {
   }
   // Only accept data for the site's own domain, so nobody can pollute your stats from elsewhere.
   if (!belongsTo(url.hostname, site.domain)) return c.body(null, 403);
+  // El dueño revisando su propio sitio aparecería si no como visitante y "en línea".
+  if (await isOwnerVisit(c)) return c.body(null, 202);
 
   await ingest(c.env.DB, site, body, url, ua, geoOf(c), Date.now());
   return c.body(null, 202);

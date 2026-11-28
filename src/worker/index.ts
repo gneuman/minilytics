@@ -8,6 +8,7 @@ import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, e
 import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
+import { rememberOwnerDevice } from './owner';
 import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, visitorProfile, visitors, type FunnelStep } from './stats';
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
@@ -268,6 +269,8 @@ app.post('/api/auth/logout', (c) => {
 
 app.get('/api/auth/me', async (c) => {
   const who = await whoIsLoggedIn(c);
+  // Recuerda este navegador como del dueño, para no contar sus propias visitas.
+  if (who) c.executionCtx.waitUntil(rememberOwnerDevice(c, who).catch(() => {}));
   return c.json({ loggedIn: !!who, role: who?.role ?? null, name: who?.role === 'client' ? who.name : null });
 });
 
