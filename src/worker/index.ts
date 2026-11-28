@@ -19,6 +19,7 @@ import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTo
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos } from './creditos';
+import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
@@ -64,6 +65,22 @@ app.get('/api/v1/seo/posiciones', seoPosiciones);
 app.get('/api/v1/seo/gasto', seoGasto);
 app.post('/api/v1/seo/recoger', seoRecoger);
 app.post('/api/v1/seo/investigar', seoInvestigar);
+// SEO reports (baseline, plan, measurement): the agent posts them, the dashboard shows them.
+app.post('/api/v1/seo/reportes', async (c) => {
+  const site = c.get('site');
+  try {
+    const r = validarReporte(await c.req.json().catch(() => ({})));
+    const id = await guardarReporte(c.env, site.id, r, (c.req.header('x-quien') || 'api').slice(0, 40));
+    return c.json({ id, url: `${new URL(c.req.url).origin}/site/${site.id}/seo/reportes/${id}` }, 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.get('/api/v1/seo/reportes', async (c) => c.json(await listarReportes(c.env, c.get('site').id)));
+app.get('/api/v1/seo/reportes/:rid', async (c) => {
+  const r = await leerReporte(c.env, c.get('site').id, c.req.param('rid') ?? '');
+  return r ? c.json(r) : c.json({ error: 'No existe ese reporte' }, 404);
+});
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
 // For the daily money flow: new payments with no source, to ask about in Slack (marks them as asked).
 app.use('/api/v1/atribucion/*', requireApiKey);
@@ -525,6 +542,15 @@ app.get('/api/sites/:id/seo/top', async (c) => {
 });
 
 app.get('/api/sites/:id/seo/posiciones', async (c) => c.json({ ...(await posiciones(c.env, c.get('site'))), gasto: await gastoDelMes(c.env) }));
+
+app.get('/api/sites/:id/seo/reportes', async (c) => c.json(await listarReportes(c.env, c.get('site').id)));
+app.get('/api/sites/:id/seo/reportes/:rid', async (c) => {
+  const r = await leerReporte(c.env, c.get('site').id, c.req.param('rid') ?? '');
+  return r ? c.json(r) : c.json({ error: 'No existe ese reporte' }, 404);
+});
+app.delete('/api/sites/:id/seo/reportes/:rid', requireAdmin, async (c) =>
+  (await borrarReporte(c.env, c.get('site').id, c.req.param('rid') ?? '')) ? c.json({ ok: true }) : c.json({ error: 'No existe ese reporte' }, 404),
+);
 
 app.post('/api/sites/:id/seo/sync', async (c) => {
   const site = c.get('site');

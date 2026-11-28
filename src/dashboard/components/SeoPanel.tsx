@@ -60,6 +60,9 @@ export function SeoPanel() {
             {g.firstDate && ` · ${t('seo.historyFrom', { date: bucketLabel(g.firstDate.slice(0, 7), 'month', true) })}`}
           </span>
         )}
+        <button className="btn px-2.5 py-1 text-xs" onClick={() => navigate(`/site/${site.id}/seo/reportes`)}>
+          Reportes SEO
+        </button>
         {esAdmin && (g.configured || data.dr.configured) && (
           <button className="btn px-2.5 py-1 text-xs" onClick={sync} disabled={syncing}>
             {syncing ? t('seo.syncing') : t('seo.sync')}
