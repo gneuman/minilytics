@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { navigate } from '../App';
 import type { Overview, Query, Site } from '../lib/api';
 import { dayInTz } from '../lib/format';
 import { useI18n, LANGUAGES } from '../lib/i18n';
-import { Favicon } from './Icons';
-import { useEsAdmin } from '../lib/yo';
 
 export const PERIODS: { value: string; tKey: string }[] = [
   { value: 'today', tKey: 'period.today' },
@@ -60,7 +57,6 @@ function itemCls(active: boolean) {
 
 export function Toolbar({
   site,
-  sites,
   q,
   update,
   overview,
@@ -68,7 +64,6 @@ export function Toolbar({
   loading,
 }: {
   site: Site;
-  sites: Site[];
   q: Query;
   update: (p: Partial<Query>) => void;
   overview: Overview | null;
@@ -76,7 +71,6 @@ export function Toolbar({
   loading: boolean;
 }) {
   const { t, lang, setLang } = useI18n();
-  const esAdmin = useEsAdmin();
   const [from, setFrom] = useState(q.from ?? '');
   const [to, setTo] = useState(q.to ?? '');
 
@@ -105,37 +99,14 @@ export function Toolbar({
     <div className="flex flex-wrap items-center gap-2">
       <Dropdown
         button={
-          <button className="btn h-11 px-4 text-base">
-            <Favicon domain={site.domain} size={22} />
-            <span className="max-w-[180px] truncate font-semibold">{site.name}</span>
+          <button className="btn h-11 px-3 text-sm" title={t('toolbar.language')} aria-label={t('toolbar.language')}>
+            {LANGUAGES.find((l) => l.value === lang)?.value.toUpperCase() ?? lang.toUpperCase()}
             <Chevron />
           </button>
         }
       >
-        {(close) => (
+        {() => (
           <>
-            {sites.map((s) => (
-              <button
-                key={s.id}
-                className={itemCls(s.id === site.id)}
-                onClick={() => {
-                  close();
-                  navigate(`/site/${s.id}${window.location.search}`);
-                }}
-              >
-                <Favicon domain={s.domain} size={16} /> {s.name}
-              </button>
-            ))}
-            <div className="my-1 border-t border-stone-100" />
-            {esAdmin && (
-              <button className={itemCls(false)} onClick={() => navigate(`/site/${site.id}/settings`)}>
-                {t('toolbar.settings')}
-              </button>
-            )}
-            <button className={itemCls(false)} onClick={() => navigate('/')}>
-              {t('toolbar.allWebsites')}
-            </button>
-            <div className="my-1 border-t border-stone-100" />
             <div className="px-3 pb-1 pt-1 text-xs font-medium text-stone-400">{t('toolbar.language')}</div>
             {LANGUAGES.map((l) => (
               <button key={l.value} className={itemCls(l.value === lang)} onClick={() => setLang(l.value)}>

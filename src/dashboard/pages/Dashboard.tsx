@@ -86,7 +86,7 @@ export function Dashboard({ siteId }: { siteId: string }) {
   return (
     <DashContext.Provider value={dash}>
       <div className="mx-auto max-w-[1480px] px-3 py-6 sm:px-6 lg:py-10">
-        <Toolbar site={site} sites={sites!} q={q} update={update} overview={overview} onRefresh={() => setReloadKey((k) => k + 1)} loading={loading} />
+        <Toolbar site={site} q={q} update={update} overview={overview} onRefresh={() => setReloadKey((k) => k + 1)} loading={loading} />
 
         {Object.keys(q.filters).length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
