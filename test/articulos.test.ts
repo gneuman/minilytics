@@ -88,4 +88,20 @@ describe('artículos del plan', () => {
     const r = await e.DB.prepare('SELECT COUNT(*) AS c FROM seo_articulos').first();
     expect(r.c).toBe(0);
   });
+
+  it('Gabriel edita texto y piezas sin mover el estado, y el agente ve el aviso', async () => {
+    const e = await base();
+    const dist = { piezas: [{ tipo: 'li', texto: 'Una tarea de 15 minutos.' }, { tipo: 'tip', texto: 'Tip' }], newsletter: { asunto: 'Asunto', bloquePrincipal: 'Bloque', raro: 'x' } };
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador', contenido: '# Uno', distribucion: dist }, 'agente', 'simon');
+    const a = await marcarArticulo(e, 'a', 'p1', 1, { contenido: '# Uno corregido', distribucion: { ...dist, piezas: [{ tipo: 'li', texto: 'Corregida' }] } }, 'admin', 'Gabriel');
+    expect(a).toMatchObject({ estado: 'borrador', contenido: '# Uno corregido' });
+    expect(a.distribucion).toEqual({ piezas: [{ tipo: 'li', texto: 'Corregida' }], newsletter: { asunto: 'Asunto', bloquePrincipal: 'Bloque' } });
+    expect(a.comentarios.at(-1)!.texto).toMatch(/editó el texto y las piezas/);
+    // Approved and edited again: stays approved.
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'aprobado' }, 'admin', 'Gabriel');
+    expect((await marcarArticulo(e, 'a', 'p1', 1, { contenido: '# Final' }, 'admin', 'Gabriel')).estado).toBe('aprobado');
+    // The agent can't edit an approved article.
+    await expect(marcarArticulo(e, 'a', 'p1', 1, { contenido: '# Otro' }, 'agente', 'simon')).rejects.toThrow();
+    await expect(marcarArticulo(e, 'a', 'p1', 1, { distribucion: { piezas: [{ tipo: 'li', texto: '' }] } }, 'admin', 'Gabriel')).rejects.toThrow(/no trae texto/);
+  });
 });

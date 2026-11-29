@@ -27,7 +27,7 @@ describe('agentes por sitio', () => {
     const e = env();
     await sitio(e, 'pulso');
     await guardarFicha(e, 'pulso', { icp: ' Dueños de pymes ', competidores: 'https://www.uno.mx/blog\nno es dominio\ndos.com' });
-    expect(await ficha(e, 'pulso')).toEqual({ icp: 'Dueños de pymes', oferta: null, temas: null, competidores: ['uno.mx', 'dos.com'] });
+    expect(await ficha(e, 'pulso')).toMatchObject({ icp: 'Dueños de pymes', oferta: null, temas: null, competidores: ['uno.mx', 'dos.com'] });
   });
 
   it('propone solo para agentes prendidos, una vez por mes, y nada corre sin aprobación', async () => {

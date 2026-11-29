@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 /**
  * A small, safe Markdown viewer for article drafts: headings, paragraphs, lists, quotes, bold, italics,
@@ -28,6 +28,30 @@ export function separarFrontmatter(md: string): { ficha: Array<[string, string]>
   return { ficha, cuerpo: md.slice(m[0].length) };
 }
 
+/**
+ * An image of the post: loaded from the site itself (base + /uploads/…) when it is already there, so the
+ * draft looks like the page; if it is not uploaded yet, a box that says which image goes there.
+ */
+export function Imagen({ src, alt, base }: { src: string; alt: string; base: string }) {
+  const [falla, setFalla] = useState(false);
+  const url = src.startsWith('/') && base ? base + src : src;
+  if (falla || !/^https?:\/\//.test(url))
+    return (
+      <span className="my-2 flex items-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-xs text-stone-600">
+        🖼{' '}
+        <span>
+          <b>Imagen (todavía no está en el sitio):</b> {alt || 'sin texto alternativo'} <span className="text-stone-400">({src.split('/').pop()})</span>
+        </span>
+      </span>
+    );
+  return (
+    <span className="my-3 block">
+      <img src={url} alt={alt} loading="lazy" onError={() => setFalla(true)} className="w-full rounded-lg border border-stone-200" />
+      {alt && <span className="mt-1 block text-xs text-stone-500">{alt}</span>}
+    </span>
+  );
+}
+
 const seguro = (url: string) => /^(https?:\/\/|\/|#|mailto:)/i.test(url);
 
 function enLinea(texto: string, k = 0, base = ''): ReactNode[] {
@@ -39,11 +63,7 @@ function enLinea(texto: string, k = 0, base = ''): ReactNode[] {
     if (m.index > i) out.push(texto.slice(i, m.index));
     const key = `${k}-${m.index}`;
     if (m[1] && m[1].startsWith('!')) {
-      out.push(
-        <span key={key} className="my-2 flex items-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-xs text-stone-600">
-          🖼 <span><b>Imagen:</b> {m[2] || 'sin texto alternativo'} <span className="text-stone-400">({m[3].split('/').pop()})</span></span>
-        </span>,
-      );
+      out.push(<Imagen key={key} src={m[3]} alt={m[2]} base={base} />);
     } else if (m[1]) {
       out.push(
         seguro(m[3]) ? (

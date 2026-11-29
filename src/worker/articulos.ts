@@ -40,6 +40,40 @@ interface Fila {
   tiene_contenido: number;
 }
 
+/** The social pieces and the newsletter draft that go out with the post (same shape scripts/distribuir-seo.mjs reads). */
+export interface Distribucion {
+  piezas: Array<{ tipo: string; texto: string; formato?: string; acuerdo?: number }>;
+  newsletter?: Record<string, string>;
+}
+const CAMPOS_NEWSLETTER = ['asunto', 'asuntoB', 'tituloLargo', 'preheader', 'bloquePrincipal', 'behindTheBuild', 'estaSemana', 'trabajaConmigo', 'ctaTexto'];
+
+export function validarDistribucion(v: unknown): Distribucion | null {
+  if (v === null) return null;
+  if (typeof v !== 'object' || Array.isArray(v)) throw new Error('distribucion debe ser un objeto { piezas, newsletter }');
+  const d = v as Record<string, unknown>;
+  const piezas = (Array.isArray(d.piezas) ? d.piezas : []).slice(0, 6).map((p, i) => {
+    const x = (p ?? {}) as Record<string, unknown>;
+    const texto = typeof x.texto === 'string' ? x.texto.trim() : '';
+    if (!texto) throw new Error(`La pieza ${i + 1} no trae texto`);
+    if (texto.length > 3000) throw new Error(`La pieza ${i + 1} pasa de 3,000 caracteres`);
+    return {
+      tipo: typeof x.tipo === 'string' ? x.tipo.slice(0, 20) : 'pieza',
+      texto,
+      ...(typeof x.formato === 'string' ? { formato: x.formato.slice(0, 30) } : {}),
+      ...(typeof x.acuerdo === 'number' ? { acuerdo: x.acuerdo } : {}),
+    };
+  });
+  let newsletter: Record<string, string> | undefined;
+  if (d.newsletter && typeof d.newsletter === 'object') {
+    newsletter = {};
+    for (const k of CAMPOS_NEWSLETTER) {
+      const val = (d.newsletter as Record<string, unknown>)[k];
+      if (typeof val === 'string' && val.trim()) newsletter[k] = val.trim().slice(0, 3000);
+    }
+  }
+  return { piezas, ...(newsletter ? { newsletter } : {}) };
+}
+
 function liga(v: unknown): string | null | undefined {
   if (v === undefined) return undefined;
   if (v === null || v === '') return null;
@@ -86,13 +120,14 @@ export async function leerArticulo(env: Env, siteId: string, reporteId: string, 
   const lista = await articulosDelPlan(env, siteId, reporteId);
   const a = lista?.find((x) => x.n === n);
   if (!a) return null;
-  const fila = await env.DB.prepare('SELECT contenido FROM seo_articulos WHERE reporte_id = ? AND n = ? AND site_id = ?')
+  const fila = await env.DB.prepare('SELECT contenido, distribucion FROM seo_articulos WHERE reporte_id = ? AND n = ? AND site_id = ?')
     .bind(reporteId, n, siteId)
-    .first<{ contenido: string | null }>();
+    .first<{ contenido: string | null; distribucion: string | null }>();
   const com = await env.DB.prepare('SELECT id, quien, texto, creado FROM seo_comentarios WHERE reporte_id = ? AND n = ? AND site_id = ? ORDER BY creado, id')
     .bind(reporteId, n, siteId)
     .all<{ id: string; quien: string; texto: string; creado: number }>();
-  return { ...a, contenido: fila?.contenido ?? null, comentarios: com.results };
+  const distribucion = fila?.distribucion ? (JSON.parse(fila.distribucion) as Distribucion) : null;
+  return { ...a, contenido: fila?.contenido ?? null, distribucion, comentarios: com.results };
 }
 
 /** Everything waiting on Gabriel across the site's plans: drafts to read, newest first. */
@@ -140,7 +175,7 @@ export async function marcarArticulo(
   siteId: string,
   reporteId: string,
   n: number,
-  cambio: { estado?: unknown; doc_url?: unknown; url?: unknown; nota?: unknown; contenido?: unknown },
+  cambio: { estado?: unknown; doc_url?: unknown; url?: unknown; nota?: unknown; contenido?: unknown; distribucion?: unknown },
   quien: Quien,
   nombre: string,
 ) {
@@ -151,7 +186,9 @@ export async function marcarArticulo(
   const estado = (cambio.estado ?? actual.estado) as EstadoArticulo;
   if (!ESTADOS.includes(estado)) throw new Error(`Estado no válido. Usa: ${ESTADOS.join(', ')}`);
   const permitidos = PASOS[quien][estado] ?? [];
-  if (!permitidos.includes(actual.estado)) {
+  // Gabriel can always edit an article without moving it (spelling, a sentence, a social piece).
+  const soloEditar = quien === 'admin' && estado === actual.estado && actual.estado !== 'por_escribir';
+  if (!soloEditar && !permitidos.includes(actual.estado)) {
     throw new Error(
       quien === 'agente' && estado === 'publicado'
         ? `El artículo #${n} no está aprobado (está «${actual.estado}»): Gabriel lo aprueba en Minilytics antes de publicarlo`
@@ -169,14 +206,16 @@ export async function marcarArticulo(
   if (estado === 'borrador' && !(contenido ?? (contenido === undefined && actual.tiene_contenido)) && !(doc ?? actual.doc_url)) {
     throw new Error('Un borrador necesita su texto (contenido, en Markdown) para que Gabriel lo lea');
   }
+  const distribucion = cambio.distribucion === undefined ? undefined : validarDistribucion(cambio.distribucion);
   const nota = typeof cambio.nota === 'string' ? cambio.nota.trim().slice(0, 300) || null : actual.nota;
   if (estado === 'por_escribir') {
     await env.DB.prepare('DELETE FROM seo_articulos WHERE reporte_id = ? AND n = ? AND site_id = ?').bind(reporteId, n, siteId).run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO seo_articulos (reporte_id, n, site_id, estado, doc_url, url, nota, quien, actualizado, contenido) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO seo_articulos (reporte_id, n, site_id, estado, doc_url, url, nota, quien, actualizado, contenido, distribucion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (reporte_id, n) DO UPDATE SET estado = excluded.estado, doc_url = excluded.doc_url, url = excluded.url, nota = excluded.nota,
-         quien = excluded.quien, actualizado = excluded.actualizado, contenido = CASE WHEN ? THEN excluded.contenido ELSE seo_articulos.contenido END`,
+         quien = excluded.quien, actualizado = excluded.actualizado, contenido = CASE WHEN ? THEN excluded.contenido ELSE seo_articulos.contenido END,
+         distribucion = CASE WHEN ? THEN excluded.distribucion ELSE seo_articulos.distribucion END`,
     )
       .bind(
         reporteId,
@@ -189,9 +228,16 @@ export async function marcarArticulo(
         nombre.slice(0, 40),
         Date.now(),
         contenido ?? null,
+        distribucion ? JSON.stringify(distribucion) : null,
         contenido === undefined ? 0 : 1,
+        distribucion === undefined ? 0 : 1,
       )
       .run();
+  }
+  // Tell the agent in the thread that Gabriel changed the text, so it doesn't overwrite it from its copy.
+  if (quien === 'admin' && (contenido !== undefined || distribucion !== undefined)) {
+    const que = [contenido !== undefined && 'el texto', distribucion !== undefined && 'las piezas de redes y newsletter'].filter(Boolean).join(' y ');
+    await comentar(env, siteId, reporteId, n, `Gabriel editó ${que}. Usa esta versión.`, nombre);
   }
   return (await leerArticulo(env, siteId, reporteId, n))!;
 }
