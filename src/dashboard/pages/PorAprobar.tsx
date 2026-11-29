@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { navigate } from '../App';
-import { Markdown, separarFrontmatter } from '../components/Markdown';
+import { Imagen, Markdown, separarFrontmatter } from '../components/Markdown';
 import { api, type Site } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { useEsAdmin } from '../lib/yo';
@@ -259,6 +259,11 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
           )}
 
           <article className={`card p-6 sm:p-8 ${edicion ? 'hidden' : ''}`}>
+            {ficha.find(([k]) => k === 'image') && (
+              <div className="mb-6">
+                <Imagen src={ficha.find(([k]) => k === 'image')![1]} alt="Portada" base={dominio ? `https://${dominio.replace(/^https?:\/\//, '')}` : ''} />
+              </div>
+            )}
             {cuerpo.trim() ? (
               <Markdown texto={cuerpo} base={dominio ? `https://${dominio.replace(/^https?:\/\//, '')}` : ''} />
             ) : a.doc_url ? (
