@@ -312,6 +312,7 @@ from here whenever it runs. The agent can never approve, and can only mark `publ
 | `GET /api/v1/seo/reportes/:id/articulos` | The plan's articles with `estado`, `url`, `tiene_contenido` (no text). |
 | `GET /api/v1/seo/reportes/:id/articulos/:n` | One article with `contenido` and `comentarios` (oldest first). |
 | `POST /api/v1/seo/reportes/:id/articulos/:n` `{"estado":"borrador","contenido":"---\ntitle: …\n---\n\nTexto…"}` | Leaves the draft for approval (also after `cambios`). A new `contenido` replaces the old one; changing only `estado` keeps it. Header `x-quien` names the agent. |
+| `POST /api/v1/seo/reportes/:id/articulos/:n` with `"distribucion": { "piezas": [{ "tipo": "li"|"tip"|"pregunta", "texto": "…" }], "newsletter": { "asunto", "asuntoB", "tituloLargo", "preheader", "bloquePrincipal", "behindTheBuild", "estaSemana", "trabajaConmigo", "ctaTexto" } }` | The social pieces and the newsletter draft that go out with the post (same shape `scripts/distribuir-seo.mjs` reads). Send them with the draft. Gabriel can correct the text and the pieces in **Por aprobar** without moving the state; when he does, a comment says so: publish his version, never your copy. |
 | `POST /api/v1/seo/reportes/:id/articulos/:n` `{"estado":"publicado","url":"https://…"}` | Only if it is `aprobado`. |
 | `POST /api/v1/seo/reportes/:id/articulos/:n/comentarios` `{"texto":"…"}` | The agent answers in the thread (what it changed, a question). |
 

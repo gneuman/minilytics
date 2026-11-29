@@ -22,8 +22,26 @@ interface Item {
 }
 interface Articulo extends Item {
   contenido: string | null;
+  distribucion: Distribucion | null;
   comentarios: Array<{ id: string; quien: string; texto: string; creado: number }>;
 }
+
+interface Distribucion {
+  piezas: Array<{ tipo: string; texto: string; formato?: string; acuerdo?: number }>;
+  newsletter?: Record<string, string>;
+}
+const PIEZA: Record<string, string> = { li: 'LinkedIn (mañana, 8:00)', tip: 'Instagram · tip (día +2)', pregunta: 'Instagram · pregunta (día +4)' };
+const NEWSLETTER: Array<[string, string, number]> = [
+  ['asunto', 'Asunto (menos de 40 caracteres)', 1],
+  ['asuntoB', 'Asunto B (otro ángulo)', 1],
+  ['tituloLargo', 'Título largo', 1],
+  ['preheader', 'Preheader', 1],
+  ['bloquePrincipal', 'Bloque principal', 6],
+  ['behindTheBuild', 'Detrás de cómo se construyó', 3],
+  ['estaSemana', 'Esta semana (una tarea para el lector)', 3],
+  ['trabajaConmigo', 'Trabaja conmigo', 2],
+  ['ctaTexto', 'Texto del botón', 1],
+];
 
 const ETIQUETA: Partial<Record<Estado, [string, string]>> = {
   borrador: ['Por aprobar', 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'],
@@ -104,6 +122,20 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
   const dominio = sites?.find((s) => s.id === siteId)?.domain;
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // Edit mode: the whole post (Markdown) and its social pieces + newsletter, to fix spelling fast.
+  const [edicion, setEdicion] = useState<{ contenido: string; distribucion: Distribucion } | null>(null);
+  const editar = () => {
+    if (!a) return;
+    setEdicion({ contenido: a.contenido ?? '', distribucion: a.distribucion ?? { piezas: [], newsletter: {} } });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  async function guardar() {
+    if (!edicion) return;
+    const dist = { ...edicion.distribucion, piezas: edicion.distribucion.piezas.filter((p) => p.texto.trim()) };
+    const tieneDist = dist.piezas.length > 0 || Object.values(dist.newsletter ?? {}).some((v) => v.trim());
+    await marcar({ contenido: edicion.contenido, ...(tieneDist ? { distribucion: dist } : {}) });
+    setEdicion(null);
+  }
 
   async function enviar(estado?: 'cambios' | 'aprobado') {
     if (estado === 'cambios' && !texto.trim()) return window.alert('Escribe qué cambiar: el agente lo lee para corregir.');
@@ -164,6 +196,20 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
                   Aprobar
                 </button>
               )}
+              {edicion ? (
+                <>
+                  <button className="btn-dark" disabled={ocupado} onClick={guardar}>
+                    Guardar cambios
+                  </button>
+                  <button className="btn" disabled={ocupado} onClick={() => setEdicion(null)}>
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <button className="btn" disabled={ocupado} onClick={editar}>
+                  Editar
+                </button>
+              )}
               <button className="btn" disabled={ocupado} onClick={() => document.getElementById('comentario')?.focus()}>
                 Pedir cambios
               </button>
@@ -198,7 +244,21 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
             </section>
           )}
 
-          <article className="card p-6 sm:p-8">
+          {edicion && (
+            <section className="card space-y-2 p-4 sm:p-6">
+              <h2 className="font-semibold">Texto del post</h2>
+              <p className="text-xs text-stone-500">Todo el post en Markdown, con su ficha arriba entre los <code>---</code>. El navegador subraya en rojo las faltas de ortografía.</p>
+              <textarea
+                className="input min-h-[70vh] w-full font-mono text-[13px] leading-relaxed"
+                spellCheck
+                lang="es-MX"
+                value={edicion.contenido}
+                onChange={(e) => setEdicion({ ...edicion, contenido: e.target.value })}
+              />
+            </section>
+          )}
+
+          <article className={`card p-6 sm:p-8 ${edicion ? 'hidden' : ''}`}>
             {cuerpo.trim() ? (
               <Markdown texto={cuerpo} base={dominio ? `https://${dominio.replace(/^https?:\/\//, '')}` : ''} />
             ) : a.doc_url ? (
@@ -231,6 +291,83 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
                     );
                   })}
               </div>
+            </section>
+          )}
+
+          {(edicion || a.distribucion) && (
+            <section className="space-y-3">
+              <div>
+                <h2 className="font-semibold">Piezas para redes y newsletter</h2>
+                <p className="text-sm text-stone-500">Salen con el post cuando se publica. {edicion ? 'Corrígelas aquí y guarda.' : 'Para corregirlas, dale Editar.'}</p>
+              </div>
+              {(edicion ? edicion.distribucion.piezas : a.distribucion!.piezas).map((p, i) => (
+                <div key={i} className="card space-y-2 p-4">
+                  <div className="flex items-center justify-between text-xs text-stone-500">
+                    <b className="text-stone-700">{PIEZA[p.tipo] ?? p.tipo}</b>
+                    <span className={p.texto.length > 1200 || p.texto.length < 300 ? 'text-amber-700' : ''}>{p.texto.length} caracteres (300 a 1,200)</span>
+                  </div>
+                  {edicion ? (
+                    <textarea
+                      className="input min-h-[180px] w-full text-sm"
+                      spellCheck
+                      lang="es-MX"
+                      value={p.texto}
+                      onChange={(e) => {
+                        const piezas = edicion.distribucion.piezas.map((x, j) => (j === i ? { ...x, texto: e.target.value } : x));
+                        setEdicion({ ...edicion, distribucion: { ...edicion.distribucion, piezas } });
+                      }}
+                    />
+                  ) : (
+                    <p className="whitespace-pre-line text-sm">{p.texto}</p>
+                  )}
+                </div>
+              ))}
+              {edicion && edicion.distribucion.piezas.length === 0 && (
+                <button
+                  className="btn"
+                  onClick={() =>
+                    setEdicion({ ...edicion, distribucion: { ...edicion.distribucion, piezas: ['li', 'tip', 'pregunta'].map((tipo) => ({ tipo, texto: '' })) } })
+                  }
+                >
+                  Agregar las 3 piezas
+                </button>
+              )}
+              {(edicion || a.distribucion?.newsletter) && (
+                <div className="card space-y-3 p-4">
+                  <b className="text-xs text-stone-700">Newsletter (candidato; nunca se envía solo)</b>
+                  {NEWSLETTER.map(([k, etiqueta, filas]) => {
+                    const valor = (edicion ? edicion.distribucion.newsletter : a.distribucion?.newsletter)?.[k] ?? '';
+                    if (!edicion && !valor) return null;
+                    return (
+                      <label key={k} className="block space-y-1">
+                        <span className="text-xs text-stone-500">
+                          {etiqueta}
+                          {k === 'asunto' && valor && <span className={valor.length > 40 ? ' text-red-600' : ''}> · {valor.length}</span>}
+                        </span>
+                        {edicion ? (
+                          <textarea
+                            className="input w-full text-sm"
+                            rows={filas}
+                            spellCheck
+                            lang="es-MX"
+                            value={valor}
+                            onChange={(e) =>
+                              setEdicion({ ...edicion, distribucion: { ...edicion.distribucion, newsletter: { ...(edicion.distribucion.newsletter ?? {}), [k]: e.target.value } } })
+                            }
+                          />
+                        ) : (
+                          <p className="whitespace-pre-line text-sm">{valor}</p>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              {edicion && (
+                <button className="btn-dark" disabled={ocupado} onClick={guardar}>
+                  Guardar cambios
+                </button>
+              )}
             </section>
           )}
 
