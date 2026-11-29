@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articulosDelPlan, comentar, leerArticulo, marcarArticulo, porAprobar, siguienteArticulo } from '../src/worker/articulos';
+import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from '../src/worker/articulos';
 import { borrarReporte } from '../src/worker/reportes';
 import { d1 } from './d1';
 
@@ -103,5 +103,17 @@ describe('artículos del plan', () => {
     // The agent can't edit an approved article.
     await expect(marcarArticulo(e, 'a', 'p1', 1, { contenido: '# Otro' }, 'agente', 'simon')).rejects.toThrow();
     await expect(marcarArticulo(e, 'a', 'p1', 1, { distribucion: { piezas: [{ tipo: 'li', texto: '' }] } }, 'admin', 'Gabriel')).rejects.toThrow(/no trae texto/);
+  });
+
+  it('las imágenes del borrador se guardan con él y se leen igual', async () => {
+    const e = await base();
+    const png = new Uint8Array([137, 80, 78, 71, 0, 255, 10, 13, 26]);
+    await guardarImagen(e, 'a', 'p1', 1, 'uno-portada.png', png);
+    expect(await leerImagen(e, 'a', 'p1', 1, 'uno-portada.png')).toEqual({ tipo: 'image/png', bytes: png });
+    expect((await leerArticulo(e, 'a', 'p1', 1))!.imagenes).toEqual([{ nombre: 'uno-portada.png', bytes: 9 }]);
+    expect(await leerImagen(e, 'otro', 'p1', 1, 'uno-portada.png')).toBeNull();
+    await expect(guardarImagen(e, 'a', 'p1', 1, '../x.png', png)).rejects.toThrow(/nombre/);
+    await expect(guardarImagen(e, 'a', 'p1', 9, 'x.png', png)).rejects.toThrow(/#9/);
+    await expect(guardarImagen(e, 'a', 'p1', 1, 'x.png', new Uint8Array(900_001))).rejects.toThrow(/900 KB/);
   });
 });

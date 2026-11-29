@@ -22,7 +22,7 @@ import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
-import { articulosDelPlan, comentar, leerArticulo, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
+import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 
@@ -152,6 +152,19 @@ app.post('/api/v1/seo/reportes/:rid/articulos/:n/comentarios', async (c) => {
   } catch (e) {
     return c.json({ error: (e as Error).message }, 400);
   }
+});
+// Draft images: the agent uploads them with the draft (raw bytes, Content-Type image/*) and downloads them to publish.
+app.put('/api/v1/seo/reportes/:rid/articulos/:n/imagenes/:nombre', async (c) => {
+  try {
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    return c.json(await guardarImagen(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), c.req.param('nombre') ?? '', bytes), 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.get('/api/v1/seo/reportes/:rid/articulos/:n/imagenes/:nombre', async (c) => {
+  const img = await leerImagen(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), c.req.param('nombre') ?? '');
+  return img ? new Response(img.bytes, { headers: { 'Content-Type': img.tipo } }) : c.json({ error: 'No existe esa imagen' }, 404);
 });
 app.post('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
   try {
@@ -709,6 +722,10 @@ app.get('/api/sites/:id/seo/reportes/:rid/articulos', async (c) => {
   }
 });
 app.get('/api/sites/:id/seo/por-aprobar', async (c) => c.json(await porAprobar(c.env, c.get('site').id)));
+app.get('/api/sites/:id/seo/reportes/:rid/articulos/:n/imagenes/:nombre', async (c) => {
+  const img = await leerImagen(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), c.req.param('nombre') ?? '');
+  return img ? new Response(img.bytes, { headers: { 'Content-Type': img.tipo, 'Cache-Control': 'private, max-age=300' } }) : c.json({ error: 'No existe esa imagen' }, 404);
+});
 app.get('/api/sites/:id/seo/reportes/:rid/articulos/:n', async (c) => {
   const a = await leerArticulo(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n'))).catch(() => null);
   return a ? c.json(a) : c.json({ error: 'No existe ese artículo' }, 404);

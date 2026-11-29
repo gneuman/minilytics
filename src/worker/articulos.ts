@@ -127,7 +127,43 @@ export async function leerArticulo(env: Env, siteId: string, reporteId: string, 
     .bind(reporteId, n, siteId)
     .all<{ id: string; quien: string; texto: string; creado: number }>();
   const distribucion = fila?.distribucion ? (JSON.parse(fila.distribucion) as Distribucion) : null;
-  return { ...a, contenido: fila?.contenido ?? null, distribucion, comentarios: com.results };
+  const imgs = await env.DB.prepare('SELECT nombre, bytes FROM seo_imagenes WHERE reporte_id = ? AND n = ? AND site_id = ? ORDER BY nombre')
+    .bind(reporteId, n, siteId)
+    .all<{ nombre: string; bytes: number }>();
+  return { ...a, contenido: fila?.contenido ?? null, distribucion, imagenes: imgs.results, comentarios: com.results };
+}
+
+const TIPOS_IMAGEN: Record<string, string> = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+const MAX_IMAGEN = 900_000;
+
+/** Saves (or replaces) one image of a draft. `nombre` is the file name it will have on the site. */
+export async function guardarImagen(env: Env, siteId: string, reporteId: string, n: number, nombre: string, bytes: Uint8Array) {
+  const m = /^[a-z0-9][a-z0-9-]{0,120}\.(webp|png|jpe?g)$/.exec(nombre);
+  if (!m) throw new Error('El nombre de la imagen va en minúsculas, con guiones y termina en .webp, .png o .jpg');
+  if (!bytes.length) throw new Error('La imagen está vacía');
+  if (bytes.length > MAX_IMAGEN) throw new Error('La imagen pasa de 900 KB');
+  const a = (await articulosDelPlan(env, siteId, reporteId))?.find((x) => x.n === n);
+  if (!a) throw new Error(`El plan no tiene el artículo #${n}`);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  await env.DB.prepare(
+    `INSERT INTO seo_imagenes (reporte_id, n, nombre, site_id, tipo, datos, bytes, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (reporte_id, n, nombre) DO UPDATE SET tipo = excluded.tipo, datos = excluded.datos, bytes = excluded.bytes, creado = excluded.creado`,
+  )
+    .bind(reporteId, n, nombre, siteId, TIPOS_IMAGEN[m[1]], btoa(bin), bytes.length, Date.now())
+    .run();
+  return { nombre, bytes: bytes.length };
+}
+
+export async function leerImagen(env: Env, siteId: string, reporteId: string, n: number, nombre: string) {
+  const r = await env.DB.prepare('SELECT tipo, datos FROM seo_imagenes WHERE reporte_id = ? AND n = ? AND nombre = ? AND site_id = ?')
+    .bind(reporteId, n, nombre, siteId)
+    .first<{ tipo: string; datos: string }>();
+  if (!r) return null;
+  const bin = atob(r.datos);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return { tipo: r.tipo, bytes: out };
 }
 
 /** Everything waiting on Gabriel across the site's plans: drafts to read, newest first. */
