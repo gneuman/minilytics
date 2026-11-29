@@ -32,10 +32,13 @@ export function separarFrontmatter(md: string): { ficha: Array<[string, string]>
  * An image of the post: loaded from the site itself (base + /uploads/…) when it is already there, so the
  * draft looks like the page; if it is not uploaded yet, a box that says which image goes there.
  */
-export function Imagen({ src, alt, base }: { src: string; alt: string; base: string }) {
-  const [falla, setFalla] = useState(false);
-  const url = src.startsWith('/') && base ? base + src : src;
-  if (falla || !/^https?:\/\//.test(url))
+export function Imagen({ src, alt, base, local }: { src: string; alt: string; base: string; local?: Local }) {
+  const [falla, setFalla] = useState(0);
+  const deMinilytics = local?.(src.split('/').pop() ?? '') ?? null;
+  const delSitio = src.startsWith('/') && base ? base + src : src;
+  // First the copy saved with the draft, then the site; if neither loads, say which image goes there.
+  const url = deMinilytics && falla === 0 ? deMinilytics : delSitio;
+  if (falla >= (deMinilytics ? 2 : 1) || (!deMinilytics && !/^https?:\/\//.test(url)))
     return (
       <span className="my-2 flex items-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50 px-3 py-2 text-xs text-stone-600">
         🖼{' '}
@@ -46,15 +49,18 @@ export function Imagen({ src, alt, base }: { src: string; alt: string; base: str
     );
   return (
     <span className="my-3 block">
-      <img src={url} alt={alt} loading="lazy" onError={() => setFalla(true)} className="w-full rounded-lg border border-stone-200" />
+      <img src={url} alt={alt} loading="lazy" onError={() => setFalla((f) => f + 1)} className="w-full rounded-lg border border-stone-200" />
       {alt && <span className="mt-1 block text-xs text-stone-500">{alt}</span>}
     </span>
   );
 }
 
+/** Where a draft image saved in Minilytics is served, by file name (null if it isn't saved there). */
+export type Local = (nombre: string) => string | null;
+
 const seguro = (url: string) => /^(https?:\/\/|\/|#|mailto:)/i.test(url);
 
-function enLinea(texto: string, k = 0, base = ''): ReactNode[] {
+function enLinea(texto: string, k = 0, base = '', local?: Local): ReactNode[] {
   const out: ReactNode[] = [];
   const re = /(!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\))|(\*\*([^*]+)\*\*)|(`([^`]+)`)|(\*([^*\s][^*]*)\*)|(_([^_\s][^_]*)_)/g;
   let i = 0;
@@ -63,21 +69,21 @@ function enLinea(texto: string, k = 0, base = ''): ReactNode[] {
     if (m.index > i) out.push(texto.slice(i, m.index));
     const key = `${k}-${m.index}`;
     if (m[1] && m[1].startsWith('!')) {
-      out.push(<Imagen key={key} src={m[3]} alt={m[2]} base={base} />);
+      out.push(<Imagen key={key} src={m[3]} alt={m[2]} base={base} local={local} />);
     } else if (m[1]) {
       out.push(
         seguro(m[3]) ? (
           <a key={key} href={m[3].startsWith('/') && base ? base + m[3] : m[3]} target="_blank" rel="noreferrer" className="text-[#c2603f] underline" title={m[3]}>
-            {enLinea(m[2], k + 1, base)}
+            {enLinea(m[2], k + 1, base, local)}
           </a>
         ) : (
           <span key={key}>{m[2]}</span>
         ),
       );
-    } else if (m[4]) out.push(<strong key={key}>{enLinea(m[5], k + 1, base)}</strong>);
+    } else if (m[4]) out.push(<strong key={key}>{enLinea(m[5], k + 1, base, local)}</strong>);
     else if (m[6]) out.push(<code key={key} className="rounded bg-stone-100 px-1 text-[0.9em]">{m[7]}</code>);
-    else if (m[8]) out.push(<em key={key}>{enLinea(m[9], k + 1, base)}</em>);
-    else if (m[10]) out.push(<em key={key}>{enLinea(m[11], k + 1, base)}</em>);
+    else if (m[8]) out.push(<em key={key}>{enLinea(m[9], k + 1, base, local)}</em>);
+    else if (m[10]) out.push(<em key={key}>{enLinea(m[11], k + 1, base, local)}</em>);
     i = m.index + m[0].length;
   }
   if (i < texto.length) out.push(texto.slice(i));
@@ -85,7 +91,7 @@ function enLinea(texto: string, k = 0, base = ''): ReactNode[] {
 }
 
 /** `base` (e.g. https://www.gabrielneuman.com) turns the post's own links (/diagnostico/) into links to the site. */
-export function Markdown({ texto, base = '' }: { texto: string; base?: string }) {
+export function Markdown({ texto, base = '', local }: { texto: string; base?: string; local?: Local }) {
   const lineas = texto.replace(/\r\n/g, '\n').split('\n');
   const bloques: ReactNode[] = [];
   let i = 0;
@@ -101,7 +107,7 @@ export function Markdown({ texto, base = '' }: { texto: string; base?: string })
       const cls = ['', 'text-2xl font-semibold mt-2', 'text-xl font-semibold mt-6', 'text-lg font-semibold mt-5', 'font-semibold mt-4'][nivel];
       bloques.push(
         <div key={i} className={cls} role="heading" aria-level={nivel}>
-          {enLinea(h[2], i, base)}
+          {enLinea(h[2], i, base, local)}
         </div>,
       );
       i++;
@@ -124,7 +130,7 @@ export function Markdown({ texto, base = '' }: { texto: string; base?: string })
       while (i < lineas.length && /^>\s?/.test(lineas[i])) q.push(lineas[i++].replace(/^>\s?/, ''));
       bloques.push(
         <blockquote key={i} className="border-l-4 border-[#e07b5f] bg-[#fdf1ec] px-4 py-2 text-stone-700">
-          {enLinea(q.join(' '), i, base)}
+          {enLinea(q.join(' '), i, base, local)}
         </blockquote>,
       );
       continue;
@@ -137,7 +143,7 @@ export function Markdown({ texto, base = '' }: { texto: string; base?: string })
       bloques.push(
         <Tag key={i} className={`space-y-1 pl-6 ${ordenada ? 'list-decimal' : 'list-disc'}`}>
           {items.map((it, j) => (
-            <li key={j}>{enLinea(it, i * 100 + j, base)}</li>
+            <li key={j}>{enLinea(it, i * 100 + j, base, local)}</li>
           ))}
         </Tag>,
       );
@@ -148,7 +154,7 @@ export function Markdown({ texto, base = '' }: { texto: string; base?: string })
     if (!p.length) p.push(lineas[i++]);
     bloques.push(
       <p key={i} className="leading-relaxed">
-        {enLinea(p.join(' '), i, base)}
+        {enLinea(p.join(' '), i, base, local)}
       </p>,
     );
   }

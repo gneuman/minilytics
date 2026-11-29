@@ -23,6 +23,7 @@ interface Item {
 interface Articulo extends Item {
   contenido: string | null;
   distribucion: Distribucion | null;
+  imagenes?: Array<{ nombre: string; bytes: number }>;
   comentarios: Array<{ id: string; quien: string; texto: string; creado: number }>;
 }
 
@@ -168,6 +169,8 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
   };
 
   const { ficha, cuerpo } = separarFrontmatter(a?.contenido ?? '');
+  const guardadas = new Set((a?.imagenes ?? []).map((i) => i.nombre));
+  const local = (nombre: string) => (guardadas.has(nombre) ? `${base}/imagenes/${encodeURIComponent(nombre)}` : null);
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:py-12">
       <button className="btn" onClick={() => navigate(`/site/${siteId}/por-aprobar`)}>
@@ -261,11 +264,11 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
           <article className={`card p-6 sm:p-8 ${edicion ? 'hidden' : ''}`}>
             {ficha.find(([k]) => k === 'image') && (
               <div className="mb-6">
-                <Imagen src={ficha.find(([k]) => k === 'image')![1]} alt="Portada" base={dominio ? `https://${dominio.replace(/^https?:\/\//, '')}` : ''} />
+                <Imagen src={ficha.find(([k]) => k === 'image')![1]} alt="Portada" base={dominio ? `https://${dominio.replace(/^https?:\/\//, '')}` : ''} local={local} />
               </div>
             )}
             {cuerpo.trim() ? (
-              <Markdown texto={cuerpo} base={dominio ? `https://${dominio.replace(/^https?:\/\//, '')}` : ''} />
+              <Markdown texto={cuerpo} base={dominio ? `https://${dominio.replace(/^https?:\/\//, '')}` : ''} local={local} />
             ) : a.doc_url ? (
               <p className="text-sm">
                 Este borrador está fuera de Minilytics:{' '}
