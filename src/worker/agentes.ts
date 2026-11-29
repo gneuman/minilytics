@@ -64,11 +64,28 @@ export interface Ficha {
   oferta: string | null;
   temas: string | null;
   competidores: string[];
+  // A dónde publica el agente de este sitio. No son secretos (el PAT y el token
+  // de Cloudflare viven en n8n / GitHub Secrets, nunca aquí).
+  repo_github: string | null;   // "gneuman/gnb-website"
+  repo_ruta_blog: string | null; // "src/content/blog"
+  cf_account_id: string | null;
+  cf_proyecto: string | null;
 }
 
 export async function ficha(env: Env, siteId: string): Promise<Ficha> {
-  const r = await env.DB.prepare('SELECT icp, oferta, temas, competidores FROM sitio_ficha WHERE site_id = ?').bind(siteId).first<any>();
-  return { icp: r?.icp ?? null, oferta: r?.oferta ?? null, temas: r?.temas ?? null, competidores: String(r?.competidores ?? '').split('\n').filter(Boolean) };
+  const r = await env.DB.prepare(
+    'SELECT icp, oferta, temas, competidores, repo_github, repo_ruta_blog, cf_account_id, cf_proyecto FROM sitio_ficha WHERE site_id = ?',
+  ).bind(siteId).first<any>();
+  return {
+    icp: r?.icp ?? null,
+    oferta: r?.oferta ?? null,
+    temas: r?.temas ?? null,
+    competidores: String(r?.competidores ?? '').split('\n').filter(Boolean),
+    repo_github: r?.repo_github ?? null,
+    repo_ruta_blog: r?.repo_ruta_blog ?? null,
+    cf_account_id: r?.cf_account_id ?? null,
+    cf_proyecto: r?.cf_proyecto ?? null,
+  };
 }
 
 export async function guardarFicha(env: Env, siteId: string, b: any) {
@@ -77,10 +94,24 @@ export async function guardarFicha(env: Env, siteId: string, b: any) {
     .filter((d: string) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
     .slice(0, 5);
   await env.DB.prepare(
-    `INSERT INTO sitio_ficha (site_id, icp, oferta, temas, competidores, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(site_id) DO UPDATE SET icp = excluded.icp, oferta = excluded.oferta, temas = excluded.temas, competidores = excluded.competidores, updated_at = excluded.updated_at`,
+    `INSERT INTO sitio_ficha (site_id, icp, oferta, temas, competidores, repo_github, repo_ruta_blog, cf_account_id, cf_proyecto, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(site_id) DO UPDATE SET icp = excluded.icp, oferta = excluded.oferta, temas = excluded.temas, competidores = excluded.competidores,
+       repo_github = excluded.repo_github, repo_ruta_blog = excluded.repo_ruta_blog, cf_account_id = excluded.cf_account_id, cf_proyecto = excluded.cf_proyecto,
+       updated_at = excluded.updated_at`,
   )
-    .bind(siteId, txt(b?.icp, 2000), txt(b?.oferta, 1000), txt(b?.temas, 3000), competidores.join('\n'), Date.now())
+    .bind(
+      siteId,
+      txt(b?.icp, 2000),
+      txt(b?.oferta, 1000),
+      txt(b?.temas, 3000),
+      competidores.join('\n'),
+      txt(b?.repo_github, 200),
+      txt(b?.repo_ruta_blog, 200),
+      txt(b?.cf_account_id, 100),
+      txt(b?.cf_proyecto, 100),
+      Date.now(),
+    )
     .run();
   return ficha(env, siteId);
 }
