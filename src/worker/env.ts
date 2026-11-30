@@ -34,6 +34,12 @@ export interface Site {
   /** Place in the custom order of the websites list (null = after the ordered ones, by creation). */
   position?: number | null;
   pinned?: number;
+  /** DataForSEO location_code for this site's searches (null = Mexico, 2484). */
+  seo_ubicacion?: number | null;
+  /** DataForSEO language_code (null = 'es'). */
+  seo_idioma?: string | null;
+  /** Searches to track every week besides Search Console's, one per line. */
+  seo_busquedas?: string | null;
   created_at: number;
 }
 
