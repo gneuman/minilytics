@@ -22,10 +22,10 @@ const norm = (u?: string) => (u ?? '').replace(/\/$/, '').toLowerCase();
 
 export function etiquetar(r: Inspeccion, { importa = false } = {}): { etiqueta: Etiqueta; razon: string } {
   const cov = r.coverageState ?? '';
-  if (r.robotsTxtState === 'DISALLOWED') return { etiqueta: 'arreglar', razon: 'robots.txt la bloquea' };
+  if (r.robotsTxtState === 'DISALLOWED' || r.indexingState === 'BLOCKED_BY_ROBOTS_TXT') return { etiqueta: 'arreglar', razon: 'robots.txt la bloquea' };
   if (r.indexingState && r.indexingState !== 'INDEXING_ALLOWED' && r.indexingState !== 'INDEXING_STATE_UNSPECIFIED')
     return { etiqueta: importa ? 'arreglar' : 'esperado', razon: 'Tiene noindex' };
-  if (r.pageFetchState && ['SOFT_404', 'SERVER_ERROR', 'ACCESS_DENIED', 'ACCESS_FORBIDDEN', 'BLOCKED_4XX', 'INTERNAL_CRAWL_ERROR', 'INVALID_URL'].includes(r.pageFetchState))
+  if (r.pageFetchState && ['SOFT_404', 'SERVER_ERROR', 'ACCESS_DENIED', 'ACCESS_FORBIDDEN', 'BLOCKED_4XX', 'INTERNAL_CRAWL_ERROR', 'INVALID_URL', 'REDIRECT_ERROR', 'BLOCKED_ROBOTS_TXT'].includes(r.pageFetchState))
     return { etiqueta: 'arreglar', razon: `Google no la pudo leer (${r.pageFetchState})` };
   if (r.pageFetchState === 'NOT_FOUND') return { etiqueta: importa ? 'arreglar' : 'esperado', razon: 'Da 404' };
   if (r.verdict === 'PASS') {

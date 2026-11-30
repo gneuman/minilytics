@@ -51,14 +51,20 @@ export const esMarca = (q: string, marcas: string[]) => {
 };
 
 export function porBusqueda(filas: Fila[]): Busqueda[] {
-  const m = new Map<string, { clics: number; imp: number; posImp: number; paginas: Busqueda['paginas'] }>();
+  type Pag = { c: number; i: number; p: number };
+  const m = new Map<string, { clics: number; imp: number; posImp: number; paginas: Map<string, Pag> }>();
   for (const f of filas) {
     if (!f.query || !(f.impressions > 0)) continue;
-    const b = m.get(f.query) ?? { clics: 0, imp: 0, posImp: 0, paginas: [] };
+    const b = m.get(f.query) ?? { clics: 0, imp: 0, posImp: 0, paginas: new Map<string, Pag>() };
     b.clics += f.clicks;
     b.imp += f.impressions;
     b.posImp += f.position * f.impressions;
-    b.paginas.push({ pagina: f.page, impresiones: f.impressions, clics: f.clicks, posicion: r1(f.position) });
+    // The same path on two hosts (www and not) is one page, not two competing.
+    const pg = b.paginas.get(f.page) ?? { c: 0, i: 0, p: 0 };
+    pg.c += f.clicks;
+    pg.i += f.impressions;
+    pg.p += f.position * f.impressions;
+    b.paginas.set(f.page, pg);
     m.set(f.query, b);
   }
   return [...m].map(([busqueda, b]) => ({
@@ -67,7 +73,9 @@ export function porBusqueda(filas: Fila[]): Busqueda[] {
     impresiones: b.imp,
     ctr: r4(b.clics / b.imp),
     posicion: r1(b.posImp / b.imp),
-    paginas: b.paginas.sort((x, y) => y.impresiones - x.impresiones),
+    paginas: [...b.paginas]
+      .map(([pagina, x]) => ({ pagina, impresiones: x.i, clics: x.c, posicion: r1(x.p / x.i) }))
+      .sort((x, y) => y.impresiones - x.impresiones),
   }));
 }
 
@@ -107,7 +115,7 @@ export interface Accion {
   clave: string;
   pagina: string | null;
   busqueda: string | null;
-  /** Extra clicks a month if it works, from the site's own curve (an estimate, not a promise). */
+  /** Extra clicks over the same span as the data (`dias`) if it works, from the site's own curve (an estimate, not a promise). */
   clicsExtra: number;
   que: string;
   datos: Record<string, unknown>;

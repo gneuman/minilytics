@@ -14,8 +14,7 @@ import { analizar, marcasDe, type Fila } from './lib/oportunidades';
 import { comparar, enVentana, juntar, type Incidente } from './lib/google-updates';
 import { etiquetar, ultimas, type Etiqueta, type Inspeccion } from './lib/indexacion';
 import { atoradas, resultado, sumarDias, ventanas, type Medida } from './lib/medir-cambios';
-import { cacheGet, cacheSet, gscQuery, gscTop, isoDay, resolveProperty } from './seo';
-import { resolveRange } from './lib/time';
+import { cacheGet, cacheSet, gscQuery, isoDay, resolveProperty } from './seo';
 
 const DAY = 86_400_000;
 const quien = (c: Context<AppEnv>) => (c.req.header('x-quien') || c.req.query('quien') || 'api').slice(0, 40);
@@ -117,7 +116,7 @@ async function medirPagina(env: Env, property: string, dominio: string, url: str
     endDate: hasta,
     dimensions: ['page'],
     dimensionFilterGroups: [{ filters: [{ dimension: 'page', operator: 'contains', expression: ruta === '/' ? dominio : ruta }] }],
-    rowLimit: 50,
+    rowLimit: 1000,
   })) as GscRows;
   // "contains" also catches /blog/x/otra; keep only the exact path (with or without the trailing slash).
   const limpia = (p: string) => p.replace(/\/$/, '') || '/';
@@ -249,18 +248,34 @@ export async function seoComparar(c: Context<AppEnv>) {
 const INSPECT = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
 
 /** URLs worth checking: the top pages by impressions (28 days) and every page changed in 60 days. */
-async function candidatas(env: Env, site: Site): Promise<{ url: string; importa: boolean }[]> {
-  const range = resolveRange({ period: '30d' }, site.timezone, site.created_at);
+async function candidatas(env: Env, site: Site, property: string, limite: number): Promise<{ url: string; importa: boolean }[]> {
+  const fin = Date.now() - 3 * DAY;
+  // Full URLs as Search Console has them, so each one is inside the property (www or not).
   const [top, cambios] = await Promise.all([
-    gscTop(env, site, range, 'page'),
+    gscQuery(env, property, { startDate: isoDay(fin - 27 * DAY), endDate: isoDay(fin), dimensions: ['page'], rowLimit: 40 }) as Promise<GscRows>,
     env.DB.prepare('SELECT DISTINCT url FROM seo_cambios WHERE site_id = ? AND dia >= ?').bind(site.id, isoDay(Date.now() - 60 * DAY)).all<{ url: string }>(),
   ]);
-  const base = `https://${site.domain.replace(/^https?:\/\//, '').replace(/\/$/, '')}`;
+  const filas = top.rows ?? [];
+  // The origin for paths: the property's own (URL-prefix), else the one Search Console uses most.
+  let base = /^https?:\/\//.test(property) ? new URL(property).origin : '';
+  if (!base) {
+    const cuenta = new Map<string, number>();
+    for (const r of filas) {
+      try {
+        const o = new URL(r.keys[0]).origin;
+        cuenta.set(o, (cuenta.get(o) ?? 0) + 1);
+      } catch {
+        /* skip */
+      }
+    }
+    base = [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? `https://${site.domain.replace(/^https?:\/\//, '').replace(/\/$/, '')}`;
+  }
   const abs = (u: string) => (/^https?:\/\//.test(u) ? u : base + (u.startsWith('/') ? u : '/' + u));
   const m = new Map<string, boolean>();
-  for (const r of top.rows.slice(0, 40)) m.set(abs(r.key), r.clicks > 0);
+  // Changed pages first: they matter most and are fewer.
   for (const r of cambios.results) m.set(abs(r.url), true);
-  return [...m].map(([url, importa]) => ({ url, importa }));
+  for (const r of filas) if (!m.has(r.keys[0])) m.set(r.keys[0], r.clicks > 0);
+  return [...m].slice(0, Math.max(limite * 3, 60)).map(([url, importa]) => ({ url, importa }));
 }
 
 /** Inspects up to `limite` URLs of the site not checked in the last 6 days. */
@@ -271,7 +286,7 @@ export async function revisarIndexacion(env: Env, site: Site, limite = 20) {
   if (!property) return { revisadas: 0, error: 'Sin propiedad de Search Console' };
   const recientes = await env.DB.prepare('SELECT DISTINCT url FROM seo_indexacion WHERE site_id = ? AND fecha >= ?').bind(site.id, isoDay(Date.now() - 6 * DAY)).all<{ url: string }>();
   const ya = new Set(recientes.results.map((r) => r.url));
-  const lista = (await candidatas(env, site)).filter((u) => !ya.has(u.url)).slice(0, limite);
+  const lista = (await candidatas(env, site, property, limite)).filter((u) => !ya.has(u.url)).slice(0, limite);
   const hoy = hoyUtc();
   let revisadas = 0;
   for (const u of lista) {
@@ -290,17 +305,26 @@ export async function revisarIndexacion(env: Env, site: Site, limite = 20) {
   return { revisadas, error: null };
 }
 
-/** Daily cron: the site with GSC whose newest check is the oldest gets one batch (keeps subrequests low). */
-export async function revisarIndexacionDelDia(env: Env) {
+/**
+ * Daily cron: one site per day, the one tried longest ago (a site without Search Console also gets
+ * its attempt recorded, so it moves to the back and never blocks the rest). A small batch (8) keeps
+ * the run under the free plan's 50 subrequests next to the daily sync.
+ */
+export async function revisarIndexacionDelDia(env: Env, limite = 8) {
   if (!parseServiceAccount(env.GSC_SERVICE_ACCOUNT)) return;
-  const r = await env.DB.prepare(
-    `SELECT s.*, (SELECT MAX(fecha) FROM seo_indexacion i WHERE i.site_id = s.id) AS ultima FROM sites s ORDER BY ultima IS NOT NULL, ultima LIMIT 5`,
-  ).all<Site & { ultima: string | null }>();
-  for (const site of r.results) {
-    if (site.ultima && site.ultima >= isoDay(Date.now() - 6 * DAY)) return;
-    const res = await revisarIndexacion(env, site, 20);
-    if (res.revisadas || !res.error) return; // one site per day
-  }
+  const [sitios, intentos] = await Promise.all([
+    env.DB.prepare('SELECT * FROM sites').all<Site>(),
+    env.DB.prepare("SELECT key, value FROM seo_cache WHERE key LIKE 'idx:intento:%'").all<{ key: string; value: string }>(),
+  ]);
+  const ultimo = new Map(intentos.results.map((r) => [r.key.slice('idx:intento:'.length), JSON.parse(r.value) as string]));
+  const hace6 = isoDay(Date.now() - 6 * DAY);
+  const site = sitios.results
+    .map((s) => ({ s, u: ultimo.get(s.id) ?? '' }))
+    .filter((x) => x.u < hace6)
+    .sort((a, b) => (a.u < b.u ? -1 : a.u > b.u ? 1 : 0))[0]?.s;
+  if (!site) return;
+  await cacheSet(env.DB, `idx:intento:${site.id}`, hoyUtc());
+  await revisarIndexacion(env, site, limite);
 }
 
 export async function seoIndexacion(c: Context<AppEnv>) {

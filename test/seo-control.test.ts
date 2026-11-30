@@ -21,6 +21,12 @@ describe('oportunidades', () => {
     expect(b.paginas.map((p) => p.pagina)).toEqual(['/b', '/a']);
   });
 
+  it('counts one page once when it shows on two hosts (no false cannibalization)', () => {
+    const r = analizar([f('crm pymes', '/crm', 1, 120, 9), f('crm pymes', '/crm', 0, 80, 11)], []);
+    expect(r.canibalizacion).toEqual([]);
+    expect(porBusqueda([f('x', '/a', 1, 100, 4), f('x', '/a', 1, 100, 6)])[0].paginas).toEqual([{ pagina: '/a', impresiones: 200, clics: 2, posicion: 5 }]);
+  });
+
   it("uses the site's own CTR where it has data, generic elsewhere", () => {
     const c = curvaCtr(porBusqueda([f('a', '/a', 100, 500, 2)]));
     expect(c.tramos[0]).toMatchObject({ tramo: '1-3', ctr: 0.2, fuente: 'sitio' });
@@ -89,6 +95,8 @@ describe('indexación', () => {
     expect(etiquetar({ verdict: 'NEUTRAL', pageFetchState: 'NOT_FOUND' }).etiqueta).toBe('esperado');
     expect(etiquetar({ verdict: 'NEUTRAL', pageFetchState: 'NOT_FOUND' }, { importa: true }).etiqueta).toBe('arreglar');
     expect(etiquetar({ verdict: 'NEUTRAL', coverageState: 'Page with redirect' }).etiqueta).toBe('esperado');
+    expect(etiquetar({ verdict: 'FAIL', pageFetchState: 'REDIRECT_ERROR', coverageState: 'Redirect error' }).etiqueta).toBe('arreglar');
+    expect(etiquetar({ verdict: 'NEUTRAL', indexingState: 'BLOCKED_BY_ROBOTS_TXT' }).razon).toBe('robots.txt la bloquea');
     expect(etiquetar({ verdict: 'NEUTRAL', coverageState: 'Crawled - currently not indexed' }).etiqueta).toBe('revisar');
     expect(etiquetar({ verdict: 'PASS', userCanonical: 'https://a.mx/x/', googleCanonical: 'https://a.mx/y' }).etiqueta).toBe('revisar');
   });
