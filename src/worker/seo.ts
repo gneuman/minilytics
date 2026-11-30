@@ -66,12 +66,12 @@ export function matchProperty(domain: string, props: GscProperty[]): string | nu
   return null;
 }
 
-async function resolveProperty(env: Env, site: Site & { gsc_property?: string | null }): Promise<string | null> {
+export async function resolveProperty(env: Env, site: Site & { gsc_property?: string | null }): Promise<string | null> {
   if (site.gsc_property) return site.gsc_property;
   return matchProperty(site.domain, await gscProperties(env));
 }
 
-function gscQuery(env: Env, property: string, body: Record<string, unknown>) {
+export function gscQuery(env: Env, property: string, body: Record<string, unknown>) {
   const sa = parseServiceAccount(env.GSC_SERVICE_ACCOUNT)!;
   return googleFetch<{ rows?: { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }[] }>(
     sa,

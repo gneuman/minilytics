@@ -321,6 +321,21 @@ from here whenever it runs. The agent can never approve, and can only mark `publ
 impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the
 Monday report. Only the key of one of the admin's own sites can read it; a client site's key gets 403.
 
+### SEO with control: what to touch, what changed, did it work (GRO-1093)
+
+All free (Search Console only). They work for any site whose Search Console property has the service
+account as a user; if it doesn't, they answer **409** saying so. Ideas from
+[iannuttall/seo](https://github.com/iannuttall/seo) (Apache-2.0).
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/seo/oportunidades?dias=28&limite=20&min=30&marca=acme,acme labs` | The last `dias` (ending 3 days ago) against the same span before, as query × page. `curva`: the site's own CTR by position band (1-3, 4-6, 7-10, 11-20, 21+; a generic number where the band has under 300 impressions). `casiPrimera` (average position 4–20), `ctrBajo` (page one but under half the site's CTR at that position), `seApagan` (pages that lost 30% of clicks or 40% of impressions), `canibalizacion` (2+ pages with 10%+ of a search's impressions) and `acciones` (all of them, by `clicsExtra`: an estimate from the site's own curve). Brand searches (the domain name plus `marca`) are left out. Dismissed ones never come back. |
+| `POST /api/v1/seo/oportunidades/descartar` `{"tipo":"ctr_bajo","clave":"…","nota":"why"}` | Dismisses an opportunity for the site, with its reason. `GET …/oportunidades/descartes` lists them. |
+| `POST /api/v1/seo/cambios` `{"url":"/blog/x/","que":"new title","dia":"2026-11-30","busqueda":"…","tipo":"ctr_bajo"}` | Records an SEO change on a page (`dia` defaults to today). Answers `seMideEl`: 28 days later + 3 for Search Console. |
+| `GET /api/v1/seo/cambios` | Every change, newest first. The ones that are ready get measured on the call (28 days before vs 28 after; by clicks when there are 20+, else impressions; ±15% is `igual`) and keep their `resultado` (`subio`/`igual`/`bajo`). `atoradas`: pages whose last two changes did not go up; try something else there. |
+| `GET /api/v1/seo/comparar?fecha=2026-05-21&dias=14` | The `dias` before vs after `fecha` (default: the latest core update), whether that change is outside the site's normal movement (5th–95th percentile of the same comparison through its history), and Google's ranking updates in the window. Timing, never the cause. |
+| `GET /api/v1/seo/indexacion` | The latest Google URL Inspection of each checked URL, labelled `arreglar`, `revisar`, `esperado` or `indexada`, with the label before it and `nuevo` when it got worse. A daily cron checks one site's batch (its top 40 pages and pages changed in 60 days, 20 per run), so each site is checked about weekly. `POST …/indexacion/revisar?limite=20` checks now. |
+
 ---
 
 ## Agents (`/api/v1/agentes/*`)
