@@ -486,6 +486,7 @@ const en: Dict = {
 
   // Top menu and SEO reports (ReportesSeo)
   "nav.sites": "Sites",
+  "nav.client": "client",
   "nav.agents": "Agents",
   "nav.clients": "Clients",
   "nav.overview": "Overview",
@@ -1012,6 +1013,7 @@ const es: Dict = {
 
   // Menú superior y reportes SEO (ReportesSeo)
   "nav.sites": "Sitios",
+  "nav.client": "cliente",
   "nav.agents": "Agentes",
   "nav.clients": "Clientes",
   "nav.overview": "Resumen",

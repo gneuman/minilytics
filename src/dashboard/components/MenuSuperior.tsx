@@ -94,7 +94,7 @@ export function MenuSuperior({ path }: { path: string }) {
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
-                  {s.client_id ? ' · cliente' : ''}
+                  {s.client_id ? ` · ${t('nav.client')}` : ''}
                 </option>
               ))}
             </select>
