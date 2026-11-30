@@ -131,7 +131,7 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
             </h1>
             {rep.resumen && <p className="max-w-2xl text-[15px] leading-relaxed text-stone-600">{rep.resumen}</p>}
           </header>
-          {rep.tipo === 'plan' && estados && <ResumenArticulos estados={estados} t={t} />}
+          {rep.tipo === 'plan' && !!estados?.length && <ResumenArticulos estados={estados} t={t} />}
           {rep.bloques.map((b, i) => (
             <BloqueVista key={i} b={b} estados={estados} esAdmin={esAdmin} marcar={marcar} t={t} />
           ))}
