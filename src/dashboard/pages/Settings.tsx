@@ -317,6 +317,8 @@ curl -X POST ${origin}/api/v1/goals \\
 
       <SearchConsoleSection site={site} onSave={(p) => save(p)} />
 
+      <MercadoSeoSection site={site} onSave={(p) => save(p)} />
+
       <DataForSeoSection />
 
       <Section title={t('settings.general.title')}>
@@ -457,6 +459,62 @@ function LinkBuilder({ domain }: { domain: string }) {
       <p className="mt-2 text-xs text-stone-500">
         {t('settings.link.shorterPre')} <code>?ref=launch-tweet</code> {t('settings.link.shorterPost')}
       </p>
+    </Section>
+  );
+}
+
+/** Common DataForSEO markets; any other location_code can be typed. */
+const MERCADOS: Array<{ nombre: string; ubicacion: number; idioma: string }> = [
+  { nombre: 'Google México, español', ubicacion: 2484, idioma: 'es' },
+  { nombre: 'Google Estados Unidos, inglés', ubicacion: 2840, idioma: 'en' },
+];
+
+function MercadoSeoSection({ site, onSave }: { site: Site; onSave: (p: Partial<Site>) => Promise<void> }) {
+  const [ubicacion, setUbicacion] = useState(String(site.seo_ubicacion ?? ''));
+  const [idioma, setIdioma] = useState(site.seo_idioma ?? '');
+  const [busquedas, setBusquedas] = useState(site.seo_busquedas ?? '');
+  const lineas = busquedas.split('\n').filter((l) => l.trim()).length;
+  return (
+    <Section
+      title="Mercado de SEO"
+      desc="Dónde y en qué idioma se busca en Google para posiciones, volúmenes e investigación (DataForSEO). Vacío = Google México en español."
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {MERCADOS.map((m) => (
+            <button
+              key={m.ubicacion}
+              className="btn"
+              onClick={() => {
+                setUbicacion(String(m.ubicacion));
+                setIdioma(m.idioma);
+              }}
+            >
+              {m.nombre}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-stone-500">location_code (ciudad, estado o país)</span>
+            <input className="input w-40" inputMode="numeric" placeholder="2484" value={ubicacion} onChange={(e) => setUbicacion(e.target.value.replace(/\D/g, ''))} />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs text-stone-500">Idioma</span>
+            <input className="input w-24" placeholder="es" value={idioma} onChange={(e) => setIdioma(e.target.value)} />
+          </label>
+        </div>
+        <label className="block text-sm">
+          <span className="mb-1 block text-xs text-stone-500">Búsquedas fijas a seguir cada semana, una por línea ({lineas}/50). Se suman a las de Search Console.</span>
+          <textarea className="input h-32 font-mono text-[13px]" value={busquedas} onChange={(e) => setBusquedas(e.target.value)} />
+        </label>
+        <button
+          className="btn-dark"
+          onClick={() => onSave({ seo_ubicacion: ubicacion ? Number(ubicacion) : null, seo_idioma: idioma.trim() || null, seo_busquedas: busquedas })}
+        >
+          Guardar
+        </button>
+      </div>
     </Section>
   );
 }

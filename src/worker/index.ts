@@ -19,7 +19,7 @@ import { portfolio } from './portfolio';
 import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
 import { revisarIndexacionDelDia, seoCambios, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
 import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
-import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
+import { busquedasFijas, posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
@@ -618,12 +618,39 @@ app.patch('/api/sites/:id', async (c) => {
     if (cid && !(await c.env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first())) return c.json({ error: 'client not found' }, 400);
     next.client_id = cid;
   }
+  if (b.seo_ubicacion !== undefined) {
+    const u = b.seo_ubicacion === null ? null : Number(b.seo_ubicacion);
+    if (u !== null && !(Number.isInteger(u) && u >= 1000 && u <= 99_999_999)) return c.json({ error: 'seo_ubicacion: a DataForSEO location_code, e.g. 2840 for the United States' }, 400);
+    next.seo_ubicacion = u;
+  }
+  if (b.seo_idioma === null || typeof b.seo_idioma === 'string') {
+    const l = (b.seo_idioma ?? '').trim().toLowerCase() || null;
+    if (l && !/^[a-z]{2,3}(-[a-z]{2,4})?$/.test(l)) return c.json({ error: 'seo_idioma: a language code like en or es' }, 400);
+    next.seo_idioma = l;
+  }
+  if (b.seo_busquedas === null || typeof b.seo_busquedas === 'string') {
+    next.seo_busquedas = busquedasFijas(b.seo_busquedas).join('\n') || null;
+  }
   const gscChanged = typeof b.gsc_property === 'string' || b.gsc_property === null;
   if (gscChanged) next.gsc_property = (b.gsc_property ?? '').trim().slice(0, 300) || null;
   await c.env.DB.prepare(
-    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ?, pinned = ?, client_id = ? WHERE id = ?',
+    'UPDATE sites SET name = ?, domain = ?, timezone = ?, currency = ?, dodo_webhook_secret = ?, stripe_webhook_secret = ?, gsc_property = ?, pinned = ?, client_id = ?, seo_ubicacion = ?, seo_idioma = ?, seo_busquedas = ? WHERE id = ?',
   )
-    .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, next.pinned ?? 0, next.client_id ?? null, site.id)
+    .bind(
+      next.name,
+      next.domain,
+      next.timezone,
+      next.currency,
+      next.dodo_webhook_secret,
+      next.stripe_webhook_secret,
+      next.gsc_property ?? null,
+      next.pinned ?? 0,
+      next.client_id ?? null,
+      next.seo_ubicacion ?? null,
+      next.seo_idioma ?? null,
+      next.seo_busquedas ?? null,
+      site.id,
+    )
     .run();
   forgetSite(site.id);
   if (gscChanged && next.gsc_property !== site.gsc_property) {

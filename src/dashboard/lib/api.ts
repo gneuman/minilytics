@@ -35,6 +35,12 @@ export interface Site {
   pinned?: number | boolean;
   /** Client who owns the site (sees it read-only); null = yours. */
   client_id?: string | null;
+  /** DataForSEO location_code of the site's market (null = Google México). */
+  seo_ubicacion?: number | null;
+  /** DataForSEO language_code (null = es). */
+  seo_idioma?: string | null;
+  /** Fixed searches tracked every week, one per line. */
+  seo_busquedas?: string | null;
   created_at: number;
   visitors24h?: number;
   online?: number;
