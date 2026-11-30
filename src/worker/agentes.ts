@@ -11,7 +11,7 @@
 import type { Env } from './env';
 import { randomId } from './lib/crypto';
 import { ajuste, guardarAjuste } from './lib/dataforseo';
-import { moverCreditos, saldoCreditos } from './creditos';
+import { moverCreditos, precioPara, saldoCreditos } from './creditos';
 
 export interface Agente {
   id: string;
@@ -252,7 +252,7 @@ export async function avanzar(env: Env, id: string, b: any) {
 
 /**
  * Spend per site and agent, by month: DataForSEO + the agent's run, from the finished jobs, plus the
- * internal costs logged by hand (agente «interno»: never charged to the client).
+ * internal costs logged by hand (agente «interno»).
  */
 export async function costos(env: Env, meses = 6) {
   const desde = mesDe(Date.now() - meses * 31 * 86_400_000);
@@ -268,7 +268,7 @@ export async function costos(env: Env, meses = 6) {
             COALESCE(SUM(CASE WHEN g.fuente = 'dataforseo' THEN g.usd END), 0) AS dataforseo,
             COALESCE(SUM(CASE WHEN g.fuente = 'claude' THEN g.usd END), 0) AS claude,
             COALESCE(SUM(CASE WHEN g.fuente NOT IN ('dataforseo', 'claude') THEN g.usd END), 0) AS otros,
-            0 AS sin_costo_agente, 0 AS cobrado
+            0 AS sin_costo_agente, COALESCE(SUM(g.cobrado_usd), 0) AS cobrado
      FROM gastos_internos g JOIN sites s ON s.id = g.site_id
      WHERE substr(g.dia, 1, 7) >= ? GROUP BY substr(g.dia, 1, 7), g.site_id
      ORDER BY mes DESC, sitio`,
@@ -278,7 +278,7 @@ export async function costos(env: Env, meses = 6) {
   const r4 = (n: number) => Math.round(n * 10000) / 10000;
   return r.results.map((x) => {
     const total = r4(x.dataforseo + x.claude + x.otros);
-    const nombre = x.agente === 'interno' ? 'Gastos internos (no se cobran)' : (agente(x.agente)?.nombre ?? x.agente);
+    const nombre = x.agente === 'interno' ? 'Gastos de operación' : (agente(x.agente)?.nombre ?? x.agente);
     return { ...x, agenteNombre: nombre, total, margen: r4(x.cobrado - total) };
   });
 }
@@ -286,30 +286,38 @@ export async function costos(env: Env, meses = 6) {
 const FUENTES = ['dataforseo', 'claude', 'otro'];
 
 /**
- * Logs what it cost to operate a site that the client doesn't pay for (e.g. a DataForSEO run done
- * outside Minilytics). Never touches the client's credits; it only shows in «Lo que cuesta cada sitio».
+ * Logs what it cost to operate a site (e.g. a DataForSEO run done outside Minilytics). Every cost is
+ * logged; it's charged to the client's credits only when the site has a client who doesn't have SEO
+ * «incluido»: DataForSEO at the same price as a research run (× the multiplier in Ajustes), anything
+ * else at cost. Own sites and «incluido» clients are never charged.
  */
 export async function registrarGasto(env: Env, siteId: string, b: any, quien?: string | null) {
   const monto = usd(b?.usd);
   if (monto == null || monto === 0) throw new Error('Falta usd: un número mayor que 0');
-  if (monto > 1000) throw new Error('Un gasto interno es de máximo 1,000 USD');
+  if (monto > 1000) throw new Error('Un gasto es de máximo 1,000 USD');
   const fuente = FUENTES.includes(b?.fuente) ? b.fuente : null;
   if (!fuente) throw new Error('fuente debe ser dataforseo, claude u otro');
   const concepto = txt(b?.concepto, 300);
   if (!concepto) throw new Error('Falta concepto: qué se hizo');
   const dia = typeof b?.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.dia) ? b.dia : new Date().toISOString().slice(0, 10);
+  const s = await env.DB.prepare('SELECT s.client_id, c.seo_incluido FROM sites s LEFT JOIN clients c ON c.id = s.client_id WHERE s.id = ?')
+    .bind(siteId)
+    .first<{ client_id: string | null; seo_incluido: number | null }>();
+  let cobrado = 0;
+  if (s?.client_id && !s.seo_incluido) cobrado = fuente === 'dataforseo' ? (await precioPara(env, s.client_id, monto)).precio : Math.round(monto * 100) / 100;
   const id = randomId(8);
-  await env.DB.prepare('INSERT INTO gastos_internos (id, site_id, dia, fuente, usd, concepto, quien, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, siteId, dia, fuente, monto, concepto, txt(quien, 60), Date.now())
+  await env.DB.prepare('INSERT INTO gastos_internos (id, site_id, dia, fuente, usd, concepto, cobrado_usd, quien, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, siteId, dia, fuente, monto, concepto, cobrado, txt(quien, 60), Date.now())
     .run();
-  return { id, dia, fuente, usd: monto, concepto };
+  if (cobrado > 0 && s?.client_id) await moverCreditos(env, s.client_id, -cobrado, `${concepto} · ${dia}`.slice(0, 200), `gasto:${id}`);
+  return { id, dia, fuente, usd: monto, concepto, cobrado };
 }
 
 /** The internal costs of a site, newest first. */
 export async function gastosDelSitio(env: Env, siteId: string, limite = 200) {
-  const r = await env.DB.prepare('SELECT id, dia, fuente, usd, concepto, quien FROM gastos_internos WHERE site_id = ? ORDER BY dia DESC, creado DESC LIMIT ?')
+  const r = await env.DB.prepare('SELECT id, dia, fuente, usd, concepto, cobrado_usd, quien FROM gastos_internos WHERE site_id = ? ORDER BY dia DESC, creado DESC LIMIT ?')
     .bind(siteId, limite)
-    .all<{ id: string; dia: string; fuente: string; usd: number; concepto: string; quien: string | null }>();
+    .all<{ id: string; dia: string; fuente: string; usd: number; concepto: string; cobrado_usd: number; quien: string | null }>();
   return r.results;
 }
 

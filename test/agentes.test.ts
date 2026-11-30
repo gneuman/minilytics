@@ -123,23 +123,41 @@ describe('agentes por sitio', () => {
   });
 });
 
-describe('gastos internos', () => {
-  it('se registran por sitio, salen en costos y nunca tocan los créditos del cliente', async () => {
+describe('gastos de operación', () => {
+  async function cliente(e: any, sitioId: string, incluido: boolean) {
+    await sitio(e, sitioId);
+    await e.DB.prepare('INSERT INTO clients (id, name, email, password_hash, created_at, seo_incluido) VALUES (?, ?, ?, ?, 0, ?)').bind('c-' + sitioId, sitioId, sitioId + '@x.com', 'x', incluido ? 1 : 0).run();
+    await e.DB.prepare('UPDATE sites SET client_id = ? WHERE id = ?').bind('c-' + sitioId, sitioId).run();
+    await moverCreditos(e, 'c-' + sitioId, 20, 'Carga', 'carga:' + sitioId);
+  }
+
+  it('cliente «incluido»: se registra y sale en costos, pero no toca sus créditos', async () => {
     const e = env();
-    await sitio(e, 'dss');
-    await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at) VALUES ('c1', 'DSS', 'dss@x.com', 'x', 0)").run();
-    await e.DB.prepare("UPDATE sites SET client_id = 'c1' WHERE id = 'dss'").run();
-    await moverCreditos(e, 'c1', 20, 'Carga', 'carga:1');
-    const antes = await saldoCreditos(e, 'c1');
+    await cliente(e, 'dss', true);
     const mes = new Date().toISOString().slice(0, 7);
     const hoy = new Date().toISOString().slice(0, 10);
-    await registrarGasto(e, 'dss', { fuente: 'dataforseo', usd: 0.256, concepto: 'Keyword baseline', dia: hoy }, 'claude');
-    await registrarGasto(e, 'dss', { fuente: 'otro', usd: 1.5, concepto: 'Captura de pantalla' });
+    expect(await registrarGasto(e, 'dss', { fuente: 'dataforseo', usd: 0.256, concepto: 'Keyword baseline', dia: hoy }, 'claude')).toMatchObject({ cobrado: 0 });
+    await registrarGasto(e, 'dss', { fuente: 'otro', usd: 1.5, concepto: 'Herramienta' });
     const fila = (await costos(e)).find((x) => x.site_id === 'dss' && x.agente === 'interno');
-    expect(fila).toMatchObject({ mes, corridas: 2, dataforseo: 0.256, otros: 1.5, cobrado: 0, total: 1.756, agenteNombre: 'Gastos internos (no se cobran)' });
-    expect(antes).toBe(20);
-    expect(await saldoCreditos(e, 'c1')).toBe(20);
+    expect(fila).toMatchObject({ mes, corridas: 2, dataforseo: 0.256, otros: 1.5, cobrado: 0, total: 1.756, agenteNombre: 'Gastos de operación' });
+    expect(await saldoCreditos(e, 'c-dss')).toBe(20);
     expect((await gastosDelSitio(e, 'dss')).map((g) => g.usd).sort()).toEqual([0.256, 1.5]);
+  });
+
+  it('cliente que no lo tiene incluido: DataForSEO al precio de investigación (×5), lo demás al costo', async () => {
+    const e = env();
+    await cliente(e, 'otro', false);
+    expect(await registrarGasto(e, 'otro', { fuente: 'dataforseo', usd: 0.2, concepto: 'Posiciones' })).toMatchObject({ cobrado: 1 });
+    expect(await registrarGasto(e, 'otro', { fuente: 'claude', usd: 1.25, concepto: 'Agente' })).toMatchObject({ cobrado: 1.25 });
+    expect(await saldoCreditos(e, 'c-otro')).toBe(17.75);
+    const fila = (await costos(e)).find((x) => x.site_id === 'otro' && x.agente === 'interno');
+    expect(fila).toMatchObject({ cobrado: 2.25, total: 1.45, margen: 0.8 });
+  });
+
+  it('sitio propio (sin cliente): se registra y no se cobra a nadie', async () => {
+    const e = env();
+    await sitio(e, 'propio');
+    expect(await registrarGasto(e, 'propio', { fuente: 'dataforseo', usd: 0.1, concepto: 'x' })).toMatchObject({ cobrado: 0 });
   });
 
   it('valida monto, fuente y concepto', async () => {
