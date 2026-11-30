@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, marcarHecho, nuevaLlaveAgentes, proponer, trabajos } from '../src/worker/agentes';
+import { agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, gastosDelSitio, guardarFicha, marcarHecho, nuevaLlaveAgentes, proponer, registrarGasto, trabajos } from '../src/worker/agentes';
 import { moverCreditos, saldoCreditos } from '../src/worker/creditos';
 import { d1 } from './d1';
 
@@ -120,5 +120,33 @@ describe('agentes por sitio', () => {
     const [l] = await trabajos(e, { estado: 'listo' });
     expect(l).toMatchObject({ id: t.id, reporte_id: 'p1', costo_real: 0.2535, nota: 'Hecho a mano' });
     await expect(marcarHecho(e, t.id, {})).rejects.toThrow(/ya está listo/);
+  });
+});
+
+describe('gastos internos', () => {
+  it('se registran por sitio, salen en costos y nunca tocan los créditos del cliente', async () => {
+    const e = env();
+    await sitio(e, 'dss');
+    await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at) VALUES ('c1', 'DSS', 'dss@x.com', 'x', 0)").run();
+    await e.DB.prepare("UPDATE sites SET client_id = 'c1' WHERE id = 'dss'").run();
+    await moverCreditos(e, 'c1', 20, 'Carga', 'carga:1');
+    const antes = await saldoCreditos(e, 'c1');
+    const mes = new Date().toISOString().slice(0, 7);
+    const hoy = new Date().toISOString().slice(0, 10);
+    await registrarGasto(e, 'dss', { fuente: 'dataforseo', usd: 0.256, concepto: 'Keyword baseline', dia: hoy }, 'claude');
+    await registrarGasto(e, 'dss', { fuente: 'otro', usd: 1.5, concepto: 'Captura de pantalla' });
+    const fila = (await costos(e)).find((x) => x.site_id === 'dss' && x.agente === 'interno');
+    expect(fila).toMatchObject({ mes, corridas: 2, dataforseo: 0.256, otros: 1.5, cobrado: 0, total: 1.756, agenteNombre: 'Gastos internos (no se cobran)' });
+    expect(antes).toBe(20);
+    expect(await saldoCreditos(e, 'c1')).toBe(20);
+    expect((await gastosDelSitio(e, 'dss')).map((g) => g.usd).sort()).toEqual([0.256, 1.5]);
+  });
+
+  it('valida monto, fuente y concepto', async () => {
+    const e = env();
+    await sitio(e, 'x');
+    await expect(registrarGasto(e, 'x', { fuente: 'dataforseo', usd: 0, concepto: 'a' })).rejects.toThrow(/usd/);
+    await expect(registrarGasto(e, 'x', { fuente: 'ahrefs', usd: 1, concepto: 'a' })).rejects.toThrow(/fuente/);
+    await expect(registrarGasto(e, 'x', { fuente: 'claude', usd: 1 })).rejects.toThrow(/concepto/);
   });
 });
