@@ -17,6 +17,7 @@ import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
 import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
+import { revisarIndexacionDelDia, seoCambios, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
 import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
@@ -176,6 +177,15 @@ app.post('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
   }
 });
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
+// SEO con control (GRO-1093): oportunidades, cambios medidos a 28 días, antes/después y indexación.
+app.get('/api/v1/seo/oportunidades', seoOportunidades);
+app.post('/api/v1/seo/oportunidades/descartar', seoDescartar);
+app.get('/api/v1/seo/oportunidades/descartes', seoDescartes);
+app.get('/api/v1/seo/cambios', seoCambios);
+app.post('/api/v1/seo/cambios', seoNuevoCambio);
+app.get('/api/v1/seo/comparar', seoComparar);
+app.get('/api/v1/seo/indexacion', seoIndexacion);
+app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
 // Agents (the worker and n8n): one key for every site. Nothing runs without Gabriel's approval:
 // the worker only takes «aprobado» jobs. See src/worker/agentes.ts.
 app.use('/api/v1/agentes/*', requireAgentKey);
@@ -839,5 +849,7 @@ export default {
     ctx.waitUntil(recogerTodo(env));
     // Mondays: weekly Google positions (DataForSEO, cached 7 days so each search is paid once a week).
     if (new Date().getUTCDay() === 1) ctx.waitUntil(syncRankingsAll(env));
+    // Every day: Google's URL inspection for one site's batch (top pages + pages changed), so each site is checked weekly.
+    ctx.waitUntil(revisarIndexacionDelDia(env).catch(() => null));
   },
 } satisfies ExportedHandler<AppEnv['Bindings']>;
