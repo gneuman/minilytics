@@ -99,7 +99,8 @@ describe('guardián de 404: de punta a punta contra D1', () => {
 
     expect((await barrido(DB, 's', 'gabrielneuman.com', 'n8n')).avisos).toEqual([]); // la segunda corrida no repite
 
-    expect((await aplicarDecisiones(DB, 's', [{ clave: '/curso-viejo', estadoLinear: 'canceled' }], 'n8n')).cambios).toEqual([{ clave: '/curso-viejo', antes: 'avisada', despues: 'ignorar' }]);
+    expect((await aplicarDecisiones(DB, 's', [{ issue: 'GRO-2000', estadoLinear: 'triage' }], 'n8n')).cambios).toEqual([]); // sigue en Triage: sin decidir
+    expect((await aplicarDecisiones(DB, 's', [{ issue: 'GRO-2000', estadoLinear: 'canceled' }], 'n8n')).cambios).toEqual([{ clave: '/curso-viejo', antes: 'avisada', despues: 'ignorar' }]);
     for (let i = 0; i < 10; i++) await visita('/curso-viejo');
     expect((await barrido(DB, 's', 'gabrielneuman.com', 'n8n')).avisos).toEqual([]);
     const l = await lista(DB, 's', 'gabrielneuman.com', 30);

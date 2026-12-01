@@ -5,7 +5,7 @@
  * - GET  /api/v1/guardian404/lista?dias=30   Todas las rutas contadas, con su situación (también en el dashboard).
  * - POST /api/v1/guardian404/barrido         Lo que n8n tiene que avisar hoy (máximo 10). Lo marca como avisado.
  * - POST /api/v1/guardian404/issue           {clave, issue}: el issue de Linear que abrió n8n para esa clave.
- * - POST /api/v1/guardian404/decisiones      {decisiones: [{clave, estadoLinear}]}: lo que pasó en Linear se vuelve regla.
+ * - POST /api/v1/guardian404/decisiones      {decisiones: [{issue | clave, estadoLinear}]}: lo que pasó en Linear se vuelve regla.
  * - GET|PUT /api/v1/guardian404/umbral       {personas, externas, dias}.
  */
 import type { Context } from 'hono';
@@ -127,14 +127,15 @@ export async function guardarIssue(db: D1Database, siteId: string, clave: string
  * una decisión a «sin decidir». Devuelve cuántas cambiaron.
  */
 export async function aplicarDecisiones(db: D1Database, siteId: string, decisiones: unknown, por: string) {
-  if (!Array.isArray(decisiones)) throw new Error('decisiones debe ser una lista de {clave, estadoLinear}');
+  if (!Array.isArray(decisiones)) throw new Error('decisiones debe ser una lista de {issue o clave, estadoLinear}');
   const reglas = await leerReglas(db, siteId);
   const now = Date.now();
   const cambios: { clave: string; antes: Estado; despues: Estado }[] = [];
   const stmts: D1PreparedStatement[] = [];
+  const porIssue = new Map([...reglas.values()].filter((r) => r.issue).map((r) => [r.issue!, r]));
   for (const d of decisiones.slice(0, 200)) {
     const clave = typeof d?.clave === 'string' ? d.clave : '';
-    const r = reglas.get(clave) ?? reglas.get(normalizar(clave));
+    const r = (typeof d?.issue === 'string' ? porIssue.get(d.issue) : undefined) ?? reglas.get(clave) ?? reglas.get(normalizar(clave));
     if (!r || typeof d?.estadoLinear !== 'string') continue;
     const nuevo = decisionDeLinear(r.tipo, d.estadoLinear);
     if (!nuevo || nuevo === r.estado) continue;
