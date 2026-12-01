@@ -9,6 +9,7 @@ import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
 import { rememberOwnerDevice } from './owner';
+import { limpiarIntentos, registrarIntento } from './lib/login-limite';
 import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, realtime, visitorProfile, visitors, type FunnelStep } from './stats';
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
@@ -30,8 +31,6 @@ import { resolveRange } from './lib/time';
 const app = new Hono<AppEnv>();
 const AUTH_COOKIE = 'ml_auth';
 const AUTH_DAYS = 30;
-const MAX_FAILURES = 10;
-const LOCKOUT_MS = 15 * 60_000;
 
 // Blindaje básico para todo lo que responde el Worker (API y páginas de la app). Los archivos
 // estáticos reciben los mismos encabezados desde public/_headers. El script de rastreo y su
@@ -243,17 +242,11 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'Set ADMIN_PASSWORD and SESSION_SECRET (see README).' }, 500);
   }
   // Lock an IP out after too many wrong passwords, so a public dashboard can't be brute-forced.
-  // El intento se registra y se cuenta en un solo batch atómico ANTES de verificar la contraseña:
-  // verificar primero y registrar después dejaría pasar una ráfaga de intentos en paralelo bajo el límite.
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
   const now = Date.now();
-  const [, , attempts] = await c.env.DB.batch([
-    c.env.DB.prepare('DELETE FROM login_failures WHERE ts < ?').bind(now - LOCKOUT_MS),
-    c.env.DB.prepare('INSERT INTO login_failures (ip, ts) VALUES (?, ?)').bind(ip, now),
-    c.env.DB.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE ip = ? AND ts > ?').bind(ip, now - LOCKOUT_MS),
-  ]);
-  if (((attempts.results[0] as { n: number } | undefined)?.n ?? 0) > MAX_FAILURES) {
-    return c.json({ error: 'Too many wrong attempts. Try again in 15 minutes.' }, 429);
+  const limite = await registrarIntento(c.env.DB, ip, now);
+  if (limite.bloqueado) {
+    return c.json({ error: `Demasiados intentos. Espera ${limite.minutos} min sin intentar y vuelve a probar.` }, 429);
   }
   const { password, email } = await c.req.json<{ password?: string; email?: string }>().catch(() => ({ password: undefined, email: undefined }));
   // With an email it's a client; without one, the admin password.
@@ -265,7 +258,9 @@ app.post('/api/auth/login', async (c) => {
       who = 'c_' + cl.id;
       await c.env.DB.prepare('UPDATE clients SET last_login_at = ? WHERE id = ?').bind(now, cl.id).run();
     }
-  } else if (password && passwordsMatch(password, c.env.ADMIN_PASSWORD)) {
+  }
+  // Sin correo, o con un correo que el navegador llenó solo: la contraseña de admin también entra.
+  if (!who && password && passwordsMatch(password, c.env.ADMIN_PASSWORD)) {
     who = 'admin';
   }
   if (!who) {
@@ -273,7 +268,7 @@ app.post('/api/auth/login', async (c) => {
     await new Promise((r) => setTimeout(r, 500));
     return c.json({ error: correo ? 'Correo o contraseña incorrectos' : 'Wrong password' }, 401);
   }
-  await c.env.DB.prepare('DELETE FROM login_failures WHERE ip = ?').bind(ip).run();
+  await limpiarIntentos(c.env.DB, ip);
   const expires = Date.now() + AUTH_DAYS * 86_400_000;
   setCookie(c, AUTH_COOKIE, await signToken(c.env.SESSION_SECRET, `${who}.${expires}`), {
     httpOnly: true,
