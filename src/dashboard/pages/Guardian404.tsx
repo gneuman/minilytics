@@ -136,8 +136,13 @@ export function Guardian404({ siteId }: { siteId: string }) {
                 const [texto, color] = ETIQUETA[f.situacion];
                 return (
                   <tr key={f.ruta} className="border-b border-stone-50 last:border-0">
-                    <td className="max-w-[22rem] truncate px-4 py-2.5 font-mono text-[13px]" title={f.ruta}>
-                      {f.ruta}
+                    <td className="max-w-[22rem] px-4 py-2.5" title={f.ruta}>
+                      <div className="truncate font-mono text-[13px]">{f.ruta}</div>
+                      {/* En el celular la tabla no cabe: qué pasa va debajo de la ruta. */}
+                      <div className="mt-1 sm:hidden">
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>{texto}</span>
+                        {f.issue && <span className="ml-2 text-xs text-stone-500">{f.issue}</span>}
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{f.personas}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-stone-500">{f.visitas}</td>
