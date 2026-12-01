@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import { handleEvent } from './collect';
 import { forgetSite, getSite, requireApiKey, type AppEnv, type Site, type Who } from './env';
-import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, marcarHecho, mesDe, nuevaLlaveAgentes, proponer, trabajos } from './agentes';
+import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, gastosDelSitio, guardarFicha, marcarHecho, mesDe, nuevaLlaveAgentes, proponer, registrarGasto, trabajos } from './agentes';
 import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
@@ -96,6 +96,21 @@ app.get('/api/v1/read/ai', handleAiApi);
 // SEO: the single source for agents (Simón, Grok, n8n, the prospect file). See docs/API.md.
 app.use('/api/v1/seo/*', keyOAgente);
 app.get('/api/v1/seo/resumen', seoResumen);
+// Internal costs of operating the site (never charged to the client). See docs/API.md.
+// Only the agency sees or logs them: the agents key, not a site's own key.
+const soloAgentes = async (c: Context<AppEnv>, next: Next) => {
+  if (!c.req.header('authorization')?.replace(/^Bearer\s+/i, '').startsWith('mla_')) return c.json({ error: 'Solo con la llave de agentes' }, 403);
+  await next();
+};
+app.use('/api/v1/seo/gastos', soloAgentes);
+app.post('/api/v1/seo/gastos', async (c) => {
+  try {
+    return c.json(await registrarGasto(c.env, c.get('site').id, await c.req.json().catch(() => ({})), c.req.header('x-quien')), 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.get('/api/v1/seo/gastos', async (c) => c.json({ gastos: await gastosDelSitio(c.env, c.get('site').id) }));
 app.get('/api/v1/seo/serp', seoSerp);
 app.post('/api/v1/seo/volumen', seoVolumen);
 app.get('/api/v1/seo/volumen', seoVolumen);
