@@ -22,7 +22,7 @@ export async function leerUmbral(db: D1Database, siteId: string): Promise<Umbral
 
 export async function leerReglas(db: D1Database, siteId: string): Promise<Map<string, Regla>> {
   const { results } = await db
-    .prepare('SELECT clave, tipo, estado, issue, avisada_con FROM guardian404 WHERE site_id = ?')
+    .prepare('SELECT clave, tipo, estado, issue, avisada_con, actualizado FROM guardian404 WHERE site_id = ?')
     .bind(siteId)
     .all<Regla>();
   return new Map(results.map((r) => [r.clave, r]));
@@ -30,6 +30,8 @@ export async function leerReglas(db: D1Database, siteId: string): Promise<Map<st
 
 /** Cuántas visitas, personas y personas de fuera tuvo cada ruta 404 desde `desde`. */
 export async function contar(db: D1Database, siteId: string, dominio: string, desde: number): Promise<Conteo[]> {
+  // Un evento con props cortados (el colector recorta a 1000 caracteres) no es JSON válido: se salta.
+  const REF = `CASE WHEN json_valid(props) THEN json_extract(props, '$.referer') END`;
   const [base, refs] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
@@ -39,9 +41,8 @@ export async function contar(db: D1Database, siteId: string, dominio: string, de
       .bind(siteId, desde),
     db
       .prepare(
-        `SELECT lower(path) AS ruta, json_extract(props, '$.referer') AS ref, COUNT(DISTINCT visitor_id) AS personas
-         FROM events WHERE site_id = ? AND type = 'goal' AND name = '404' AND ts >= ? AND json_extract(props, '$.referer') <> ''
-         GROUP BY lower(path), ref`,
+        `SELECT DISTINCT lower(path) AS ruta, ${REF} AS ref, visitor_id AS v
+         FROM events WHERE site_id = ? AND type = 'goal' AND name = '404' AND ts >= ? AND ${REF} <> ''`,
       )
       .bind(siteId, desde),
   ]);
@@ -56,20 +57,22 @@ export async function contar(db: D1Database, siteId: string, dominio: string, de
     c.ultima = Math.max(c.ultima, Number(r.ultima));
     porRuta.set(ruta, c);
   }
-  const deFuera = new Map<string, Map<string, number>>();
+  // Personas de fuera, sin contar dos veces a quien llegó desde dos sitios distintos.
+  const deFuera = new Map<string, { personas: Set<string>; refs: Map<string, number> }>();
   for (const r of refs.results) {
     const ref = String(r.ref ?? '');
     if (!esExterno(ref, dominio)) continue;
     const ruta = normalizar(String(r.ruta));
-    const m = deFuera.get(ruta) ?? new Map<string, number>();
-    m.set(ref, (m.get(ref) ?? 0) + Number(r.personas));
+    const m = deFuera.get(ruta) ?? { personas: new Set<string>(), refs: new Map<string, number>() };
+    m.personas.add(String(r.v));
+    m.refs.set(ref, (m.refs.get(ref) ?? 0) + 1);
     deFuera.set(ruta, m);
   }
   for (const [ruta, m] of deFuera) {
     const c = porRuta.get(ruta);
     if (!c) continue;
-    c.externas = [...m.values()].reduce((a, b) => a + b, 0);
-    c.referers = [...m].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ref]) => ref);
+    c.externas = m.personas.size;
+    c.referers = [...m.refs].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ref]) => ref);
   }
   return [...porRuta.values()].sort((a, b) => b.personas - a.personas || b.visitas - a.visitas);
 }
@@ -92,19 +95,24 @@ export async function lista(db: D1Database, siteId: string, dominio: string, dia
 export async function barrido(db: D1Database, siteId: string, dominio: string, por: string) {
   const [u, reglas] = await Promise.all([leerUmbral(db, siteId), leerReglas(db, siteId)]);
   const conteos = await contar(db, siteId, dominio, Date.now() - u.dias * DAY);
-  const { avisos, totales } = elegir(conteos, reglas, u);
   const now = Date.now();
+  const elegidos = elegir(conteos, reglas, u, undefined, now);
+  const { totales } = elegidos;
+  let avisos = elegidos.avisos;
   if (avisos.length) {
-    await db.batch(
+    // Candado: si otro barrido tocó la clave en el último minuto (n8n reintentó), esta corrida no la avisa.
+    const res = await db.batch(
       avisos.map((a) =>
         db
           .prepare(
             `INSERT INTO guardian404 (site_id, clave, tipo, estado, issue, avisada_con, quien, creado, actualizado) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)
-             ON CONFLICT (site_id, clave) DO UPDATE SET avisada_con = excluded.avisada_con, actualizado = excluded.actualizado`,
+             ON CONFLICT (site_id, clave) DO UPDATE SET avisada_con = excluded.avisada_con, actualizado = excluded.actualizado
+             WHERE guardian404.actualizado < ?`,
           )
-          .bind(siteId, a.clave, a.tipo, a.tipo === 'patron' ? 'propuesta' : 'avisada', a.personas, por, now, now),
+          .bind(siteId, a.clave, a.tipo, a.tipo === 'patron' ? 'propuesta' : 'avisada', a.personas, por, now, now, now - 60_000),
       ),
     );
+    avisos = avisos.filter((_, i) => (res[i]?.meta.changes ?? 0) > 0);
   }
   return {
     umbral: u,

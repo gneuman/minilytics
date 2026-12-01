@@ -23,6 +23,8 @@ export interface Regla {
   estado: Estado;
   issue: string | null;
   avisada_con: number | null;
+  /** Última vez que el barrido o n8n tocaron la clave (ms). */
+  actualizado?: number | null;
 }
 
 export interface Conteo {
@@ -48,6 +50,9 @@ export interface Aviso {
 }
 
 export const MAX_AVISOS = 10;
+/** Una clave avisada que sigue sin issue después de esto se vuelve a avisar: n8n falló al crearlo. */
+export const REINTENTO_MS = 20 * 3_600_000;
+const sinIssueViejo = (r: Regla, ahora: number) => !r.issue && (r.actualizado ?? 0) < ahora - REINTENTO_MS;
 
 /** Minúsculas, sin query ni hash, decodificada y sin "/" final (igual que normalizePath del colector). */
 export function normalizar(ruta: string): string {
@@ -121,11 +126,14 @@ export function proponerPatrones(reglas: Map<string, Regla>, minimo = 3): { clav
 export type Situacion = 'contando' | 'ruido' | 'avisar' | 'avisada' | 'ignorar' | 'atendida' | 'patron';
 
 /** Qué le toca a una ruta contada, según sus reglas y el umbral. */
-export function situacion(c: Conteo, reglas: Map<string, Regla>, u: Umbral): Situacion {
+export function situacion(c: Conteo, reglas: Map<string, Regla>, u: Umbral, ahora = Date.now()): Situacion {
   const r = reglaQueAplica(c.ruta, reglas);
   if (r?.tipo === 'patron') return 'patron';
   if (r?.estado === 'ignorar' || r?.estado === 'atendida') return r.estado;
-  if (r?.estado === 'avisada') return (r.avisada_con ?? 0) > 0 && c.personas >= 2 * (r.avisada_con ?? 0) ? 'avisar' : 'avisada';
+  if (r?.estado === 'avisada') {
+    if (sinIssueViejo(r, ahora)) return 'avisar';
+    return (r.avisada_con ?? 0) > 0 && c.personas >= 2 * (r.avisada_con ?? 0) ? 'avisar' : 'avisada';
+  }
   if (esRuido(c.ruta)) return 'ruido';
   return cruzaUmbral(c, u) ? 'avisar' : 'contando';
 }
@@ -134,18 +142,22 @@ export function situacion(c: Conteo, reglas: Map<string, Regla>, u: Umbral): Sit
  * El barrido: de las rutas contadas, cuáles se avisan hoy (las de más personas primero, máximo 10,
  * los patrones propuestos antes que las rutas) y los totales para el resumen.
  */
-export function elegir(conteos: Conteo[], reglas: Map<string, Regla>, u: Umbral, max = MAX_AVISOS) {
+export function elegir(conteos: Conteo[], reglas: Map<string, Regla>, u: Umbral, max = MAX_AVISOS, ahora = Date.now()) {
   const totales: Record<Situacion, number> = { contando: 0, ruido: 0, avisar: 0, avisada: 0, ignorar: 0, atendida: 0, patron: 0 };
   const avisos: Aviso[] = [];
   for (const c of conteos) {
-    const s = situacion(c, reglas, u);
+    const s = situacion(c, reglas, u, ahora);
     totales[s]++;
     if (s === 'avisar') {
       avisos.push({ clave: c.ruta, tipo: 'ruta', personas: c.personas, externas: c.externas, referers: c.referers, rutas: [c.ruta], issue: reglas.get(c.ruta)?.issue ?? null });
     }
   }
   avisos.sort((a, b) => b.personas - a.personas || b.externas - a.externas || a.clave.localeCompare(b.clave));
-  const patrones: Aviso[] = proponerPatrones(reglas).map((p) => ({ clave: p.clave, tipo: 'patron', personas: 0, externas: 0, referers: [], rutas: p.rutas, issue: null }));
+  // Propuestas nuevas, y las que se marcaron pero n8n no alcanzó a abrir su issue.
+  const pendientes = [...reglas.values()]
+    .filter((r) => r.tipo === 'patron' && r.estado === 'propuesta' && sinIssueViejo(r, ahora))
+    .map((r) => ({ clave: r.clave, rutas: [...reglas.values()].filter((x) => x.tipo === 'ruta' && x.estado === 'ignorar' && cubre(r.clave, x.clave)).map((x) => x.clave).sort() }));
+  const patrones: Aviso[] = [...proponerPatrones(reglas), ...pendientes].map((p) => ({ clave: p.clave, tipo: 'patron', personas: 0, externas: 0, referers: [], rutas: p.rutas, issue: null }));
   return { avisos: [...patrones, ...avisos].slice(0, max), totales };
 }
 
@@ -173,14 +185,15 @@ export function titulo(a: Aviso, dominio: string): string {
 }
 
 /**
- * Lo que dice Linear se vuelve regla. Ruta: cancelada o duplicada = «dejar pasar»; fuera de Triage en
- * otro estado = la tomaron (crear o redirigir). Patrón: cancelado = no; fuera de Triage = sí.
- * Lo que sigue en Triage todavía no es decisión.
+ * Lo que dice Linear se vuelve regla. Ruta: cancelada o duplicada = «dejar pasar»; en curso o
+ * terminada = la tomaron (crear o redirigir). Patrón: cancelado = no; en curso o terminado = sí.
+ * Triage, Backlog y Todo todavía no son decisión: moverlo de cola no dice qué se quiere.
  */
 export function decisionDeLinear(tipo: 'ruta' | 'patron', estadoTipo: string): Estado | null {
   const t = estadoTipo.toLowerCase();
-  if (t === 'triage') return null;
   const cancelado = t === 'canceled' || t === 'cancelled' || t === 'duplicate';
+  const tomada = t === 'started' || t === 'completed';
+  if (!cancelado && !tomada) return null;
   if (tipo === 'ruta') return cancelado ? 'ignorar' : 'atendida';
   return cancelado ? 'rechazada' : 'aceptada';
 }

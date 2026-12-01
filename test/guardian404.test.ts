@@ -4,7 +4,7 @@ import { cubre, decisionDeLinear, elegir, esExterno, esRuido, normalizar, patron
 import { d1 } from './d1';
 
 const c = (ruta: string, personas: number, externas = 0): Conteo => ({ ruta, visitas: personas, personas, externas, referers: [], primera: 0, ultima: 0 });
-const reglas = (...r: Partial<Regla>[]) => new Map(r.map((x) => [x.clave!, { tipo: 'ruta', estado: 'avisada', issue: null, avisada_con: null, ...x } as Regla]));
+const reglas = (...r: Partial<Regla>[]) => new Map(r.map((x) => [x.clave!, { tipo: 'ruta', estado: 'avisada', issue: null, avisada_con: null, actualizado: Date.now(), ...x } as Regla]));
 
 describe('guardián de 404: la regla', () => {
   it('normaliza como el colector, en minúsculas', () => {
@@ -55,6 +55,13 @@ describe('guardián de 404: la regla', () => {
     expect(totales.avisar).toBe(15);
   });
 
+  it('si n8n no alcanzó a abrir el issue, se vuelve a avisar al día siguiente', () => {
+    const viejo = Date.now() - 21 * 3_600_000;
+    expect(situacion(c('/curso', 12), reglas({ clave: '/curso', avisada_con: 12, actualizado: viejo }), UMBRAL_DEFAULT)).toBe('avisar');
+    expect(situacion(c('/curso', 12), reglas({ clave: '/curso', avisada_con: 12, actualizado: viejo, issue: 'GRO-1' }), UMBRAL_DEFAULT)).toBe('avisada');
+    expect(situacion(c('/curso', 12), reglas({ clave: '/curso', avisada_con: 12 }), UMBRAL_DEFAULT)).toBe('avisada');
+  });
+
   it('referer de fuera, títulos y decisiones de Linear', () => {
     expect(esExterno('https://www.google.com/', 'gabrielneuman.com')).toBe(true);
     expect(esExterno('https://www.gabrielneuman.com/blog/', 'gabrielneuman.com')).toBe(false);
@@ -62,7 +69,10 @@ describe('guardián de 404: la regla', () => {
     expect(titulo({ clave: '/curso', tipo: 'ruta', personas: 12, externas: 0, referers: [], rutas: ['/curso'], issue: null }, 'gabrielneuman.com')).toBe('Decidir si /curso se crea, se redirige o se deja pasar en gabrielneuman.com (12 personas)');
     expect(decisionDeLinear('ruta', 'triage')).toBeNull();
     expect(decisionDeLinear('ruta', 'canceled')).toBe('ignorar');
-    expect(decisionDeLinear('ruta', 'unstarted')).toBe('atendida');
+    expect(decisionDeLinear('ruta', 'unstarted')).toBeNull();
+    expect(decisionDeLinear('ruta', 'backlog')).toBeNull();
+    expect(decisionDeLinear('ruta', 'started')).toBe('atendida');
+    expect(decisionDeLinear('patron', 'backlog')).toBeNull();
     expect(decisionDeLinear('patron', 'canceled')).toBe('rechazada');
     expect(decisionDeLinear('patron', 'completed')).toBe('aceptada');
   });
@@ -116,6 +126,30 @@ describe('guardián de 404: de punta a punta contra D1', () => {
     const b = await barrido(DB, 's', 'gabrielneuman.com', 'n8n');
     expect(b.avisos.map((a) => a.clave)).toEqual(['/guia']);
     expect(b.avisos[0]).toMatchObject({ externas: 3, referers: ['https://reddit.com/r/x'] });
+  });
+
+  it('un evento con props cortados no tumba la lista ni el barrido', async () => {
+    const { DB, visita } = await sitio();
+    await DB.prepare("INSERT INTO events (site_id, session_id, visitor_id, ts, type, name, path, props) VALUES ('s', 'x', 'vx', ?, 'goal', '404', '/rota', ?)")
+      .bind(Date.now() - 1000, '{"ruta":"/rota","referer":"https://otro.com/' + 'a'.repeat(50))
+      .run();
+    await visita('/guia', 'https://reddit.com/r/x');
+    await visita('/guia', 'https://news.ycombinator.com/', 'v0'); // la misma persona desde otro sitio: cuenta una vez
+    const l = await lista(DB, 's', 'gabrielneuman.com', 30);
+    expect(l.filas.map((f) => f.ruta).sort()).toEqual(['/guia', '/rota']);
+    expect(l.filas.find((f) => f.ruta === '/guia')).toMatchObject({ personas: 1, externas: 1 });
+    await expect(barrido(DB, 's', 'gabrielneuman.com', 'n8n')).resolves.toBeTruthy();
+  });
+
+  it('si n8n repite el barrido antes de abrir el issue, no sale el aviso dos veces', async () => {
+    const { DB, visita } = await sitio();
+    await guardarUmbral(DB, 's', { personas: 1, externas: 1, dias: 7 });
+    await visita('/curso');
+    expect((await barrido(DB, 's', 'gabrielneuman.com', 'n8n')).avisos).toHaveLength(1);
+    // Simula que el barrido anterior quedó a medias hace un día: avisada, sin issue.
+    await DB.prepare('UPDATE guardian404 SET actualizado = ? WHERE clave = ?').bind(Date.now() - 21 * 3_600_000, '/curso').run();
+    const [a, b] = await Promise.all([barrido(DB, 's', 'gabrielneuman.com', 'n8n'), barrido(DB, 's', 'gabrielneuman.com', 'n8n')]);
+    expect(a.avisos.length + b.avisos.length).toBe(1);
   });
 
   it('no acepta issues ni claves inventadas ni umbrales raros', async () => {

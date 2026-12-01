@@ -21,7 +21,12 @@ export function d1(): D1Database {
         return (db.prepare(sql).get(...(args as any[])) as T) ?? null;
       },
       async all<T>() {
-        return { results: db.prepare(sql).all(...(args as any[])) as T[] };
+        // Like D1: a write answers with no rows and with how many it changed.
+        if (!/^\s*(select|with|pragma)\b/i.test(sql) && !/\breturning\b/i.test(sql)) {
+          const r = db.prepare(sql).run(...(args as any[]));
+          return { results: [] as T[], meta: { changes: Number(r.changes) } };
+        }
+        return { results: db.prepare(sql).all(...(args as any[])) as T[], meta: { changes: 0 } };
       },
       async run() {
         const r = db.prepare(sql).run(...(args as any[]));
