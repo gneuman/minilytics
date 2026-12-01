@@ -1,4 +1,5 @@
 import type { Context, Next } from 'hono';
+import { esLlaveAgentes } from './agentes';
 
 export interface Env {
   DB: D1Database;
@@ -57,10 +58,25 @@ export function forgetSite(id: string) {
   siteCache.delete(id);
 }
 
-/** Resolve the site from an `Authorization: Bearer <api_key>` header, or null. */
+/**
+ * Resolve the site from `Authorization: Bearer <key>`, or null. Two keys work:
+ *  - a site's own key (`ml_…`): that site;
+ *  - the master key (the agents key, `mla_…`): any site, named in `x-sitio` (or `?sitio=`) by id or domain.
+ * Every API route reads, writes and ingests through here, so the master key works on all of them
+ * (Gabriel, 2026-12-01: «necesito poder ver TODOS los sitios con mi API maestra»).
+ */
 export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
-  const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
+  const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (!key) return null;
+  if (key.startsWith('mla_')) {
+    if (!(await esLlaveAgentes(c.env, key))) return null;
+    const ref = (c.req.header('x-sitio') || c.req.query('sitio') || '').trim().toLowerCase();
+    if (!ref) return null;
+    return (
+      (await getSite(c.env.DB, ref)) ??
+      (await c.env.DB.prepare('SELECT * FROM sites WHERE domain = ? ORDER BY created_at LIMIT 1').bind(ref.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).first<Site>())
+    );
+  }
   return c.env.DB.prepare('SELECT * FROM sites WHERE api_key = ?').bind(key).first<Site>();
 }
 
@@ -71,7 +87,21 @@ export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
  */
 export async function requireApiKey(c: Context<AppEnv>, next: Next) {
   const site = await siteFromApiKey(c);
-  if (!site) return c.json({ error: 'invalid api key' }, 401);
+  if (!site) return sinSitio(c);
   c.set('site', site);
   await next();
+}
+
+/**
+ * Why no site came out of the key, with its own status: a bad key is 401; the master key without
+ * x-sitio is 400; the master key with a site that doesn't exist is 404. Never a bare 401 for those.
+ */
+export async function sinSitio(c: Context<AppEnv>) {
+  const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '').trim() ?? '';
+  if (key.startsWith('mla_') && (await esLlaveAgentes(c.env, key))) {
+    const ref = c.req.header('x-sitio') || c.req.query('sitio');
+    if (!ref) return c.json({ error: 'Con la llave maestra (mla_) pasa el sitio en x-sitio' }, 400);
+    return c.json({ error: `No existe el sitio «${ref}»` }, 404);
+  }
+  return c.json({ error: 'invalid api key' }, 401);
 }
