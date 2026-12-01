@@ -12,8 +12,9 @@ One site key grants access to **one site**. If a key leaks, rotate it from Setti
 — the old one stops working immediately.
 
 To read **every site with one key** (n8n, reports), use the **agents key** (`mla_…`, see
-[Agents](#agents-apiv1agentes)) plus the site id in `x-sitio` (or `?sitio=`). It works on `/api/v1/summary`,
-`/api/v1/read/*` and `/api/v1/seo/*`. Ingest (`/payments`, `/goals`, `/events`) still takes the site key.
+[Agents](#agents-apiv1agentes)) plus the site id in `x-sitio` (or `?sitio=`). It works on every route that takes
+a site key: `/api/v1/summary`, `/api/v1/read/*`, `/api/v1/seo/*` and ingest (`/payments`, `/goals`,
+`/events`). `x-sitio` takes the site id or its domain. Without `x-sitio` the answer is 400.
 
 Base URL for this deployment: `https://minilytics.gneuman.workers.dev`
 

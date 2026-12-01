@@ -1,4 +1,5 @@
 import type { Context, Next } from 'hono';
+import { esLlaveAgentes } from './agentes';
 
 export interface Env {
   DB: D1Database;
@@ -57,10 +58,25 @@ export function forgetSite(id: string) {
   siteCache.delete(id);
 }
 
-/** Resolve the site from an `Authorization: Bearer <api_key>` header, or null. */
+/**
+ * Resolve the site from `Authorization: Bearer <key>`, or null. Two keys work:
+ *  - a site's own key (`ml_…`): that site;
+ *  - the master key (the agents key, `mla_…`): any site, named in `x-sitio` (or `?sitio=`) by id or domain.
+ * Every API route reads, writes and ingests through here, so the master key works on all of them
+ * (Gabriel, 2026-12-01: «necesito poder ver TODOS los sitios con mi API maestra»).
+ */
 export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
-  const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
+  const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (!key) return null;
+  if (key.startsWith('mla_')) {
+    if (!(await esLlaveAgentes(c.env, key))) return null;
+    const ref = (c.req.header('x-sitio') || c.req.query('sitio') || '').trim().toLowerCase();
+    if (!ref) return null;
+    return (
+      (await getSite(c.env.DB, ref)) ??
+      (await c.env.DB.prepare('SELECT * FROM sites WHERE domain = ?').bind(ref.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).first<Site>())
+    );
+  }
   return c.env.DB.prepare('SELECT * FROM sites WHERE api_key = ?').bind(key).first<Site>();
 }
 
@@ -71,7 +87,13 @@ export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
  */
 export async function requireApiKey(c: Context<AppEnv>, next: Next) {
   const site = await siteFromApiKey(c);
-  if (!site) return c.json({ error: 'invalid api key' }, 401);
+  if (!site) return c.json({ error: faltaSitio(c) ? 'Con la llave maestra (mla_) pasa el sitio en x-sitio' : 'invalid api key' }, faltaSitio(c) ? 400 : 401);
   c.set('site', site);
   await next();
+}
+
+/** The master key came without the site: say so instead of a bare 401. */
+function faltaSitio(c: Context<AppEnv>) {
+  const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '').trim() ?? '';
+  return key.startsWith('mla_') && !(c.req.header('x-sitio') || c.req.query('sitio'));
 }

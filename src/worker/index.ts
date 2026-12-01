@@ -66,17 +66,8 @@ const requireAgentKey = async (c: Context<AppEnv>, next: Next) => {
   if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
   await next();
 };
-/** A site's own key, or the agents key plus the site in `x-sitio`. */
-const keyOAgente = async (c: Context<AppEnv>, next: Next) => {
-  const llave = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!llave?.startsWith('mla_')) return requireApiKey(c, next);
-  if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
-  const id = c.req.header('x-sitio') || c.req.query('sitio') || '';
-  const site = id ? await getSite(c.env.DB, id) : null;
-  if (!site) return c.json({ error: 'Pasa el sitio en el encabezado x-sitio' }, 400);
-  c.set('site', site);
-  await next();
-};
+/** A site's own key, or the master key (mla_) plus the site in `x-sitio`: requireApiKey handles both. */
+const keyOAgente = requireApiKey;
 
 // Same Bearer key as ingestion. requireApiKey loads the site into c.set('site'),
 // so makeCtx(c) and the stats functions work exactly as in the dashboard API.
