@@ -55,6 +55,16 @@ describe('llave maestra (mla_) en todo el API', () => {
     expect(r.body.error).toMatch(/x-sitio/);
   });
 
+  it('cada falla dice su causa: llave mala 401, sitio que no existe 404, también en /goals', async () => {
+    const { e, maestra } = await montar();
+    const goal = (h: Record<string, string>) => handleGoalApi(ctx(e, h, {}, { email: 'a@x.com', name: 'g' })) as any;
+    expect((await goal({ authorization: 'Bearer mla_falsa' })).status).toBe(401);
+    expect((await goal({ authorization: `Bearer ${maestra}` })).status).toBe(400);
+    const r = await goal({ authorization: `Bearer ${maestra}`, 'x-sitio': 'nadie.com' });
+    expect(r.status).toBe(404);
+    expect(r.body.error).toMatch(/nadie\.com/);
+  });
+
   it('escribe: /api/v1/goals acepta la maestra (ya no da «invalid api key»)', async () => {
     const { e, maestra } = await montar();
     const r: any = await handleGoalApi(ctx(e, { authorization: `Bearer ${maestra}`, 'x-sitio': 'uno' }, {}, { email: 'nadie@x.com', name: 'reserva_completada' }));

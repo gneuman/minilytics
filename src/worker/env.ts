@@ -74,7 +74,7 @@ export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
     if (!ref) return null;
     return (
       (await getSite(c.env.DB, ref)) ??
-      (await c.env.DB.prepare('SELECT * FROM sites WHERE domain = ?').bind(ref.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).first<Site>())
+      (await c.env.DB.prepare('SELECT * FROM sites WHERE domain = ? ORDER BY created_at LIMIT 1').bind(ref.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).first<Site>())
     );
   }
   return c.env.DB.prepare('SELECT * FROM sites WHERE api_key = ?').bind(key).first<Site>();
@@ -87,13 +87,21 @@ export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
  */
 export async function requireApiKey(c: Context<AppEnv>, next: Next) {
   const site = await siteFromApiKey(c);
-  if (!site) return c.json({ error: faltaSitio(c) ? 'Con la llave maestra (mla_) pasa el sitio en x-sitio' : 'invalid api key' }, faltaSitio(c) ? 400 : 401);
+  if (!site) return sinSitio(c);
   c.set('site', site);
   await next();
 }
 
-/** The master key came without the site: say so instead of a bare 401. */
-function faltaSitio(c: Context<AppEnv>) {
+/**
+ * Why no site came out of the key, with its own status: a bad key is 401; the master key without
+ * x-sitio is 400; the master key with a site that doesn't exist is 404. Never a bare 401 for those.
+ */
+export async function sinSitio(c: Context<AppEnv>) {
   const key = c.req.header('authorization')?.replace(/^Bearer\s+/i, '').trim() ?? '';
-  return key.startsWith('mla_') && !(c.req.header('x-sitio') || c.req.query('sitio'));
+  if (key.startsWith('mla_') && (await esLlaveAgentes(c.env, key))) {
+    const ref = c.req.header('x-sitio') || c.req.query('sitio');
+    if (!ref) return c.json({ error: 'Con la llave maestra (mla_) pasa el sitio en x-sitio' }, 400);
+    return c.json({ error: `No existe el sitio «${ref}»` }, 404);
+  }
+  return c.json({ error: 'invalid api key' }, 401);
 }
