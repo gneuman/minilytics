@@ -338,6 +338,21 @@ account as a user; if it doesn't, they answer **409** saying so. Ideas from
 
 ---
 
+## 404 guardian (`/api/v1/guardian404/*`, GRO-1099)
+
+The site's 404 page sends the goal `404` (`minilytics('goal', '404', { ruta, referer, redirigida_a })`). Every hit is counted;
+only a path that crosses the threshold becomes a question. Same auth as SEO: the site key, or the agents key plus `x-sitio`.
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/guardian404/lista?dias=30` | Every 404 path in the last `dias`: `visitas`, `personas` (distinct visitors), `externas` (people who came from another site), top `referers`, and its `situacion`: `contando` (under the threshold), `ruido` (bots and scanners, never asked), `avisar`, `avisada`, `ignorar`, `atendida` or `patron` (covered by an accepted pattern). Also in the dashboard under «Páginas 404». |
+| `POST /api/v1/guardian404/barrido` | What to ask today: at most 10 `avisos` (`clave`, `tipo` ruta/patron, `personas`, `externas`, `referers`, `rutas`, `issue`, `titulo`, `url`), proposed patterns first. Marks them as asked, so a second run returns nothing new. An asked path comes back (with its `issue`, to comment) only if its people double. |
+| `POST /api/v1/guardian404/issue` `{"clave":"/x","issue":"GRO-123"}` | The Linear issue n8n opened for that key. |
+| `POST /api/v1/guardian404/decisiones` `{"decisiones":[{"clave":"/x","estadoLinear":"canceled"}]}` | Linear's state becomes the rule. Path: canceled/duplicate = let it pass (never asked again, still counted); any other state out of Triage = someone creates or redirects it. Pattern: canceled = rejected (never proposed again); out of Triage = accepted (covers new paths). Triage = no decision yet. |
+| `GET\|PUT /api/v1/guardian404/umbral` `{"personas":10,"externas":3,"dias":7}` | The threshold (those are the defaults). |
+
+A pattern is proposed once when 3 paths that were let pass share an extension (`ext:.html`) or a first segment (`pre:/eventos`).
+
 ## Agents (`/api/v1/agentes/*`)
 
 The same monthly work (SEO plan, backlinks…) for every site. **Nothing runs by itself:** each month
