@@ -8,8 +8,12 @@ token:
 Authorization: Bearer ml_xxxxxxxxxxxxxxxx
 ```
 
-One key grants access to **one site**. There is no global/admin key. If a key leaks, rotate it from
-Settings (**Rotate key**) — the old one stops working immediately.
+One site key grants access to **one site**. If a key leaks, rotate it from Settings (**Rotate key**)
+— the old one stops working immediately.
+
+To read **every site with one key** (n8n, reports), use the **agents key** (`mla_…`, see
+[Agents](#agents-apiv1agentes)) plus the site id in `x-sitio` (or `?sitio=`). It works on `/api/v1/summary`,
+`/api/v1/read/*` and `/api/v1/seo/*`. Ingest (`/payments`, `/goals`, `/events`) still takes the site key.
 
 Base URL for this deployment: `https://minilytics.gneuman.workers.dev`
 
