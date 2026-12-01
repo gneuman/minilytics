@@ -43,6 +43,7 @@ export function MenuSuperior({ path }: { path: string }) {
     ? [
         { a: `/site/${siteId}`, texto: 'Resumen', activo: resto === '' || resto === '/' },
         { a: `/site/${siteId}/seo/reportes`, texto: 'Reportes SEO', activo: resto.startsWith('/seo/reportes') },
+        { a: `/site/${siteId}/ia`, texto: 'Visibilidad en IA', activo: resto.startsWith('/ia') },
         ...(esAdmin
           ? [
               { a: `/site/${siteId}/por-aprobar`, texto: 'Por aprobar', activo: resto.startsWith('/por-aprobar'), cuenta: esperan },
@@ -56,7 +57,7 @@ export function MenuSuperior({ path }: { path: string }) {
   /** Switching site keeps you in the same section (reports stay reports, settings stay settings). */
   function cambiarSitio(id: string) {
     if (!id) return;
-    const seccion = resto.startsWith('/seo/reportes') ? '/seo/reportes' : resto.startsWith('/por-aprobar') ? '/por-aprobar' : resto.startsWith('/atribuir') ? '/atribuir' : resto.startsWith('/settings') ? '/settings' : '';
+    const seccion = resto.startsWith('/seo/reportes') ? '/seo/reportes' : resto.startsWith('/ia') ? '/ia' : resto.startsWith('/por-aprobar') ? '/por-aprobar' : resto.startsWith('/atribuir') ? '/atribuir' : resto.startsWith('/settings') ? '/settings' : '';
     navigate(`/site/${id}${seccion}`);
   }
 
