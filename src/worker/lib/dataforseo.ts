@@ -19,6 +19,21 @@ import { cifrar, descifrar } from './crypto';
 const API = 'https://api.dataforseo.com/v3/';
 const DAY = 86_400_000;
 export const MEXICO = 2484; // DataForSEO location code
+
+/** Where and in what language Google is searched. Defaults to Google México in Spanish. */
+export interface Mercado {
+  ubicacion: number;
+  idioma: string;
+}
+export const MERCADO_MX: Mercado = { ubicacion: MEXICO, idioma: 'es' };
+export const esMexico = (m: Mercado) => m.ubicacion === MEXICO && m.idioma === 'es';
+/** A site's market: its own location and language, or Mexico/Spanish when it has none. */
+export const mercadoDe = (s?: { seo_ubicacion?: number | null; seo_idioma?: string | null } | null): Mercado => ({
+  ubicacion: s?.seo_ubicacion || MEXICO,
+  idioma: s?.seo_idioma || 'es',
+});
+/** Cache-key prefix of a market. Mexico/Spanish keeps the old keys, so nothing already paid is lost. */
+const prefijo = (m: Mercado) => (esMexico(m) ? String(MEXICO) : `${m.ubicacion}:${m.idioma}`);
 export const TTL = { serp: 7 * DAY, volumen: 30 * DAY };
 /** A queued task that hasn't come back in this long is dropped (DataForSEO keeps results 30 days; the standard queue takes up to 45 min). */
 const TAREA_VENCE = 3 * DAY;
@@ -338,7 +353,7 @@ function videosDe(items: any[]) {
   return { hayVideos: videos.length > 0, videos };
 }
 
-const claveSerp = (k: string, depth: number) => `dfs:serp:${MEXICO}:${depth}:${k}`;
+const claveSerp = (k: string, depth: number, m: Mercado = MERCADO_MX) => `dfs:serp:${prefijo(m)}:${depth}:${k}`;
 
 /**
  * Google México top results (+ "la gente también pregunta") for a search. From cache when it was paid
@@ -348,12 +363,13 @@ const claveSerp = (k: string, depth: number) => `dfs:serp:${MEXICO}:${depth}:${k
 export async function serp(
   env: Env,
   keyword: string,
-  opts: { quien?: string | null; profundidad?: number; owner?: Owner; alRecoger?: Record<string, unknown>; fetcher?: typeof fetch } = {},
+  opts: { quien?: string | null; profundidad?: number; owner?: Owner; mercado?: Mercado; alRecoger?: Record<string, unknown>; fetcher?: typeof fetch } = {},
 ): Promise<Serp | Pendiente> {
+  const m = opts.mercado ?? MERCADO_MX;
   const k = norm(keyword).slice(0, 200);
   if (!k) throw new DfsError('Falta la búsqueda', 400);
   const depth = Math.min(100, Math.max(10, opts.profundidad ?? 20));
-  const clave = claveSerp(k, depth);
+  const clave = claveSerp(k, depth, m);
   const hit = await cacheGet<Serp>(env.DB, clave, TTL.serp);
   if (hit) {
     await log(env, 'serp/google/organic/task_post', 0, true, opts.quien ?? null, opts.owner ?? 'admin');
@@ -364,7 +380,7 @@ export async function serp(
   const id = await encolar(
     env,
     'serp/google/organic/task_post',
-    { keyword: k, location_code: MEXICO, language_code: 'es', depth, priority: 1 },
+    { keyword: k, location_code: m.ubicacion, language_code: m.idioma, depth, priority: 1 },
     { tipo: 'serp', clave, datos: { keyword: k, depth, ...(opts.alRecoger ?? {}) }, quien: opts.quien ?? null, owner: opts.owner ?? 'admin' },
     opts.fetcher,
   );
@@ -378,19 +394,20 @@ export interface Volumen {
   competencia: string | null;
 }
 
-const claveVol = (k: string) => `dfs:vol:${MEXICO}:${k}`;
+const claveVol = (k: string, m: Mercado = MERCADO_MX) => `dfs:vol:${prefijo(m)}:${k}`;
 
 /**
  * Monthly Google search volume in Mexico. Each keyword is paid once per 30 days. The missing ones
  * are queued in one task; they come back as `pendientes` until collected.
  */
-export async function volumen(env: Env, keywords: string[], opts: { quien?: string | null; owner?: Owner; fetcher?: typeof fetch } = {}) {
+export async function volumen(env: Env, keywords: string[], opts: { quien?: string | null; owner?: Owner; mercado?: Mercado; fetcher?: typeof fetch } = {}) {
+  const m = opts.mercado ?? MERCADO_MX;
   const lista = [...new Set(keywords.map(norm).filter(Boolean))].slice(0, 700);
   if (!lista.length) throw new DfsError('Faltan palabras clave', 400);
   const out = new Map<string, Volumen>();
   const faltan: string[] = [];
   for (const k of lista) {
-    const hit = await cacheGet<Volumen>(env.DB, claveVol(k), TTL.volumen);
+    const hit = await cacheGet<Volumen>(env.DB, claveVol(k, m), TTL.volumen);
     if (hit) out.set(k, hit);
     else faltan.push(k);
   }
@@ -399,7 +416,7 @@ export async function volumen(env: Env, keywords: string[], opts: { quien?: stri
   const nuevas: string[] = [];
   let tarea: string | null = null;
   for (const k of faltan) {
-    const ya = await enCola(env, claveVol(k));
+    const ya = await enCola(env, claveVol(k, m));
     if (ya) tarea = ya.id;
     else nuevas.push(k);
   }
@@ -407,15 +424,15 @@ export async function volumen(env: Env, keywords: string[], opts: { quien?: stri
     tarea = await encolar(
       env,
       'keywords_data/google_ads/search_volume/task_post',
-      { keywords: nuevas, location_code: MEXICO, language_code: 'es' },
+      { keywords: nuevas, location_code: m.ubicacion, language_code: m.idioma },
       // One task fills several cache keys: the row points at the first, `datos.keywords` has them all.
-      { tipo: 'volumen', clave: claveVol(nuevas[0]), datos: { keywords: nuevas }, quien: opts.quien ?? null, owner: opts.owner ?? 'admin' },
+      { tipo: 'volumen', clave: claveVol(nuevas[0], m), datos: { keywords: nuevas, ...(esMexico(m) ? {} : { mercado: m }) }, quien: opts.quien ?? null, owner: opts.owner ?? 'admin' },
       opts.fetcher,
     );
     // Mark the others too, so a second request doesn't post them again.
     for (const k of nuevas.slice(1)) {
       await env.DB.prepare("INSERT OR IGNORE INTO dfs_tareas (id, tipo, owner, clave, datos, quien, creada, estado) VALUES (?, 'volumen', ?, ?, ?, ?, ?, 'pendiente')")
-        .bind(`${tarea}:${k}`, opts.owner ?? 'admin', claveVol(k), JSON.stringify({ alias: tarea }), opts.quien ?? null, Date.now())
+        .bind(`${tarea}:${k}`, opts.owner ?? 'admin', claveVol(k, m), JSON.stringify({ alias: tarea }), opts.quien ?? null, Date.now())
         .run();
     }
   }
@@ -483,9 +500,10 @@ export async function recoger(
       await opts.alListo?.({ tipo: t.tipo, datos }, s);
     } else {
       const porKw = new Map((tk.result ?? []).map((x: any) => [norm(String(x.keyword || '')), x]));
+      const m: Mercado = datos.mercado ?? MERCADO_MX;
       for (const k of (datos.keywords ?? []) as string[]) {
         const x: any = porKw.get(k);
-        await cacheSet(env.DB, claveVol(k), {
+        await cacheSet(env.DB, claveVol(k, m), {
           keyword: k,
           volumen: typeof x?.search_volume === 'number' ? x.search_volume : null,
           cpc: typeof x?.cpc === 'number' ? x.cpc : null,

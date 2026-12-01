@@ -253,6 +253,21 @@ curl -X POST https://minilytics.gneuman.workers.dev/api/v1/payments \
    function that POSTs when an invoice is marked paid. See `docs/planes/` for the Zoho integration
    plan once decided.
 
+### Manual attribution (`/api/v1/atribucion/*`)
+
+Payments with no visitor wait in **Por atribuir** until someone says where they came from. The same
+list and save work with the site key, for the daily Slack question and the Radar desktop app.
+
+- `POST /api/v1/atribucion/preguntar?dias=14`: new pending payments not asked about yet (marks them
+  as asked). Returns `{ path, pendientes, nuevos }`.
+- `GET /api/v1/atribucion/pendientes?limit=20`: pending payments, newest first, with no side effect.
+  Returns `{ pendientes, canales, referidos, cobros: [{ id, ts, amount, currency, name, email, claves, cliente }] }`.
+- `PUT /api/v1/atribucion/:paymentId` with `{ "status": "attributed", "channel": "LinkedIn", "referido": null, "note": null, "claves": ["email:a@b.mx"] }`
+  or `{ "status": "unknown" }`. Optional `pieces: [{ ref, titulo, canal, link }]` (content that brought the sale).
+  `claves` takes the `key` of each item the list returns (not the `{ key, label }` object) and remembers the
+  decision for the client's other sales.
+  400 without a channel or piece, 404 for an unknown payment.
+
 ---
 
 ## Errors
@@ -279,6 +294,7 @@ Console, Ahrefs or DataForSEO directly. Same `Authorization: Bearer <site api ke
 | `GET /api/v1/seo/gasto` | DataForSEO spend this month with the admin's key, cap, calls served from cache, tasks still in the queue, by caller, and the account balance (`cuenta`, read from DataForSEO's free endpoint). | free |
 | `POST /api/v1/seo/investigar` `{"semillas":["…"],"competidores":["otro.mx"],"limiteIdeas":500,"limiteDominio":300}` | Keyword research for a content plan: ideas around up to 20 seeds plus the searches where up to 3 competitors and the site itself rank, each with volume, CPC, difficulty (0–100), intent and every domain's Google position. `hueco` counts the searches where a competitor is in the top 20 and the site isn't. **Two steps:** without `"aprobar": true` it spends nothing and answers `estado: "estimado"` with the maximum cost per part (and, on a client's site, what the client pays and whether their credits cover it); send the same body with `"aprobar": true` to run it. The same request is answered from cache for 30 days. | DataForSEO Labs (live: it has no queue). Max $0.012/task + $0.00012/item; ×5 in credits on a client's site (×4 with their own key, $0 if included) |
 | `POST /api/v1/seo/reportes` `{"tipo":"linea_base","titulo":"…","fecha":"2026-11-28","resumen":"…","bloques":[…],"fuentes":"…"}` | Saves an SEO report of the site (`linea_base`, `plan` or `medicion`) that shows in the dashboard under **SEO → Reportes**, to the client too. `bloques` are typed and rendered as text: `texto` (`tono`: `nota`/`alerta`), `cifras` (`items`: `etiqueta`, `valor`, `detalle`, `tono`), `barras` (`items`: `etiqueta`, `valor`, `detalle`, `destacar`), `tabla` (`columnas`, `filas`), `pasos` (`items`: `titulo`, `texto`, `estado` hecho/espera/despues), `herramientas` (`items`: `nombre`, `url`, `problema`, `busqueda`, `volumen`, `estado` existe/mejorar/nueva, `captura`, `porQue`), `articulos` (`ctrMax`, `ctrEsperado`; `items`: `titulo`, `busqueda`, `volumen`, `dificultad`, `angulo`, `herramienta`, `semana`, `iaArriba`, `formato` articulo/video, `clicsMax`, `clicsEsperados`; the dashboard adds the totals) and `objetivo` (`titulo`, `items`, `estado` borrador/aprobado). Unknown fields are dropped. Answers `{ id, url }`. `GET /api/v1/seo/reportes` lists them; `GET /api/v1/seo/reportes/:id` reads one. | free |
+| `POST /api/v1/seo/gastos` `{"fuente":"dataforseo","usd":0.256,"concepto":"Keyword baseline, 25 searches","dia":"2026-11-30"}` | **Agents key only.** Logs a cost of operating the site (`fuente`: `dataforseo`, `claude` or `otro`; `dia` defaults to today). **Every cost is logged.** It's charged to the client's credits only when the site's client doesn't have SEO «incluido»: DataForSEO at the research price (× the multiplier in Ajustes), anything else at cost; own sites and «incluido» clients are never charged. Answers `cobrado` (USD taken from credits). It shows in **Agentes → Lo que cuesta cada sitio** as «Gastos de operación» for that month, with what was charged and the margin. `GET /api/v1/seo/gastos` lists the site's entries. | free |
 | `POST /api/v1/seo/recoger` | Collects now whatever DataForSEO finished in its queue (the daily cron and every `serp`/`volumen` call also do it). | free |
 
 **Standard queue, never live** (Gabriel, 2026-11-28: "nunca necesito inmediato"). Every paid call is

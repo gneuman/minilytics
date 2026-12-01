@@ -10,7 +10,7 @@
  */
 import type { Env } from '../env';
 import { cacheGet, cacheSet } from '../seo';
-import { DfsError, enVivo, MEXICO, type Owner } from './dataforseo';
+import { DfsError, enVivo, esMexico, MERCADO_MX, type Mercado, type Owner } from './dataforseo';
 
 const DAY = 86_400_000;
 export const TTL_INVESTIGACION = 30 * DAY;
@@ -23,6 +23,8 @@ export interface Peticion {
   propio: string | null;
   limiteIdeas: number;
   limiteDominio: number;
+  /** Only when it isn't Google México in Spanish, so older requests keep their cache key. */
+  mercado?: Mercado;
 }
 
 export interface Palabra {
@@ -58,7 +60,7 @@ const esDominio = (s: string) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(s);
 const entre = (n: unknown, min: number, max: number, def: number) => Math.min(max, Math.max(min, Math.round(Number(n)) || def));
 
 /** Validates and normalizes a request. Up to 20 seeds and 3 competitors. */
-export function normalizar(b: any, dominioDelSitio: string | null): Peticion {
+export function normalizar(b: any, dominioDelSitio: string | null, mercado: Mercado = MERCADO_MX): Peticion {
   const semillas = [...new Set((Array.isArray(b?.semillas) ? b.semillas : []).filter((x: unknown) => typeof x === 'string').map(norm).filter(Boolean))] as string[];
   if (!semillas.length) throw new DfsError('Pasa "semillas": de 1 a 20 temas (ej. ["automatizar procesos"])', 400);
   if (semillas.length > 20) throw new DfsError('Máximo 20 semillas', 400);
@@ -73,6 +75,7 @@ export function normalizar(b: any, dominioDelSitio: string | null): Peticion {
     propio: propio && esDominio(propio) ? propio : null,
     limiteIdeas: entre(b?.limiteIdeas, 50, 1000, 500),
     limiteDominio: entre(b?.limiteDominio, 50, 1000, 300),
+    ...(esMexico(mercado) ? {} : { mercado }),
   };
 }
 
@@ -109,6 +112,7 @@ function datosDe(x: any) {
 /** Runs the research (live, Labs) and saves it for 30 days. Call only after the user approved the estimate. */
 export async function investigar(env: Env, p: Peticion, opts: { owner: Owner; quien: string | null; fetcher?: typeof fetch }): Promise<Investigacion> {
   const { maximoUsd, partes } = estimar(p);
+  const m = p.mercado ?? MERCADO_MX;
   const porKw = new Map<string, Palabra>();
   const agregar = (k: string, datos: ReturnType<typeof datosDe>, fuente: string, posicion?: number) => {
     const kw = norm(k);
@@ -131,7 +135,7 @@ export async function investigar(env: Env, p: Peticion, opts: { owner: Owner; qu
 
   const ideas = await pedir(
     'dataforseo_labs/google/keyword_ideas/live',
-    { keywords: p.semillas, location_code: MEXICO, language_code: 'es', limit: p.limiteIdeas, order_by: ['keyword_info.search_volume,desc'] },
+    { keywords: p.semillas, location_code: m.ubicacion, language_code: m.idioma, limit: p.limiteIdeas, order_by: ['keyword_info.search_volume,desc'] },
     partes[0].maximoUsd,
   );
   for (const x of ideas?.items ?? []) agregar(x.keyword, datosDe(x), 'ideas');
@@ -142,7 +146,7 @@ export async function investigar(env: Env, p: Peticion, opts: { owner: Owner; qu
     const d = todos[i];
     const r = await pedir(
       'dataforseo_labs/google/ranked_keywords/live',
-      { target: d, location_code: MEXICO, language_code: 'es', limit: p.limiteDominio, order_by: ['keyword_data.keyword_info.search_volume,desc'] },
+      { target: d, location_code: m.ubicacion, language_code: m.idioma, limit: p.limiteDominio, order_by: ['keyword_data.keyword_info.search_volume,desc'] },
       partes[i + 1].maximoUsd,
     );
     const items: any[] = r?.items ?? [];

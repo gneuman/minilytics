@@ -6,7 +6,7 @@
  */
 import type { Context } from 'hono';
 import type { AppEnv } from './env';
-import { DfsError, gastoDelMes, saldo, serp, volumen } from './lib/dataforseo';
+import { DfsError, gastoDelMes, mercadoDe, saldo, serp, volumen } from './lib/dataforseo';
 import { resolveRange } from './lib/time';
 import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
 import { posiciones, recogerTodo } from './rankings';
@@ -51,7 +51,7 @@ const alDia = (c: Context<AppEnv>) => recogerTodo(c.env).catch(() => null);
 export async function seoSerp(c: Context<AppEnv>) {
   try {
     await alDia(c);
-    const r = await serp(c.env, c.req.query('q') ?? '', { quien: quien(c), profundidad: Number(c.req.query('profundidad')) || 20 });
+    const r = await serp(c.env, c.req.query('q') ?? '', { quien: quien(c), profundidad: Number(c.req.query('profundidad')) || 20, mercado: mercadoDe(c.get('site')) });
     return c.json(r, 'pendiente' in r ? 202 : 200);
   } catch (e) {
     return fallo(c, e);
@@ -63,7 +63,7 @@ export async function seoVolumen(c: Context<AppEnv>) {
   const kws = Array.isArray(b.keywords) ? b.keywords.filter((k): k is string => typeof k === 'string') : String(c.req.query('q') ?? '').split(',');
   try {
     await alDia(c);
-    const r = await volumen(c.env, kws, { quien: quien(c) });
+    const r = await volumen(c.env, kws, { quien: quien(c), mercado: mercadoDe(c.get('site')) });
     return c.json(r, r.pendientes.length ? 202 : 200);
   } catch (e) {
     return fallo(c, e);
@@ -80,7 +80,7 @@ export async function seoInvestigar(c: Context<AppEnv>) {
   const site = c.get('site');
   const b = await c.req.json<any>().catch(() => ({}));
   try {
-    const p = normalizar(b, site.domain);
+    const p = normalizar(b, site.domain, mercadoDe(site));
     const guardada = await investigacionGuardada(c.env, p);
     if (guardada) return c.json({ estado: 'lista', ...guardada });
     const est = estimar(p);

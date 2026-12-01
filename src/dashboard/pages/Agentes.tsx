@@ -52,6 +52,7 @@ interface Costo {
   claude: number;
   sin_costo_agente: number;
   total: number;
+  otros?: number;
   cobrado: number;
   margen: number;
 }
