@@ -52,6 +52,7 @@ export async function iaEstado(c: Context<AppEnv>) {
   const ult = ultimas(filas);
   return c.json({
     dominio: site.domain,
+    gsc: site.gsc_property || `sc-domain:${site.domain}`,
     marcas: marcasDe(site.domain, site.name),
     motores: MOTORES.map((m) => ({ ...m, modelo: MODELOS[m.id] })),
     configurado,

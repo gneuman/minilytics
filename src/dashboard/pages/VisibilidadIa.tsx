@@ -17,6 +17,7 @@ interface Celda {
 }
 interface Estado {
   dominio: string;
+  gsc: string;
   marcas: string[];
   motores: { id: MotorId; nombre: string; modelo: string }[];
   configurado: boolean;
@@ -214,6 +215,8 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
 
       <TraficoIa t={trafico} />
 
+      <GoogleIa gsc={data.gsc} />
+
       <RespuestaModal siteId={siteId} abierta={abierta} onClose={() => setAbierta(null)} />
     </main>
   );
@@ -296,6 +299,28 @@ function TraficoIa({ t }: { t: Trafico | null }) {
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Google's own AI answers (AI Overviews and AI Mode) are free in Search Console since Aug 2026:
+ * clicks and impressions per page, no questions. We don't pay DataForSEO for them; we link there.
+ */
+function GoogleIa({ gsc }: { gsc: string }) {
+  const url = `https://search.google.com/search-console/performance/search-analytics?resource_id=${encodeURIComponent(gsc)}`;
+  return (
+    <section className="card flex flex-wrap items-center gap-3 p-5 sm:p-6">
+      <Favicon domain="google.com" size={18} />
+      <div className="min-w-0 flex-1 text-sm">
+        <div className="font-medium">Google (AI Overviews y AI Mode) viene gratis en Search Console</div>
+        <p className="text-stone-600">
+          Clics e impresiones de tus páginas dentro de las respuestas de IA de Google, por página. No dice en qué preguntas, y no incluye ChatGPT, Claude, Perplexity ni la app de Gemini: eso es lo que se revisa aquí.
+        </p>
+      </div>
+      <a className="btn" href={url} target="_blank" rel="noreferrer noopener">
+        Abrir en Search Console
+      </a>
     </section>
   );
 }
