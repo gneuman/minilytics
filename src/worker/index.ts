@@ -27,7 +27,7 @@ import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarRepo
 import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
-import { iaEstado, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
+import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
 
 const app = new Hono<AppEnv>();
 const AUTH_COOKIE = 'ml_auth';
@@ -642,7 +642,7 @@ app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
     // Todo lo guardado del sitio, para que borrarlo elimine de verdad los datos de sus visitantes.
-    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -657,6 +657,8 @@ app.get('/api/sites/:id/bots', botStats);
 app.get('/api/sites/:id/ia', iaEstado);
 app.get('/api/sites/:id/ia/trafico', iaTrafico);
 app.get('/api/sites/:id/ia/respuesta', iaRespuesta);
+app.get('/api/sites/:id/ia/google', iaGoogle);
+app.post('/api/sites/:id/ia/google', requireAdmin, bodyLimit({ maxSize: 5_000_000, onError: (c) => c.json({ error: 'El export pesa más de 5 MB' }, 413) }), iaGoogleImportar);
 app.put('/api/sites/:id/ia/preguntas', requireAdmin, iaGuardarPreguntas);
 app.post('/api/sites/:id/ia/revisar', requireAdmin, iaRevisar);
 

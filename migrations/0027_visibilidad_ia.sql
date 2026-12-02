@@ -27,3 +27,25 @@ CREATE TABLE ia_respuestas (
 );
 CREATE INDEX ia_respuestas_sitio ON ia_respuestas (site_id, fecha);
 CREATE INDEX ia_respuestas_pregunta ON ia_respuestas (pregunta_id, motor, creada);
+
+-- Google AI Overviews y AI Mode, del reporte «IA generativa» de Search Console. La API no lo da
+-- (2026-12), así que llega del export de la pantalla: clics e impresiones por día y por página.
+CREATE TABLE gsc_ia_diario (
+  site_id TEXT NOT NULL,
+  fecha TEXT NOT NULL,            -- YYYY-MM-DD
+  clics INTEGER NOT NULL,
+  impresiones INTEGER NOT NULL,
+  PRIMARY KEY (site_id, fecha)
+);
+
+-- Las páginas del último export (se reemplazan completas en cada uno), con el periodo que cubren.
+CREATE TABLE gsc_ia_paginas (
+  site_id TEXT NOT NULL,
+  pagina TEXT NOT NULL,
+  clics INTEGER NOT NULL,
+  impresiones INTEGER NOT NULL,
+  desde TEXT,
+  hasta TEXT,
+  importado INTEGER NOT NULL,
+  PRIMARY KEY (site_id, pagina)
+);

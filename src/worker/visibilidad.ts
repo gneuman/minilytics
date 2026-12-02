@@ -3,6 +3,7 @@ import type { AppEnv, Env, Site } from './env';
 import { aiReport } from './ai';
 import { moverCreditos, precioPara } from './creditos';
 import { randomId } from './lib/crypto';
+import { leerExport, ventana } from './lib/gsc-ia';
 import { DfsError, dfsConfigurado, enVivo, type Owner } from './lib/dataforseo';
 import { makeCtx } from './stats';
 import {
@@ -157,3 +158,55 @@ export async function iaRespuesta(c: Context<AppEnv>) {
 
 /** GET /api/sites/:id/ia/trafico — visits that arrive from AI assistants (same report as /api/v1/read/ai). */
 export const iaTrafico = async (c: Context<AppEnv>) => c.json(await aiReport(makeCtx(c)));
+
+/** GET /api/sites/:id/ia/google — Google AI Overviews + AI Mode from the imported Search Console report. */
+export async function iaGoogle(c: Context<AppEnv>) {
+  const site = c.get('site');
+  const [d, p] = await Promise.all([
+    c.env.DB.prepare('SELECT fecha, clics, impresiones FROM gsc_ia_diario WHERE site_id = ? ORDER BY fecha').bind(site.id).all<{ fecha: string; clics: number; impresiones: number }>(),
+    c.env.DB.prepare('SELECT pagina, clics, impresiones, desde, hasta, importado FROM gsc_ia_paginas WHERE site_id = ? ORDER BY clics DESC, impresiones DESC LIMIT 50')
+      .bind(site.id)
+      .all<{ pagina: string; clics: number; impresiones: number; desde: string | null; hasta: string | null; importado: number }>(),
+  ]);
+  const diario = d.results ?? [];
+  const paginas = p.results ?? [];
+  return c.json({
+    gsc: site.gsc_property || `sc-domain:${site.domain}`,
+    diario: diario.slice(-120),
+    ventana: ventana(diario),
+    paginas: paginas.map(({ pagina, clics, impresiones }) => ({ pagina, clics, impresiones })),
+    periodoPaginas: paginas[0] ? { desde: paginas[0].desde, hasta: paginas[0].hasta } : null,
+    importado: paginas[0]?.importado ?? null,
+  });
+}
+
+/** POST /api/sites/:id/ia/google { archivos: [{ nombre, texto }] } — the CSVs of Search Console's Generative AI export. */
+export async function iaGoogleImportar(c: Context<AppEnv>) {
+  const site = c.get('site');
+  const b = await c.req.json<{ archivos?: { nombre?: string; texto?: string }[] }>().catch(() => ({}) as { archivos?: undefined });
+  const archivos = (b.archivos ?? []).slice(0, 10).map((a) => ({ nombre: String(a.nombre ?? '').slice(0, 100), texto: String(a.texto ?? '').slice(0, 2_000_000) }));
+  const e = leerExport(archivos);
+  if (!e.diario.length && !e.paginas.length)
+    return c.json({ error: 'No encontré fechas ni páginas con clics o impresiones. Sube el export del reporte «IA generativa» de Search Console (CSV).' }, 400);
+  const ahora = Date.now();
+  const stmts = e.diario.map((x) =>
+    c.env.DB.prepare('INSERT OR REPLACE INTO gsc_ia_diario (site_id, fecha, clics, impresiones) VALUES (?, ?, ?, ?)').bind(site.id, x.fecha, x.clics, x.impresiones),
+  );
+  if (e.paginas.length) {
+    stmts.push(c.env.DB.prepare('DELETE FROM gsc_ia_paginas WHERE site_id = ?').bind(site.id));
+    for (const x of e.paginas.slice(0, 1000))
+      stmts.push(
+        c.env.DB.prepare('INSERT OR REPLACE INTO gsc_ia_paginas (site_id, pagina, clics, impresiones, desde, hasta, importado) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(
+          site.id,
+          x.pagina,
+          x.clics,
+          x.impresiones,
+          e.desde,
+          e.hasta,
+          ahora,
+        ),
+      );
+  }
+  await c.env.DB.batch(stmts);
+  return c.json({ ok: true, dias: e.diario.length, paginas: e.paginas.length, desde: e.desde, hasta: e.hasta, leidos: e.leidos, ignorados: e.ignorados });
+}

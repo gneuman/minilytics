@@ -4,6 +4,7 @@ import { Favicon } from '../components/Icons';
 import { Markdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { api } from '../lib/api';
+import { leerCsvs } from '../lib/unzip';
 import { fmtNumber, fmtPct } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { useEsAdmin } from '../lib/yo';
@@ -83,7 +84,7 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
         <div>
           <h1 className="text-2xl font-semibold">Visibilidad en IA</h1>
           <p className="mt-1 max-w-2xl text-sm text-stone-600">
-            Cuando un comprador le pregunta a ChatGPT, Claude, Gemini o Perplexity qué comprar, ¿te nombran? Aquí están sus respuestas a tus preguntas de compra.
+            Cuando alguien le pregunta a la IA qué comprar, ¿sales tú? Google (AI Overviews y AI Mode) desde Search Console, y ChatGPT, Claude, Gemini y Perplexity con tus preguntas de compra.
           </p>
         </div>
         {esAdmin && !sinPreguntas && (
@@ -92,6 +93,8 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
           </button>
         )}
       </header>
+
+      <GoogleIa siteId={siteId} esAdmin={esAdmin} />
 
       {sinPreguntas || editando ? (
         esAdmin ? (
@@ -215,8 +218,6 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
 
       <TraficoIa t={trafico} />
 
-      <GoogleIa gsc={data.gsc} />
-
       <RespuestaModal siteId={siteId} abierta={abierta} onClose={() => setAbierta(null)} />
     </main>
   );
@@ -303,25 +304,149 @@ function TraficoIa({ t }: { t: Trafico | null }) {
   );
 }
 
+interface GoogleDatos {
+  gsc: string;
+  diario: { fecha: string; clics: number; impresiones: number }[];
+  ventana: { dias: number; hasta: string; actual: { clics: number; impresiones: number }; anterior: { clics: number; impresiones: number } | null } | null;
+  paginas: { pagina: string; clics: number; impresiones: number }[];
+  periodoPaginas: { desde: string | null; hasta: string | null } | null;
+  importado: number | null;
+}
+
+const cambio = (a: number, b: number | undefined) => (b ? (a - b) / b : null);
+
 /**
- * Google's own AI answers (AI Overviews and AI Mode) are free in Search Console since Aug 2026:
- * clicks and impressions per page, no questions. We don't pay DataForSEO for them; we link there.
+ * Google's own AI answers (AI Overviews and AI Mode), from Search Console's «Generative AI» report.
+ * Free, but the API doesn't give it (2026-12): the admin drops the report's export here.
  */
-function GoogleIa({ gsc }: { gsc: string }) {
-  const url = `https://search.google.com/search-console/performance/search-analytics?resource_id=${encodeURIComponent(gsc)}`;
+function GoogleIa({ siteId, esAdmin }: { siteId: string; esAdmin: boolean }) {
+  const [recarga, setRecarga] = useState(0);
+  const { data } = useApi<GoogleDatos>(`/api/sites/${siteId}/ia/google`, recarga);
+  const [subiendo, setSubiendo] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  if (!data) return null;
+  const url = `https://search.google.com/search-console/performance/search-analytics?resource_id=${encodeURIComponent(data.gsc)}`;
+  const w = data.ventana;
+  const ctr = w && w.actual.impresiones ? w.actual.clics / w.actual.impresiones : 0;
+  const max = Math.max(1, ...data.diario.slice(-90).map((d) => d.impresiones));
+
+  async function subir(files: FileList | null) {
+    if (!files?.length) return;
+    setSubiendo(true);
+    setAviso(null);
+    try {
+      const archivos = await leerCsvs(files);
+      const r = await api<{ dias: number; paginas: number; desde: string | null; hasta: string | null }>(`/api/sites/${siteId}/ia/google`, { method: 'POST', json: { archivos } });
+      setAviso({ ok: true, texto: `Listo: ${r.dias} días${r.desde ? ` (${fechaCorta(r.desde)} a ${fechaCorta(r.hasta!)})` : ''} y ${r.paginas} páginas.` });
+      setRecarga((x) => x + 1);
+    } catch (e) {
+      setAviso({ ok: false, texto: (e as Error).message });
+    } finally {
+      setSubiendo(false);
+      if (input.current) input.current.value = '';
+    }
+  }
+
   return (
-    <section className="card flex flex-wrap items-center gap-3 p-5 sm:p-6">
-      <Favicon domain="google.com" size={18} />
-      <div className="min-w-0 flex-1 text-sm">
-        <div className="font-medium">Google (AI Overviews y AI Mode) viene gratis en Search Console</div>
-        <p className="text-stone-600">
-          Clics e impresiones de tus páginas dentro de las respuestas de IA de Google, por página. No dice en qué preguntas, y no incluye ChatGPT, Claude, Perplexity ni la app de Gemini: eso es lo que se revisa aquí.
-        </p>
+    <section className="card p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 font-semibold">
+            <Favicon domain="google.com" size={18} /> Google: AI Overviews y AI Mode
+          </div>
+          <p className="mt-1 max-w-2xl text-sm text-stone-600">Cuántas veces salen tus páginas dentro de las respuestas de IA de Google y cuántos clics te dan. Viene de Search Console, gratis.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a className="btn" href={url} target="_blank" rel="noreferrer noopener">
+            Abrir en Search Console
+          </a>
+          {esAdmin && (
+            <>
+              <input ref={input} type="file" accept=".zip,.csv" multiple className="hidden" onChange={(e) => subir(e.target.files)} />
+              <button className="btn-dark" disabled={subiendo} onClick={() => input.current?.click()}>
+                {subiendo ? 'Subiendo…' : 'Subir export'}
+              </button>
+            </>
+          )}
+        </div>
       </div>
-      <a className="btn" href={url} target="_blank" rel="noreferrer noopener">
-        Abrir en Search Console
-      </a>
+      {aviso && <p className={`mt-3 text-sm ${aviso.ok ? 'text-emerald-700' : 'text-red-600'}`}>{aviso.texto}</p>}
+
+      {!w ? (
+        <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-stone-600">
+          <li>
+            En Search Console abre <b>Rendimiento → IA generativa</b> y escoge los últimos 3 meses.
+          </li>
+          <li>
+            Arriba a la derecha: <b>Exportar → Descargar CSV</b>.
+          </li>
+          <li>{esAdmin ? 'Sube aquí el .zip tal cual (o los CSV).' : 'Pídele al administrador que suba el export.'}</li>
+        </ol>
+      ) : (
+        <>
+          <div className="mt-5 grid grid-cols-3 gap-3">
+            <Dato titulo="Impresiones" valor={fmtNumber(w.actual.impresiones)} cambio={cambio(w.actual.impresiones, w.anterior?.impresiones)} />
+            <Dato titulo="Clics" valor={fmtNumber(w.actual.clics)} cambio={cambio(w.actual.clics, w.anterior?.clics)} />
+            <Dato titulo="CTR" valor={fmtPct(ctr, 1)} cambio={null} />
+          </div>
+          <p className="mt-2 text-xs text-stone-400">
+            Últimos {w.dias} días con datos, al {fechaCorta(w.hasta)}
+            {w.anterior ? ', contra los 28 anteriores' : ''}.{data.importado ? ` Subido el ${new Date(data.importado).toLocaleDateString('es-MX')}.` : ''}
+          </p>
+          <div className="mt-4 flex h-20 items-end gap-px" aria-label="Impresiones por día">
+            {data.diario.slice(-90).map((d) => (
+              <div key={d.fecha} className="flex-1 rounded-t-sm bg-visitors" style={{ height: `${Math.max(2, (d.impresiones / max) * 80)}px` }} title={`${fechaCorta(d.fecha)}: ${d.impresiones} impresiones, ${d.clics} clics`} />
+            ))}
+          </div>
+          {data.paginas.length > 0 && (
+            <div className="mt-5">
+              <div className="text-xs font-medium text-stone-500">
+                Páginas que salen en la IA de Google
+                {data.periodoPaginas?.desde && data.periodoPaginas.hasta ? ` (${fechaCorta(data.periodoPaginas.desde)} a ${fechaCorta(data.periodoPaginas.hasta)})` : ''}
+              </div>
+              <table className="mt-2 w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-stone-400">
+                    <th className="py-1 font-medium">Página</th>
+                    <th className="w-24 py-1 text-right font-medium">Clics</th>
+                    <th className="w-28 py-1 text-right font-medium">Impresiones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.paginas.slice(0, 10).map((p) => (
+                    <tr key={p.pagina} className="border-t border-stone-100">
+                      <td className="max-w-0 truncate py-1.5 pr-3">
+                        <a className="hover:underline" href={p.pagina} target="_blank" rel="noreferrer noopener">
+                          {p.pagina.replace(/^https?:\/\/(www\.)?/, '')}
+                        </a>
+                      </td>
+                      <td className="py-1.5 text-right tabular-nums">{fmtNumber(p.clics)}</td>
+                      <td className="py-1.5 text-right tabular-nums text-stone-500">{fmtNumber(p.impresiones)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
     </section>
+  );
+}
+
+function Dato({ titulo, valor, cambio }: { titulo: string; valor: string; cambio: number | null }) {
+  return (
+    <div className="rounded-xl bg-stone-50 p-3">
+      <div className="text-xs font-medium text-stone-500">{titulo}</div>
+      <div className="mt-1 text-2xl font-semibold">{valor}</div>
+      {cambio !== null && (
+        <div className={`text-xs font-medium ${cambio >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+          {cambio >= 0 ? '+' : ''}
+          {fmtPct(cambio)}
+        </div>
+      )}
+    </div>
   );
 }
 
