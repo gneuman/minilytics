@@ -28,6 +28,7 @@ import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, ma
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
+import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
 
 const app = new Hono<AppEnv>();
 const AUTH_COOKIE = 'ml_auth';
@@ -67,17 +68,8 @@ const requireAgentKey = async (c: Context<AppEnv>, next: Next) => {
   if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
   await next();
 };
-/** A site's own key, or the agents key plus the site in `x-sitio`. */
-const keyOAgente = async (c: Context<AppEnv>, next: Next) => {
-  const llave = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!llave?.startsWith('mla_')) return requireApiKey(c, next);
-  if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
-  const id = c.req.header('x-sitio') || c.req.query('sitio') || '';
-  const site = id ? await getSite(c.env.DB, id) : null;
-  if (!site) return c.json({ error: 'Pasa el sitio en el encabezado x-sitio' }, 400);
-  c.set('site', site);
-  await next();
-};
+/** A site's own key, or the master key (mla_) plus the site in `x-sitio`: requireApiKey handles both. */
+const keyOAgente = requireApiKey;
 
 // Same Bearer key as ingestion. requireApiKey loads the site into c.set('site'),
 // so makeCtx(c) and the stats functions work exactly as in the dashboard API.
@@ -186,6 +178,14 @@ app.post('/api/v1/seo/cambios', seoNuevoCambio);
 app.get('/api/v1/seo/comparar', seoComparar);
 app.get('/api/v1/seo/indexacion', seoIndexacion);
 app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
+// Guardián de 404 (GRO-1099): n8n barre una vez al día y solo avisa lo que cruza el umbral. See src/worker/guardian404.ts.
+app.use('/api/v1/guardian404/*', keyOAgente);
+app.get('/api/v1/guardian404/lista', g404Lista);
+app.post('/api/v1/guardian404/barrido', g404Barrido);
+app.post('/api/v1/guardian404/issue', g404Issue);
+app.post('/api/v1/guardian404/decisiones', g404Decisiones);
+app.get('/api/v1/guardian404/umbral', g404Umbral);
+app.put('/api/v1/guardian404/umbral', g404GuardarUmbral);
 // Agents (the worker and n8n): one key for every site. Nothing runs without Gabriel's approval:
 // the worker only takes «aprobado» jobs. See src/worker/agentes.ts.
 app.use('/api/v1/agentes/*', requireAgentKey);
@@ -782,6 +782,8 @@ app.post('/api/sites/:id/seo/sync', async (c) => {
 
 // ---------- stats
 
+app.get('/api/sites/:id/guardian404', g404Lista);
+app.put('/api/sites/:id/guardian404/umbral', requireAdmin, g404GuardarUmbral);
 app.get('/api/sites/:id/overview', async (c) => c.json(await overview(makeCtx(c))));
 
 app.get('/api/sites/:id/breakdown', async (c) => {

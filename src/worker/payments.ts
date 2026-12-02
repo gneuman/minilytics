@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { parseGoalInput } from './lib/goal-input';
-import { getSite, siteFromApiKey, type AppEnv, type Site } from './env';
+import { getSite, siteFromApiKey, sinSitio, type AppEnv, type Site } from './env';
 import { verifyStandardWebhook, verifyStripeWebhook } from './lib/crypto';
 import { currencyDecimals } from '../shared/currency';
 import { convertForeignPayments, toSiteMoney } from './fx';
@@ -509,7 +509,7 @@ export async function handleStripeWebhook(c: Context<AppEnv>) {
  */
 export async function handlePaymentApi(c: Context<AppEnv>) {
   const site = await siteFromApiKey(c);
-  if (!site) return c.json({ error: 'invalid api key' }, 401);
+  if (!site) return sinSitio(c);
   const b = await c.req.json<Record<string, unknown>>().catch(() => null);
   if (!b || !str(b.transaction_id) || typeof b.amount !== 'number') {
     return c.json({ error: 'transaction_id (string) and amount (number, e.g. 29.99) are required' }, 400);
@@ -554,7 +554,7 @@ export async function handlePaymentApi(c: Context<AppEnv>) {
  */
 export async function handleGoalApi(c: Context<AppEnv>) {
   const site = await siteFromApiKey(c);
-  if (!site) return c.json({ error: 'invalid api key' }, 401);
+  if (!site) return sinSitio(c);
   const g = parseGoalInput(await c.req.json<Record<string, unknown>>().catch(() => null));
   if (!g.ok) return c.json({ error: g.error }, 400);
   let vid = g.visitorId;

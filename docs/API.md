@@ -8,8 +8,14 @@ token:
 Authorization: Bearer ml_xxxxxxxxxxxxxxxx
 ```
 
-One key grants access to **one site**. There is no global/admin key. If a key leaks, rotate it from
-Settings (**Rotate key**) — the old one stops working immediately.
+One site key grants access to **one site**. If a key leaks, rotate it from Settings (**Rotate key**)
+— the old one stops working immediately.
+
+To read **every site with one key** (n8n, reports), use the **agents key** (`mla_…`, see
+[Agents](#agents-apiv1agentes)) plus the site id in `x-sitio` (or `?sitio=`). It works on every route that takes
+a site key: `/api/v1/summary`, `/api/v1/read/*`, `/api/v1/seo/*` and ingest (`/payments`, `/goals`,
+`/events`). `x-sitio` takes the site id or its domain. Without `x-sitio` the answer is 400; with a
+site that does not exist, 404.
 
 Base URL for this deployment: `https://minilytics.gneuman.workers.dev`
 
@@ -337,6 +343,21 @@ account as a user; if it doesn't, they answer **409** saying so. Ideas from
 | `GET /api/v1/seo/indexacion` | The latest Google URL Inspection of each checked URL, labelled `arreglar`, `revisar`, `esperado` or `indexada`, with the label before it and `nuevo` when it got worse. A daily cron checks one site per day (the one tried longest ago; pages changed in 60 days first, then its top 40 pages by clicks; 8 per run to stay under the free plan's subrequests). `POST …/indexacion/revisar?limite=20` checks now. |
 
 ---
+
+## 404 guardian (`/api/v1/guardian404/*`, GRO-1099)
+
+The site's 404 page sends the goal `404` (`minilytics('goal', '404', { referer, redirigida_a })`; the path is the event's own `path`, and short props keep the JSON readable). Every hit is counted;
+only a path that crosses the threshold becomes a question. Same auth as SEO: the site key, or the agents key plus `x-sitio`.
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/guardian404/lista?dias=30` | Every 404 path in the last `dias`: `visitas`, `personas` (distinct visitors), `externas` (people who came from another site), top `referers`, and its `situacion`: `contando` (under the threshold), `ruido` (bots and scanners, never asked), `avisar`, `avisada`, `ignorar`, `atendida` or `patron` (covered by an accepted pattern). Also in the dashboard under «Páginas 404». |
+| `POST /api/v1/guardian404/barrido` | What to ask today: at most 10 `avisos` (`clave`, `tipo` ruta/patron, `personas`, `externas`, `referers`, `rutas`, `issue`, `titulo`, `url`), proposed patterns first. Marks them as asked, so a second run returns nothing new (two runs in the same minute don't both get it). An asked path comes back (with its `issue`, to comment) only if its people double, or after 20 h if n8n never linked its issue. |
+| `POST /api/v1/guardian404/issue` `{"clave":"/x","issue":"GRO-123"}` | The Linear issue n8n opened for that key. |
+| `POST /api/v1/guardian404/decisiones` `{"decisiones":[{"issue":"GRO-123","estadoLinear":"canceled"}]}` (or `clave` instead of `issue`) | Linear's state becomes the rule. Path: canceled/duplicate = let it pass (never asked again, still counted); started/completed = someone creates or redirects it. Pattern: canceled = rejected (never proposed again); started/completed = accepted (covers new paths). Triage, backlog and todo = no decision yet. |
+| `GET\|PUT /api/v1/guardian404/umbral` `{"personas":10,"externas":3,"dias":7}` | The threshold (those are the defaults). |
+
+A pattern is proposed once when 3 paths that were let pass share an extension (`ext:.html`) or a first segment (`pre:/eventos`).
 
 ## Agents (`/api/v1/agentes/*`)
 

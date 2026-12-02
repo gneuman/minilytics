@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { siteFromApiKey, type AppEnv } from './env';
+import { siteFromApiKey, sinSitio, type AppEnv } from './env';
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -29,7 +29,7 @@ function syntheticVisitor(name: string, platform: string | null): string {
  */
 export async function handleEventApi(c: Context<AppEnv>) {
   const site = await siteFromApiKey(c);
-  if (!site) return c.json({ error: 'invalid api key' }, 401);
+  if (!site) return sinSitio(c);
 
   const b = await c.req.json<Record<string, unknown>>().catch(() => null);
   const name = str(b?.name)?.slice(0, 64);
