@@ -186,7 +186,7 @@ describe('saldo', () => {
 
 describe('saldoVisible', () => {
   it('shows the balance ÷ the multiplier, never the full credit', () => {
-    expect(saldoVisible({ saldo: 123.47, gastadoTotal: 900 }, 5)).toEqual({ saldo: 24.69, dividido: 5 });
+    expect(saldoVisible({ saldo: 123.47, gastadoTotal: 900 }, 5)).toEqual({ saldo: 24.69 });
   });
   it('passes errors and null through', () => {
     expect(saldoVisible({ error: 'x' }, 5)).toEqual({ error: 'x' });

@@ -10,7 +10,7 @@ interface DfsEstado {
   llamadas: number;
   deCache: number;
   pendientes: number;
-  cuenta: { saldo: number; dividido: number } | { error: string } | null;
+  cuenta: { saldo: number } | { error: string } | null;
   topeEnCloudflare: boolean;
   llaveEnCloudflare: boolean;
   llaveEnMinilytics: boolean;
@@ -66,7 +66,6 @@ export function DataForSeoSection() {
                 {!cuenta ? '—' : 'error' in cuenta ? <span className="text-sm text-red-600">No se pudo leer</span> : `${usd(cuenta.saldo)} USD`}
               </div>
               {cuenta && 'error' in cuenta && <div className="mt-1 text-xs text-red-600">{cuenta.error}</div>}
-              {cuenta && !('error' in cuenta) && <div className="text-xs text-stone-500">Lo que alcanza a cobrarse: el saldo de DataForSEO ÷ {cuenta.dividido}</div>}
             </div>
             <div className="rounded-xl bg-stone-50 p-3">
               <div className="text-xs text-stone-500">Gastado este mes (tu llave)</div>
