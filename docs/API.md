@@ -352,11 +352,11 @@ Nothing runs inside the Worker on a schedule: **n8n** runs them with the agents 
 |---|---|
 | `GET /api/v1/agentes/sitios` (agents key, no `x-sitio`) | Every site (`id`, `nombre`, `dominio`, `cliente`), so n8n can loop them one call each. |
 | `GET /api/v1/flujos` | The catalog for the site: each flujo with `cadencia` (`semana`/`mes`/`cuando`), its steps and cost, `cuenta` (how much work is pending; `null` without Search Console), `clicsPosibles`, a `muestra` of 5 and the `ultimo` report. `siguiente`: the one to do next. `searchConsole`: why there are no counts, when there aren't. |
-| `POST /api/v1/flujos/reporte_semanal/correr` | Builds and saves the weekly report: the last full Monday–Sunday Search Console has (it lags ~3 days) against the week before, plus Minilytics visits and revenue, pages that won and lost clicks, changes whose 28-day measurement came in the last 7 days, and one move. Without Search Console it still saves visits and says what's missing. Answers `{id, tipo, titulo, resumen, url}`. |
+| `POST /api/v1/flujos/reporte_semanal/correr` | One per period: if this week's (or month's) report already exists, answers it with `yaExistia: true` instead of building another; delete it to redo it. Builds and saves the weekly report: the last full Monday–Sunday Search Console has (it lags ~3 days) against the week before, plus Minilytics visits and revenue, pages that won and lost clicks, changes whose 28-day measurement came in the last 7 days, and one move. Without Search Console it still saves visits and says what's missing. Answers `{id, tipo, titulo, resumen, url}`. |
 | `POST /api/v1/flujos/plan_mes/correr` | The month's plan: up to 8 moves from the opportunities (3 close-to-top, 2 low CTR, 2 decaying, 1 cannibalization, filled with the best leftovers), skipping pages with a change still being measured. **400** without Search Console. |
-| `POST /api/v1/flujos/calendario_mes/correr` | The month from today in days: the weekly report every Monday, two moves a week (Tuesday and Thursday), articles of the latest SEO plan in their week (Wednesday) and the day each change gets measured. Uses the month's saved plan, or a fresh one. |
+| `POST /api/v1/flujos/calendario_mes/correr` | The month from today in days: the weekly report every Wednesday, two moves a week (Tuesday and Thursday), articles of the latest SEO plan on the Friday of their week and the day each change gets measured. Uses the month's saved plan, or a fresh one. |
 
-Suggested n8n schedule (Mexico City time): Mondays 7:00 `reporte_semanal` for every site; the 1st of the month 7:30 `plan_mes`, then `calendario_mes`.
+Suggested n8n schedule (Mexico City time): Wednesdays 7:00 `reporte_semanal` (Search Console needs ~3 days to close the week) for every site; the 1st of the month 7:30 `plan_mes`, then `calendario_mes`.
 
 ---
 

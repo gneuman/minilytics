@@ -16,6 +16,8 @@ import {
   calendarioDelMes,
   flujo,
   loQueSigue,
+  periodoDesde,
+  tituloDelPeriodo,
   planDelMes,
   reporteSemanal,
   sumar,
@@ -106,6 +108,8 @@ export async function catalogo(env: Env, site: Site) {
         // The first 5 of the list, so the card shows what the agent would work on.
         muestra: items ? items.slice(0, 5).map((a) => ({ busqueda: a.busqueda, pagina: a.pagina, clicsExtra: a.clicsExtra, que: a.que })) : null,
         ultimo: ultimo[f.id] ?? null,
+        // Already run for this week or month: the button opens it instead of running again.
+        hecho: f.corre === 'reporte' ? !!ultimo[f.id] && ultimo[f.id]!.titulo === tituloDelPeriodo(f.id, hoy) && ultimo[f.id]!.fecha >= periodoDesde(f.id, hoy) : null,
       };
     }),
   };
@@ -204,14 +208,28 @@ async function correrCalendario(env: Env, site: Site, hoy: string) {
   return calendarioDelMes({ hoy, mes, eventos, planId: guardado?.id ?? null });
 }
 
+const tipoDe: Partial<Record<FlujoId, string>> = { reporte_semanal: 'semanal', plan_mes: 'plan_mes', calendario_mes: 'calendario' };
+
+/** This period's report of a flujo, if it was already run. */
+async function existente(env: Env, siteId: string, fid: FlujoId, hoy: string) {
+  const tipo = tipoDe[fid];
+  if (!tipo) return null;
+  return env.DB.prepare('SELECT id, titulo FROM seo_reportes WHERE site_id = ? AND tipo = ? AND titulo = ? AND fecha >= ? ORDER BY creado DESC LIMIT 1')
+    .bind(siteId, tipo, tituloDelPeriodo(fid, hoy), periodoDesde(fid, hoy))
+    .first<{ id: string; titulo: string }>();
+}
+
 /** Builds the report of a flujo and saves it. Throws with a message a person can act on. */
 export async function correr(env: Env, site: Site, fid: string, quien: string) {
   const f = flujo(fid);
   if (!f) throw new Error(`No existe el flujo «${fid}». Son: ${FLUJOS.map((x) => x.id).join(', ')}`);
   if (f.corre !== 'reporte') throw new Error(`«${f.titulo}» lo hace el agente: copia su prompt desde Flujos`);
   const hoy = hoyUtc();
+  // One per period (Gabriel, 3-dic): if this week's or month's report exists, open it; to redo it, delete it first.
+  const ya = await existente(env, site.id, f.id, hoy);
+  if (ya) return { id: ya.id, tipo: tipoDe[f.id], titulo: ya.titulo, resumen: null, yaExistia: true };
   const r = fid === 'reporte_semanal' ? await correrSemanal(env, site, hoy) : fid === 'plan_mes' ? await correrPlan(env, site, hoy) : await correrCalendario(env, site, hoy);
   const limpio = validarReporte(r as unknown as Record<string, unknown>);
   const id = await guardarReporte(env, site.id, limpio, quien);
-  return { id, tipo: limpio.tipo, titulo: limpio.titulo, resumen: limpio.resumen ?? null };
+  return { id, tipo: limpio.tipo, titulo: limpio.titulo, resumen: limpio.resumen ?? null, yaExistia: false };
 }

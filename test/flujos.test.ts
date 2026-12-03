@@ -124,7 +124,7 @@ describe('plan del mes', () => {
 });
 
 describe('calendario del mes', () => {
-  it('reparte reportes los lunes, jugadas martes y jueves, artículos en su semana y mediciones en su día', () => {
+  it('reparte reportes los miércoles, jugadas martes y jueves, artículos el viernes de su semana y mediciones en su día', () => {
     const e = armarCalendario({
       mes: '2026-12',
       jugadas: [{ titulo: 'J1' }, { titulo: 'J2' }, { titulo: 'J3' }],
@@ -132,9 +132,9 @@ describe('calendario del mes', () => {
       mediciones: [{ url: '/precios', dia: '2026-12-15' }, { url: '/fuera', dia: '2027-01-02' }],
     });
     const de = (t: string) => e.filter((x) => x.tipo === t).map((x) => [x.dia, x.titulo]);
-    expect(de('reporte').map((x) => x[0])).toEqual(['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28']);
+    expect(de('reporte').map((x) => x[0])).toEqual(['2026-12-02', '2026-12-09', '2026-12-16', '2026-12-23', '2026-12-30']);
     expect(de('jugada')).toEqual([['2026-12-01', 'J1'], ['2026-12-03', 'J2'], ['2026-12-08', 'J3']]);
-    expect(de('articulo')).toEqual([['2026-12-02', 'Sin semana'], ['2026-12-09', 'Art de la semana 2']]);
+    expect(de('articulo')).toEqual([['2026-12-04', 'Sin semana'], ['2026-12-11', 'Art de la semana 2']]);
     expect(de('medicion')).toEqual([['2026-12-15', 'Medir /precios']]);
     // Ordenado por día.
     expect(e.map((x) => x.dia)).toEqual([...e.map((x) => x.dia)].sort());
@@ -185,7 +185,13 @@ describe('flujos contra la base (sin Search Console)', () => {
     const r = await correr(e, site, 'reporte_semanal', 'test');
     expect(r.tipo).toBe('semanal');
     const c = await catalogo(e, site);
-    expect(c.flujos.find((x) => x.id === 'reporte_semanal')?.ultimo?.id).toBe(r.id);
+    expect(c.flujos.find((x) => x.id === 'reporte_semanal')).toMatchObject({ ultimo: { id: r.id }, hecho: true });
+    expect(c.flujos.find((x) => x.id === 'plan_mes')?.hecho).toBe(false);
+    // Uno por semana: correrlo otra vez abre el mismo, no arma otro.
+    const otra = await correr(e, site, 'reporte_semanal', 'test');
+    expect(otra).toMatchObject({ id: r.id, yaExistia: true });
+    const n = await e.DB.prepare("SELECT COUNT(*) AS n FROM seo_reportes WHERE tipo = 'semanal'").first();
+    expect(n.n).toBe(1);
     await expect(correr(e, site, 'plan_mes', 'test')).rejects.toThrow(/sin Search Console/);
     await expect(correr(e, site, 'casi_primera', 'test')).rejects.toThrow(/agente/);
     await expect(correr(e, site, 'nada', 'test')).rejects.toThrow(/No existe/);
@@ -196,6 +202,7 @@ describe('flujos contra la base (sin Search Console)', () => {
     const hoy = new Date().toISOString().slice(0, 10);
     await e.DB.prepare("INSERT INTO seo_cambios (id, site_id, url, dia, que, creado) VALUES ('c1', 's', '/precios', ?, 'Nuevo título', 0)").bind(hoy).run();
     const r = await correr(e, site, 'calendario_mes', 'test');
-    expect(r.tipo).toBe('calendario');
+    expect(r).toMatchObject({ tipo: 'calendario', yaExistia: false });
+    expect((await correr(e, site, 'calendario_mes', 'test')).id).toBe(r.id);
   });
 });

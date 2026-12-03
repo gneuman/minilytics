@@ -41,7 +41,7 @@ export const FLUJOS: Flujo[] = [
       'Suma las visitas y los ingresos de Minilytics de esas mismas semanas',
       'Lista las páginas que más ganaron y las que más perdieron',
       'Revisa los cambios que ya cumplieron 28 días: subió, igual o bajó',
-      'Escoge la jugada que más clics puede dar y la guarda en Reportes',
+      'Escoge la jugada que más clics puede dar y la guarda en Reportes (uno por semana)',
     ],
   },
   {
@@ -62,14 +62,14 @@ export const FLUJOS: Flujo[] = [
     id: 'calendario_mes',
     cadencia: 'mes',
     titulo: 'Calendario del mes',
-    que: 'El plan del mes repartido en días: dos jugadas por semana, el reporte de cada lunes y cuándo se mide cada cambio.',
+    que: 'El plan del mes repartido en días: dos jugadas por semana, el reporte de cada miércoles y cuándo se mide cada cambio.',
     costo: 'Gratis',
     corre: 'reporte',
     pasos: [
       'Toma el plan del mes (si no hay, lo arma)',
       'Pone dos jugadas por semana, de la que más clics da a la que menos',
       'Agrega los artículos del plan SEO que caen en el mes',
-      'Marca el reporte de cada lunes y el día en que se mide cada cambio',
+      'Marca el reporte de cada miércoles y el día en que se mide cada cambio',
     ],
   },
   {
@@ -143,6 +143,22 @@ export function diasDelMes(mes: string) {
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 export const nombreMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
 const corto = (dia: string) => `${Number(dia.slice(8, 10))} ${MESES[Number(dia.slice(5, 7)) - 1].slice(0, 3)}`;
+
+/**
+ * The title of a flujo's report for the period that `hoy` falls in. One report per period: if a report
+ * with this title exists (since `desde`), running again opens it instead of building another one.
+ */
+export function tituloDelPeriodo(fid: FlujoId, hoy: string): string {
+  if (fid === 'reporte_semanal') {
+    const s = ultimaSemana(hoy);
+    return `Reporte semanal: ${corto(s.desde)} al ${corto(s.hasta)}`;
+  }
+  const mes = hoy.slice(0, 7);
+  return fid === 'plan_mes' ? `Plan de ${nombreMes(mes)}` : `Calendario de ${nombreMes(mes)}`;
+}
+
+/** From when a report counts for the current period (the week it covers, or the month). */
+export const periodoDesde = (fid: FlujoId, hoy: string) => (fid === 'reporte_semanal' ? ultimaSemana(hoy).desde : `${hoy.slice(0, 7)}-01`);
 
 // ---------- números
 
@@ -305,7 +321,7 @@ export function reporteSemanal(d: DatosSemana): ReporteEntrada {
   const partes = [d.gsc ? `${fmt(d.gsc.actual.clics)} clics de Google (${pct(cambioPct(d.gsc.anterior.clics, d.gsc.actual.clics))})` : null, `${fmt(d.visitas.actual)} visitas`].filter(Boolean);
   return {
     tipo: 'semanal',
-    titulo: `Reporte semanal: ${rango}`,
+    titulo: tituloDelPeriodo('reporte_semanal', d.hoy),
     fecha: d.hoy,
     resumen: `${partes.join(' y ')}.${d.jugada ? ` La jugada: ${d.jugada.que}` : ''}`.slice(0, 1200),
     fuentes: `Search Console y Minilytics, ${semana.desde} a ${semana.hasta} contra ${semana.anterior.desde} a ${semana.anterior.hasta}.`,
@@ -389,7 +405,7 @@ export function planDelMes(d: { hoy: string; mes: string; oportunidades: Oportun
   }
   return {
     tipo: 'plan_mes',
-    titulo: `Plan de ${nombreMes(d.mes)}`,
+    titulo: `Plan de ${nombreMes(d.mes)}`, // = tituloDelPeriodo('plan_mes', hoy)
     fecha: d.hoy,
     resumen: jugadas.length
       ? `${jugadas.length} jugadas sacadas de Search Console, con hasta ${fmt(posibles)} clics más en 28 días si funcionan. Empieza por: ${jugadas[0].que}`.slice(0, 1200)
@@ -409,8 +425,8 @@ export interface Evento {
 }
 
 /**
- * Spreads the month: the weekly report every Monday, two moves per week starting on Tuesday and
- * Thursday (best first), articles of the SEO plan on the Wednesday of their week ("Semana 2" → the
+ * Spreads the month: the weekly report every Wednesday (when n8n runs it), two moves per week on Tuesday and
+ * Thursday (best first), articles of the SEO plan on the Friday of their week ("Semana 2" → the
  * second week), and the day each registered change gets measured. Only days inside the month.
  */
 export function armarCalendario(d: {
@@ -425,18 +441,18 @@ export function armarCalendario(d: {
   const dias: string[] = [];
   for (let x = inicio; x <= hasta; x = sumar(x, 1)) dias.push(x);
   const eventos: Evento[] = [];
-  for (const x of dias) if (diaSemana(x) === 1) eventos.push({ dia: x, titulo: 'Reporte semanal', tipo: 'reporte', detalle: 'Llega solo a Reportes' });
+  for (const x of dias) if (diaSemana(x) === 3) eventos.push({ dia: x, titulo: 'Reporte semanal', tipo: 'reporte', detalle: 'Llega solo a Reportes' });
 
   const huecos = dias.filter((x) => diaSemana(x) === 2 || diaSemana(x) === 4);
   d.jugadas.forEach((j, i) => {
     if (huecos[i]) eventos.push({ dia: huecos[i], titulo: j.titulo, tipo: 'jugada', detalle: j.detalle });
   });
 
-  const miercoles = dias.filter((x) => diaSemana(x) === 3);
+  const viernes = dias.filter((x) => diaSemana(x) === 5);
   let libre = 0;
   for (const a of d.articulos) {
     const n = Number(/(\d+)/.exec(a.semana ?? '')?.[1]);
-    const dia = Number.isFinite(n) && n >= 1 && miercoles[n - 1] ? miercoles[n - 1] : miercoles[libre++ % Math.max(1, miercoles.length)];
+    const dia = Number.isFinite(n) && n >= 1 && viernes[n - 1] ? viernes[n - 1] : viernes[libre++ % Math.max(1, viernes.length)];
     if (dia) eventos.push({ dia, titulo: a.titulo, tipo: 'articulo', detalle: a.semana });
   }
 
@@ -449,7 +465,7 @@ export function calendarioDelMes(d: { hoy: string; mes: string; eventos: Evento[
   const cuenta = (t: Evento['tipo']) => d.eventos.filter((e) => e.tipo === t).length;
   return {
     tipo: 'calendario',
-    titulo: `Calendario de ${nombreMes(d.mes)}`,
+    titulo: `Calendario de ${nombreMes(d.mes)}`, // = tituloDelPeriodo('calendario_mes', hoy)
     fecha: d.hoy,
     resumen: `${plural(cuenta('jugada'), 'jugada', 'jugadas')}, ${plural(cuenta('articulo'), 'artículo', 'artículos')}, ${plural(cuenta('reporte'), 'reporte semanal', 'reportes semanales')} y ${plural(cuenta('medicion'), 'medición', 'mediciones')} en el mes.`,
     fuentes: d.planId ? 'El plan del mes y el plan SEO del sitio.' : 'Search Console (no había plan del mes guardado) y el plan SEO del sitio.',

@@ -14,7 +14,7 @@ propio sitio van a trabajar antes de correr.
 
 | Flujo | Cada cuánto | Lo hace | Deja |
 |---|---|---|---|
-| Reporte semanal | lunes (n8n) | el servidor | reporte «Semanal» en Reportes |
+| Reporte semanal | miércoles (n8n) | el servidor | reporte «Semanal» en Reportes |
 | Plan del mes | día 1 (n8n) | el servidor | reporte «Plan del mes»: 8 jugadas |
 | Calendario del mes | día 1 (n8n) | el servidor | reporte «Calendario» en cuadrícula |
 | Empujar páginas casi en primera | cuando haga falta | el agente (prompt) | cambios registrados para medir a 28 días |
@@ -67,7 +67,7 @@ Ordenado por lo que más ahorra a quien usa Minilytics cada semana.
 Sin crons nuevos en el Worker. Dos flujos en n8n, que recorren `GET /api/v1/agentes/sitios` y hacen
 una llamada por sitio (cada una se queda bajo los 50 subrequests del plan gratis):
 
-- Lunes 7:00 (CDMX): `POST /api/v1/flujos/reporte_semanal/correr`.
+- Miércoles 7:00 (CDMX): `POST /api/v1/flujos/reporte_semanal/correr` (Search Console tarda ~3 días en cerrar la semana; un lunes todavía daría la de antes).
 - Día 1, 7:30: `POST /api/v1/flujos/plan_mes/correr` y luego `calendario_mes`.
 
 Se arman después del deploy (`npm run deploy` desde la PC de Gabriel), porque antes el endpoint no

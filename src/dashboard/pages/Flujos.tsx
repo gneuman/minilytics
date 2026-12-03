@@ -24,6 +24,8 @@ interface FlujoVista {
   clicsPosibles: number | null;
   muestra: Muestra[] | null;
   ultimo: { id: string; titulo: string; fecha: string } | null;
+  /** Already run this week or month: one report per period. */
+  hecho: boolean | null;
 }
 interface Catalogo {
   sitio: { id: string; dominio: string };
@@ -35,8 +37,8 @@ interface Catalogo {
 }
 
 const GRUPOS: { cadencia: Cadencia; titulo: string; texto: string }[] = [
-  { cadencia: 'semana', titulo: 'Cada semana', texto: 'n8n lo corre los lunes y el reporte llega solo a Reportes.' },
-  { cadencia: 'mes', titulo: 'Cada mes', texto: 'n8n los corre el día 1. También puedes correrlos ahora.' },
+  { cadencia: 'semana', titulo: 'Cada semana', texto: 'n8n lo corre los miércoles (Search Console tarda 3 días en tener la semana completa). Uno por semana.' },
+  { cadencia: 'mes', titulo: 'Cada mes', texto: 'n8n los corre el día 1. Uno por mes: para rehacerlo, borra el que ya está.' },
   { cadencia: 'cuando', titulo: 'Páginas que ya tienes', texto: 'Listas de trabajo sacadas de Search Console. Las hace el agente: copia el prompt.' },
 ];
 
@@ -109,14 +111,14 @@ export function Flujos({ siteId }: { siteId: string }) {
   function Acciones({ f, grande }: { f: FlujoVista; grande?: boolean }) {
     return (
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {f.corre === 'reporte' && esAdmin && (
+        {f.corre === 'reporte' && esAdmin && !f.hecho && (
           <button className={grande ? 'btn-dark' : 'btn'} disabled={corriendo !== null} onClick={() => correr(f)}>
             {corriendo === f.id ? 'Armando…' : 'Correr ahora'}
           </button>
         )}
         {f.ultimo && (
-          <button className="btn" onClick={() => navigate(`/site/${siteId}/seo/reportes/${f.ultimo!.id}`)}>
-            Ver el último →
+          <button className={f.hecho && grande ? 'btn-dark' : 'btn'} onClick={() => navigate(`/site/${siteId}/seo/reportes/${f.ultimo!.id}`)}>
+            {f.hecho ? (f.cadencia === 'semana' ? 'Ver el de esta semana →' : 'Ver el de este mes →') : 'Ver el último →'}
           </button>
         )}
         {f.corre === 'agente' && (
