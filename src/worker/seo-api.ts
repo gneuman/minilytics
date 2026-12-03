@@ -6,7 +6,7 @@
  */
 import type { Context } from 'hono';
 import type { AppEnv } from './env';
-import { DfsError, gastoDelMes, saldo, serp, volumen } from './lib/dataforseo';
+import { DfsError, gastoDelMes, multiplicadores, saldo, saldoVisible, serp, volumen } from './lib/dataforseo';
 import { resolveRange } from './lib/time';
 import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
 import { posiciones, recogerTodo } from './rankings';
@@ -137,7 +137,8 @@ export async function seoDr(c: Context<AppEnv>) {
 }
 
 export const seoPosiciones = async (c: Context<AppEnv>) => c.json(await posiciones(c.env, c.get('site')));
-export const seoGasto = async (c: Context<AppEnv>) => c.json({ ...(await gastoDelMes(c.env)), cuenta: await saldo(c.env) });
+export const seoGasto = async (c: Context<AppEnv>) =>
+  c.json({ ...(await gastoDelMes(c.env)), cuenta: saldoVisible(await saldo(c.env), (await multiplicadores(c.env)).propio) });
 /** Collects the queued DataForSEO tasks now (free). For n8n or anyone who doesn't want to wait for the daily run. */
 export const seoRecoger = async (c: Context<AppEnv>) => c.json(await recogerTodo(c.env));
 
