@@ -342,6 +342,22 @@ account as a user; if it doesn't, they answer **409** saying so. Ideas from
 | `GET /api/v1/seo/comparar?fecha=2026-05-21&dias=14` | The `dias` before vs after `fecha` (default: the latest core update), whether that change is outside the site's normal movement (5th–95th percentile of the same comparison through its history), and Google's ranking updates in the window. Timing, never the cause. |
 | `GET /api/v1/seo/indexacion` | The latest Google URL Inspection of each checked URL, labelled `arreglar`, `revisar`, `esperado` or `indexada`, with the label before it and `nuevo` when it got worse. A daily cron checks one site per day (the one tried longest ago; pages changed in 60 days first, then its top 40 pages by clicks; 8 per run to stay under the free plan's subrequests). `POST …/indexacion/revisar?limite=20` checks now. |
 
+### Flujos: weekly report, monthly plan and calendar (INT-2284)
+
+Ready-made SEO jobs, free (the site's own Search Console and Minilytics). Three of them build a report and
+save it to SEO → Reportes; the other four are lists the agent works on (copy the prompt from the Flujos page).
+Nothing runs inside the Worker on a schedule: **n8n** runs them with the agents key (`mla_` + `x-sitio`).
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/agentes/sitios` (agents key, no `x-sitio`) | Every site (`id`, `nombre`, `dominio`, `cliente`), so n8n can loop them one call each. |
+| `GET /api/v1/flujos` | The catalog for the site: each flujo with `cadencia` (`semana`/`mes`/`cuando`), its steps and cost, `cuenta` (how much work is pending; `null` without Search Console), `clicsPosibles`, a `muestra` of 5 and the `ultimo` report. `siguiente`: the one to do next. `searchConsole`: why there are no counts, when there aren't. |
+| `POST /api/v1/flujos/reporte_semanal/correr` | Builds and saves the weekly report: the last full Monday–Sunday Search Console has (it lags ~3 days) against the week before, plus Minilytics visits and revenue, pages that won and lost clicks, changes whose 28-day measurement came in the last 7 days, and one move. Without Search Console it still saves visits and says what's missing. Answers `{id, tipo, titulo, resumen, url}`. |
+| `POST /api/v1/flujos/plan_mes/correr` | The month's plan: up to 8 moves from the opportunities (3 close-to-top, 2 low CTR, 2 decaying, 1 cannibalization, filled with the best leftovers), skipping pages with a change still being measured. **400** without Search Console. |
+| `POST /api/v1/flujos/calendario_mes/correr` | The month from today in days: the weekly report every Monday, two moves a week (Tuesday and Thursday), articles of the latest SEO plan in their week (Wednesday) and the day each change gets measured. Uses the month's saved plan, or a fresh one. |
+
+Suggested n8n schedule (Mexico City time): Mondays 7:00 `reporte_semanal` for every site; the 1st of the month 7:30 `plan_mes`, then `calendario_mes`.
+
 ---
 
 ## 404 guardian (`/api/v1/guardian404/*`, GRO-1099)
