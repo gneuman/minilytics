@@ -9,7 +9,8 @@
 import type { Env } from './env';
 import { randomId } from './lib/crypto';
 
-export const TIPOS = ['linea_base', 'plan', 'medicion'] as const;
+// semanal, plan_mes y calendario los arman los flujos (INT-2284, src/worker/flujos.ts).
+export const TIPOS = ['linea_base', 'plan', 'medicion', 'semanal', 'plan_mes', 'calendario'] as const;
 export type TipoReporte = (typeof TIPOS)[number];
 
 const MAX_BLOQUES = 40;
@@ -112,6 +113,15 @@ function bloque(b: Raw): Raw | null {
         estado: uno(b.estado, ['borrador', 'aprobado'] as const) ?? 'borrador',
         items: (Array.isArray(b.items) ? b.items : []).slice(0, 20).map((x: unknown) => txt(x, 300)).filter(Boolean),
       });
+    case 'calendario':
+      return limpio({
+        tipo: 'calendario',
+        ...base,
+        mes: typeof b.mes === 'string' && /^\d{4}-\d{2}$/.test(b.mes) ? b.mes : undefined,
+        items: lista(b.items)
+          .filter((i) => typeof i.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(i.dia))
+          .map((i) => limpio({ dia: i.dia as string, titulo: txt(i.titulo, 160) ?? '', tipo: uno(i.tipo, ['jugada', 'articulo', 'reporte', 'medicion'] as const) ?? 'jugada', detalle: txt(i.detalle, 300) })),
+      });
     default:
       return null;
   }
@@ -134,7 +144,7 @@ export function validarReporte(b: Raw): ReporteEntrada {
   if (!titulo) throw new Error('Falta "titulo"');
   const fecha = typeof b.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.fecha) ? b.fecha : new Date().toISOString().slice(0, 10);
   const bloques = (Array.isArray(b.bloques) ? b.bloques : []).slice(0, MAX_BLOQUES).map(bloque).filter((x): x is Raw => !!x);
-  if (!bloques.length) throw new Error('Falta "bloques": al menos uno de texto, cifras, barras, tabla, pasos, herramientas, articulos u objetivo');
+  if (!bloques.length) throw new Error('Falta "bloques": al menos uno de texto, cifras, barras, tabla, pasos, herramientas, articulos, objetivo o calendario');
   const out = limpio({ tipo, titulo, fecha, resumen: txt(b.resumen, 1200), fuentes: txt(b.fuentes, 1000), bloques });
   if (JSON.stringify(out).length > MAX_BYTES) throw new Error('El reporte es demasiado grande (máximo 300 KB)');
   return out;
