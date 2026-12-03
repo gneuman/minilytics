@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { navigate } from '../App';
-import { Favicon } from '../components/Icons';
 import { api, type Cliente, type CobroAtribucion, type Pieza, type Site } from '../lib/api';
 import { currencyDecimals, fmtDateTime, fmtMoney } from '../lib/format';
 import { useApi } from '../lib/useApi';
@@ -24,16 +22,6 @@ export function Atribuir({ siteId }: { siteId: string }) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:py-12">
-      <div className="flex items-center justify-between gap-3">
-        <button className="btn" onClick={() => navigate(`/site/${siteId}`)}>
-          ← Dashboard
-        </button>
-        {site && (
-          <div className="flex items-center gap-2 font-semibold">
-            <Favicon domain={site.domain} size={22} /> {site.name}
-          </div>
-        )}
-      </div>
       <div>
         <h1 className="text-2xl font-semibold">Ventas por atribuir</h1>
         <p className="mt-1 text-sm text-stone-500">

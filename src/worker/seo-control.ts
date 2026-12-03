@@ -23,7 +23,7 @@ const hoyUtc = () => isoDay(Date.now());
 type GscRows = { rows?: { keys: string[]; clicks: number; impressions: number; position: number }[] };
 
 /** Query × page (or page only) rows for [desde, hasta], cached 12 h. */
-async function filas(env: Env, site: Site, property: string, desde: string, hasta: string, dims: string[]): Promise<Fila[]> {
+export async function filas(env: Env, site: Site, property: string, desde: string, hasta: string, dims: string[]): Promise<Fila[]> {
   const key = `gsc:filas:${site.id}:${dims.join('+')}:${desde}:${hasta}`;
   const hit = await cacheGet<Fila[]>(env.DB, key, 12 * 3_600_000);
   if (hit) return hit;
@@ -48,43 +48,57 @@ const rutaDe = (u: string) => {
   }
 };
 
-async function propiedad(c: Context<AppEnv>) {
-  if (!parseServiceAccount(c.env.GSC_SERVICE_ACCOUNT)) return { error: 'Search Console no está configurado en Minilytics' };
-  const p = await resolveProperty(c.env, c.get('site'));
-  if (!p) return { error: `La cuenta de servicio no ve el Search Console de ${c.get('site').domain}: hay que darla de alta como usuario de la propiedad` };
+/** The site's Search Console property, or why there isn't one (in words a person can act on). */
+export async function propiedadDe(env: Env, site: Site): Promise<{ p?: string; error?: string }> {
+  if (!parseServiceAccount(env.GSC_SERVICE_ACCOUNT)) return { error: 'Search Console no está configurado en Minilytics' };
+  const p = await resolveProperty(env, site);
+  if (!p) return { error: `La cuenta de servicio no ve el Search Console de ${site.domain}: hay que darla de alta como usuario de la propiedad` };
   return { p };
 }
+const propiedad = (c: Context<AppEnv>) => propiedadDe(c.env, c.get('site'));
 
 // ---------- oportunidades
 
-export async function seoOportunidades(c: Context<AppEnv>) {
-  const site = c.get('site');
-  const pr = await propiedad(c);
-  if (!pr.p) return c.json({ error: pr.error }, 409);
-  const dias = Math.min(90, Math.max(7, Number(c.req.query('dias')) || 28));
+/**
+ * Search Console opportunities of a site for the last `dias` days against the `dias` before. Shared by
+ * the API and the flujos (plan del mes, reporte semanal). Throws with Google's own words if it fails.
+ */
+export async function oportunidadesDe(env: Env, site: Site, property: string, o: { dias?: number; marcas?: string[]; min?: number; limite?: number } = {}) {
+  const dias = Math.min(90, Math.max(7, o.dias || 28));
   const fin = Date.now() - 3 * DAY; // Search Console needs ~3 days
   const hasta = isoDay(fin);
   const desde = isoDay(fin - (dias - 1) * DAY);
   const aHasta = isoDay(fin - dias * DAY);
   const aDesde = isoDay(fin - (2 * dias - 1) * DAY);
+  const [actual, anterior, pagA, pagB, desc] = await Promise.all([
+    filas(env, site, property, desde, hasta, ['query', 'page']),
+    filas(env, site, property, aDesde, aHasta, ['query', 'page']),
+    filas(env, site, property, desde, hasta, ['page']),
+    filas(env, site, property, aDesde, aHasta, ['page']),
+    env.DB.prepare('SELECT clave FROM seo_descartes WHERE site_id = ?').bind(site.id).all<{ clave: string }>(),
+  ]);
+  const r = analizar(actual, anterior, {
+    marcas: marcasDe(site.domain, o.marcas ?? []),
+    minImpresiones: o.min,
+    limite: Math.min(100, o.limite || 20),
+    descartes: new Set(desc.results.map((d) => d.clave)),
+  }, { actual: pagA, anterior: pagB });
+  return { periodo: { desde, hasta, anterior: { desde: aDesde, hasta: aHasta } }, dias, ...r };
+}
+
+export async function seoOportunidades(c: Context<AppEnv>) {
+  const site = c.get('site');
+  const pr = await propiedad(c);
+  if (!pr.p) return c.json({ error: pr.error }, 409);
   try {
-    const [actual, anterior, pagA, pagB, desc] = await Promise.all([
-      filas(c.env, site, pr.p, desde, hasta, ['query', 'page']),
-      filas(c.env, site, pr.p, aDesde, aHasta, ['query', 'page']),
-      filas(c.env, site, pr.p, desde, hasta, ['page']),
-      filas(c.env, site, pr.p, aDesde, aHasta, ['page']),
-      c.env.DB.prepare('SELECT clave FROM seo_descartes WHERE site_id = ?').bind(site.id).all<{ clave: string }>(),
-    ]);
-    const extra = (c.req.query('marca') ?? '').split(',').filter(Boolean);
-    const r = analizar(actual, anterior, {
-      marcas: marcasDe(site.domain, extra),
-      minImpresiones: Number(c.req.query('min')) || undefined,
-      limite: Math.min(100, Number(c.req.query('limite')) || 20),
-      descartes: new Set(desc.results.map((d) => d.clave)),
-    }, { actual: pagA, anterior: pagB });
+    const { dias: _d, ...r } = await oportunidadesDe(c.env, site, pr.p, {
+      dias: Number(c.req.query('dias')) || 28,
+      marcas: (c.req.query('marca') ?? '').split(',').filter(Boolean),
+      min: Number(c.req.query('min')) || undefined,
+      limite: Number(c.req.query('limite')) || 20,
+    });
     return c.json({
       sitio: { id: site.id, dominio: site.domain },
-      periodo: { desde, hasta, anterior: { desde: aDesde, hasta: aHasta } },
       ...r,
       nota: 'clicsExtra es un estimado con la curva de CTR del propio sitio (o una genérica donde tiene pocos datos), no una promesa.',
     });

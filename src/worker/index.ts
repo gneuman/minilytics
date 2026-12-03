@@ -28,6 +28,7 @@ import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, ma
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
+import { catalogo, correr } from './flujos';
 import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
 
 const app = new Hono<AppEnv>();
@@ -169,6 +170,18 @@ app.post('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
   }
 });
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
+// Flujos de análisis (INT-2284): n8n («SEO BOT», llave mla_ + x-sitio) corre el semanal los lunes y el plan y el calendario el día 1.
+app.use('/api/v1/flujos', keyOAgente);
+app.use('/api/v1/flujos/*', keyOAgente);
+app.get('/api/v1/flujos', async (c) => c.json(await catalogo(c.env, c.get('site'))));
+app.post('/api/v1/flujos/:fid/correr', async (c) => {
+  try {
+    const r = await correr(c.env, c.get('site'), c.req.param('fid'), (c.req.header('x-quien') || 'api').slice(0, 40));
+    return c.json({ ...r, url: `${new URL(c.req.url).origin}/site/${c.get('site').id}/seo/reportes/${r.id}` }, 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
 // SEO con control (GRO-1093): oportunidades, cambios medidos a 28 días, antes/después y indexación.
 app.get('/api/v1/seo/oportunidades', seoOportunidades);
 app.post('/api/v1/seo/oportunidades/descartar', seoDescartar);
@@ -191,6 +204,11 @@ app.put('/api/v1/guardian404/umbral', g404GuardarUmbral);
 app.use('/api/v1/agentes/*', requireAgentKey);
 app.post('/api/v1/agentes/proponer', async (c) => c.json(await proponer(c.env)));
 app.get('/api/v1/agentes/trabajos', async (c) => c.json(await trabajos(c.env, { estado: c.req.query('estado') || 'aprobado', mes: c.req.query('mes') })));
+// Every site, so n8n can loop them one call each (the flujos are heavy: one site per call).
+app.get('/api/v1/agentes/sitios', async (c) => {
+  const r = await c.env.DB.prepare('SELECT id, name, domain, client_id FROM sites ORDER BY client_id IS NOT NULL, name').all<{ id: string; name: string; domain: string; client_id: string | null }>();
+  return c.json(r.results.map((s) => ({ id: s.id, nombre: s.name, dominio: s.domain, cliente: !!s.client_id })));
+});
 app.get('/api/v1/agentes/sitios/:sid', async (c) => {
   const site = await getSite(c.env.DB, c.req.param('sid') ?? '');
   if (!site) return c.json({ error: 'No existe ese sitio' }, 404);
@@ -733,6 +751,14 @@ app.get('/api/sites/:id/seo/reportes/:rid/articulos', async (c) => {
   try {
     const a = await articulosDelPlan(c.env, c.get('site').id, c.req.param('rid') ?? '');
     return a ? c.json(a) : c.json({ error: 'No existe ese reporte' }, 404);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.get('/api/sites/:id/flujos', async (c) => c.json(await catalogo(c.env, c.get('site'))));
+app.post('/api/sites/:id/flujos/:fid/correr', requireAdmin, async (c) => {
+  try {
+    return c.json(await correr(c.env, c.get('site'), c.req.param('fid') ?? '', 'dashboard'), 201);
   } catch (e) {
     return c.json({ error: (e as Error).message }, 400);
   }
