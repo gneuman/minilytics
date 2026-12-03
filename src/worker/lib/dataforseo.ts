@@ -63,7 +63,7 @@ export async function multiplicadores(env: Env) {
 export function saldoVisible(cuenta: { saldo: number; gastadoTotal: number | null } | { error: string } | null, mult: number) {
   if (!cuenta || 'error' in cuenta) return cuenta;
   const m = mult > 0 ? mult : 1;
-  return { saldo: Math.floor((cuenta.saldo / m) * 100) / 100, dividido: m };
+  return { saldo: Math.floor((cuenta.saldo / m) * 100) / 100 };
 }
 
 /** Price for a client of a run that costs `costoUsd` in DataForSEO. Pure, so it can be shown before running. */

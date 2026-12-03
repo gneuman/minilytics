@@ -525,8 +525,10 @@ app.post('/api/agentes/trabajos/:id/hecho', async (c) => {
 });
 app.post('/api/agentes/llave', async (c) => c.json({ llave: await nuevaLlaveAgentes(c.env) }));
 
-app.get('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
+app.get('/api/dataforseo', requireAuth, async (c) => {
   const m = await multiplicadores(c.env);
+  // A client only sees the balance (already divided): not the spend, the cap, the key or the multipliers.
+  if (c.get('who')?.role !== 'admin') return c.json({ cuenta: saldoVisible(await saldo(c.env), m.propio) });
   return c.json({
     ...(await gastoDelMes(c.env)),
     cuenta: saldoVisible(await saldo(c.env), m.propio),

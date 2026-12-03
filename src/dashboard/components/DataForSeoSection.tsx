@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
+import { useEsAdmin } from '../lib/yo';
 
 interface DfsEstado {
   configurado: boolean;
@@ -10,7 +11,7 @@ interface DfsEstado {
   llamadas: number;
   deCache: number;
   pendientes: number;
-  cuenta: { saldo: number; dividido: number } | { error: string } | null;
+  cuenta: { saldo: number } | { error: string } | null;
   topeEnCloudflare: boolean;
   llaveEnCloudflare: boolean;
   llaveEnMinilytics: boolean;
@@ -26,6 +27,7 @@ const usd = (n: number) => '$' + n.toFixed(2);
  * client pays (cost × 5 with your key, × 4 with theirs) and the balance ÷ that × (never the full credit).
  */
 export function DataForSeoSection() {
+  const esAdmin = useEsAdmin();
   const [reload, setReload] = useState(0);
   const { data } = useApi<DfsEstado>('/api/dataforseo', reload);
   const [llave, setLlave] = useState({ login: '', password: '' });
@@ -49,6 +51,15 @@ export function DataForSeoSection() {
   }
 
   const cuenta = data?.cuenta;
+  const saldoTexto = !cuenta ? '—' : 'error' in cuenta ? <span className="text-sm text-red-600">No se pudo leer</span> : `${usd(cuenta.saldo)} USD`;
+  // A client sees only the balance: nothing about the spend, the cap, the key or what it's multiplied by.
+  if (!esAdmin)
+    return (
+      <section className="card p-6">
+        <h2 className="text-lg font-semibold">Saldo para SEO</h2>
+        <div className="mt-2 text-2xl font-semibold">{data ? saldoTexto : '…'}</div>
+      </section>
+    );
   return (
     <section className="card p-6">
       <h2 className="text-lg font-semibold">DataForSEO</h2>
@@ -63,10 +74,9 @@ export function DataForSeoSection() {
             <div className="rounded-xl bg-stone-50 p-3">
               <div className="text-xs text-stone-500">Saldo para SEO</div>
               <div className="text-lg font-semibold">
-                {!cuenta ? '—' : 'error' in cuenta ? <span className="text-sm text-red-600">No se pudo leer</span> : `${usd(cuenta.saldo)} USD`}
+                {saldoTexto}
               </div>
               {cuenta && 'error' in cuenta && <div className="mt-1 text-xs text-red-600">{cuenta.error}</div>}
-              {cuenta && !('error' in cuenta) && <div className="text-xs text-stone-500">Lo que alcanza a cobrarse: el saldo de DataForSEO ÷ {cuenta.dividido}</div>}
             </div>
             <div className="rounded-xl bg-stone-50 p-3">
               <div className="text-xs text-stone-500">Gastado este mes (tu llave)</div>
