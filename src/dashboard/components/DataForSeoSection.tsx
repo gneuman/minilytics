@@ -10,7 +10,7 @@ interface DfsEstado {
   llamadas: number;
   deCache: number;
   pendientes: number;
-  cuenta: { saldo: number; gastadoTotal: number | null } | { error: string } | null;
+  cuenta: { saldo: number; dividido: number } | { error: string } | null;
   topeEnCloudflare: boolean;
   llaveEnCloudflare: boolean;
   llaveEnMinilytics: boolean;
@@ -23,7 +23,7 @@ const usd = (n: number) => '$' + n.toFixed(2);
 
 /**
  * DataForSEO for every site: the key (saved encrypted, never shown again), the monthly cap, what a
- * client pays (cost × 5 with your key, × 4 with theirs) and the account's balance (free to read).
+ * client pays (cost × 5 with your key, × 4 with theirs) and the balance ÷ that × (never the full credit).
  */
 export function DataForSeoSection() {
   const [reload, setReload] = useState(0);
@@ -61,11 +61,12 @@ export function DataForSeoSection() {
         <div className="mt-4 space-y-5">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-stone-50 p-3">
-              <div className="text-xs text-stone-500">Saldo en DataForSEO</div>
+              <div className="text-xs text-stone-500">Saldo para SEO</div>
               <div className="text-lg font-semibold">
                 {!cuenta ? '—' : 'error' in cuenta ? <span className="text-sm text-red-600">No se pudo leer</span> : `${usd(cuenta.saldo)} USD`}
               </div>
               {cuenta && 'error' in cuenta && <div className="mt-1 text-xs text-red-600">{cuenta.error}</div>}
+              {cuenta && !('error' in cuenta) && <div className="text-xs text-stone-500">Lo que alcanza a cobrarse: el saldo de DataForSEO ÷ {cuenta.dividido}</div>}
             </div>
             <div className="rounded-xl bg-stone-50 p-3">
               <div className="text-xs text-stone-500">Gastado este mes (tu llave)</div>

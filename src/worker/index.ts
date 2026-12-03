@@ -21,7 +21,7 @@ import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
 import { revisarIndexacionDelDia, seoCambios, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
 import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
-import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
+import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
 import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
@@ -529,7 +529,7 @@ app.get('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
   const m = await multiplicadores(c.env);
   return c.json({
     ...(await gastoDelMes(c.env)),
-    cuenta: await saldo(c.env),
+    cuenta: saldoVisible(await saldo(c.env), m.propio),
     topeEnCloudflare: !!c.env.DATAFORSEO_MONTHLY_BUDGET,
     llaveEnCloudflare: !!(c.env.DATAFORSEO_LOGIN && c.env.DATAFORSEO_PASSWORD),
     llaveEnMinilytics: !!(await c.env.DB.prepare("SELECT 1 FROM dfs_llaves WHERE owner = 'admin'").first()),
@@ -554,7 +554,7 @@ app.put('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
   } catch (e) {
     return c.json({ error: (e as Error).message }, e instanceof DfsError ? (e.status as 400) : 500);
   }
-  return c.json({ ok: true, cuenta: await saldo(c.env) });
+  return c.json({ ok: true, cuenta: saldoVisible(await saldo(c.env), (await multiplicadores(c.env)).propio) });
 });
 
 // Search Console properties the service account can read (for the Settings dropdown).
