@@ -182,7 +182,8 @@ const en: Dict = {
   'cambios.col.origin': 'Origin',
   'cambios.col.before': 'Before',
   'cambios.col.after': 'After',
-  'cambios.empty': 'No changes in this period. They are marked with POST /api/v1/events and name "cambio".',
+  'cambios.empty': 'No changes in this period.',
+  'cambios.emptyHow': 'Mark one with POST /api/v1/events and name "cambio".',
   'cambios.noDays': 'too soon',
   'cambios.partial': '{n} of 7 days',
   'cambios.count': '{n} changes',
@@ -266,6 +267,7 @@ const en: Dict = {
 
   // Settings
   'settings.backDashboard': '← Dashboard',
+  'settings.title': 'Settings',
   'settings.s1.title': '1. Install the tracking script',
   'settings.s1.descPre': 'Paste this in the',
   'settings.s1.descPost': 'of every page on {domain} (and its subdomains).',
@@ -647,7 +649,8 @@ const es: Dict = {
   'cambios.col.origin': 'Origen',
   'cambios.col.before': 'Antes',
   'cambios.col.after': 'Después',
-  'cambios.empty': 'No hay cambios en este periodo. Se marcan con POST /api/v1/events y name "cambio".',
+  'cambios.empty': 'No hay cambios en este periodo.',
+  'cambios.emptyHow': 'Se marcan con POST /api/v1/events y name "cambio".',
   'cambios.noDays': 'aún no',
   'cambios.partial': '{n} de 7 días',
   'cambios.count': '{n} cambios',
@@ -731,6 +734,7 @@ const es: Dict = {
 
   // Settings
   'settings.backDashboard': '← Panel',
+  'settings.title': 'Ajustes',
   'settings.s1.title': '1. Instala el script de rastreo',
   'settings.s1.descPre': 'Pega esto en el',
   'settings.s1.descPost': 'de cada página de {domain} (y sus subdominios).',

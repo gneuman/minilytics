@@ -1,5 +1,4 @@
 import { navigate } from '../App';
-import { Favicon } from '../components/Icons';
 import { api, type Site } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { useEsAdmin } from '../lib/yo';
@@ -81,21 +80,16 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:py-12">
-      <div className="flex items-center justify-between gap-3">
-        <button className="btn" onClick={() => navigate(reporteId ? `/site/${siteId}/seo/reportes` : `/site/${siteId}`)}>
-          ← {reporteId ? 'Reportes' : 'Dashboard'}
+      {reporteId && (
+        <button className="btn" onClick={() => navigate(`/site/${siteId}/seo/reportes`)}>
+          ← Reportes
         </button>
-        {site && (
-          <div className="flex items-center gap-2 font-semibold">
-            <Favicon domain={site.domain} size={22} /> {site.name}
-          </div>
-        )}
-      </div>
+      )}
 
       {!reporteId && (
         <>
           <div>
-            <h1 className="text-2xl font-semibold">Reportes SEO</h1>
+            <h1 className="text-2xl font-semibold">Reportes{site ? <span className="font-normal text-stone-400"> · {site.name}</span> : null}</h1>
             <p className="mt-1 text-sm text-stone-500">
               El reporte de cada semana, el plan y el calendario de cada mes (los arman los Flujos), y la estrategia SEO: línea base, plan de artículos y mediciones.
             </p>

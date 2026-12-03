@@ -9,9 +9,18 @@ import { buildAiPrompt } from '../lib/aiPrompt';
 import { api, type Site } from '../lib/api';
 import { useT } from '../lib/i18n';
 
+const slug = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^\d+\.\s*/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
 function Section({ title, desc, children }: { title: string; desc?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card p-6">
+    <section id={slug(title)} data-indice={title.replace(/^\d+\.\s*/, '')} className="card scroll-mt-28 p-6">
       <h2 className="text-lg font-semibold">{title}</h2>
       {desc && <p className="mt-1 text-sm text-stone-500">{desc}</p>}
       <div className="mt-4">{children}</div>
@@ -79,14 +88,10 @@ export function Settings({ siteId }: { siteId: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:py-12">
-      <div className="flex items-center justify-between">
-        <button className="btn" onClick={() => navigate(`/site/${site.id}`)}>
-          {t('settings.backDashboard')}
-        </button>
-        <div className="flex items-center gap-2 font-semibold">
-          <Favicon domain={site.domain} size={22} /> {site.name}
-        </div>
-      </div>
+      <h1 className="flex items-center gap-2 text-2xl font-semibold">
+        <Favicon domain={site.domain} size={22} /> {t('settings.title')} <span className="font-normal text-stone-400">· {site.name}</span>
+      </h1>
+      <Indice />
 
       <AiSetup site={site} origin={origin} />
 
@@ -508,5 +513,29 @@ function SearchConsoleSection({ site, onSave }: { site: Site; onSave: (p: Partia
         </div>
       )}
     </Section>
+  );
+}
+
+/**
+ * Ajustes is one long page (install, payments, API, Search Console, DataForSEO…): a sticky row of
+ * links to each section so you jump instead of scrolling past ten code blocks.
+ */
+function Indice() {
+  const [items, setItems] = useState<{ id: string; texto: string }[]>([]);
+  useEffect(() => {
+    const leer = () => setItems([...document.querySelectorAll<HTMLElement>('[data-indice]')].map((el) => ({ id: el.id, texto: (el.dataset.indice ?? '').split(' (')[0] })));
+    leer();
+    const t = setTimeout(leer, 500); // sections that load their own data appear a bit later
+    return () => clearTimeout(t);
+  }, []);
+  if (!items.length) return null;
+  return (
+    <nav className="sticky top-[49px] z-20 -mx-4 flex gap-1 overflow-x-auto border-b border-stone-200 bg-[#f8f6f3]/95 px-4 py-2 backdrop-blur sm:top-[53px]" aria-label="Secciones de ajustes">
+      {items.map((x) => (
+        <a key={x.id} href={`#${x.id}`} className="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium text-stone-600 hover:bg-white hover:text-ink">
+          {x.texto}
+        </a>
+      ))}
+    </nav>
   );
 }

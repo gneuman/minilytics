@@ -198,7 +198,8 @@ function DrCard({ dr }: { dr: Seo['dr'] }) {
       {v === null ? (
         dr.error ? (
           <div className="mt-3 text-sm text-stone-600">
-            <div className="text-red-600">{dr.error}</div>
+            <div className="text-amber-700">No se pudo leer el Domain Rating de Ahrefs.</div>
+            <div className="mt-0.5 break-words text-xs text-stone-400">Ahrefs contestó: {dr.error}</div>
             {!dr.configured && <Setup kind="ahrefs" compact />}
           </div>
         ) : !dr.configured ? (
