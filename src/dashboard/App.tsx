@@ -7,6 +7,7 @@ import { Atribuir } from './pages/Atribuir';
 import { Clientes } from './pages/Clientes';
 import { Referidor } from './pages/Referidor';
 import { ReportesSeo } from './pages/ReportesSeo';
+import { Flujos } from './pages/Flujos';
 import { Guardian404 } from './pages/Guardian404';
 import { PorAprobar } from './pages/PorAprobar';
 import { Dashboard } from './pages/Dashboard';
@@ -77,6 +78,8 @@ function Rutas({ path, admin }: { path: string; admin: boolean }) {
   if (porAprobar) return <PorAprobar siteId={porAprobar[1]} reporteId={porAprobar[2]} n={porAprobar[3] ? Number(porAprobar[3]) : undefined} />;
   const reportes = /^\/site\/([\w-]+)\/seo\/reportes(?:\/([\w-]+))?\/?$/.exec(path);
   if (reportes) return <ReportesSeo siteId={reportes[1]} reporteId={reportes[2]} />;
+  const flujos = /^\/site\/([\w-]+)\/flujos\/?$/.exec(path);
+  if (flujos) return <Flujos siteId={flujos[1]} />;
   const ia = /^\/site\/([\w-]+)\/ia\/?$/.exec(path);
   if (ia) return <VisibilidadIa siteId={ia[1]} />;
   const g404 = /^\/site\/([\w-]+)\/404\/?$/.exec(path);

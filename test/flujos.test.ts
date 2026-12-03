@@ -78,8 +78,8 @@ describe('reporte semanal', () => {
     expect(cifras[2]).toMatchObject({ etiqueta: 'Posición media', detalle: 'subió 0.8 lugares', tono: 'bien' });
     // Ingresos sin semana anterior: lo dice, no inventa un +100%.
     expect(cifras.find((c: any) => c.etiqueta === 'Ingresos').detalle).toBe('sin semana anterior');
-    expect(r.bloques[2].items[0]).toMatchObject({ titulo: 'Subió: /precios', estado: 'hecho' });
-    expect(r.bloques[2].pie).toMatch(/2 cambio/);
+    expect(r.bloques[2].items[0]).toEqual({ titulo: 'Subió: /precios', texto: 'Nuevo título (salió el 1 nov, +35%)' });
+    expect(r.bloques[2].pie).toBe('Otros 2 cambios todavía no cumplen 28 días.');
     expect(r.resumen).toMatch(/^120 clics de Google/);
   });
 

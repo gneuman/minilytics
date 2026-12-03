@@ -151,6 +151,7 @@ export const cambioPct = (antes: number, ahora: number): number | null => (antes
 const pct = (v: number | null) => (v === null ? 'sin semana anterior' : `${v > 0 ? '+' : ''}${v}% vs semana anterior`);
 const tono = (v: number | null, alReves = false) => (v === null || Math.abs(v) < 3 ? 'nota' : (v > 0) !== alReves ? 'bien' : 'mal');
 const fmt = (n: number) => n.toLocaleString('es-MX');
+const plural = (n: number, uno: string, varios: string) => `${fmt(n)} ${n === 1 ? uno : varios}`;
 
 export interface Totales {
   clics: number;
@@ -281,17 +282,17 @@ export function reporteSemanal(d: DatosSemana): ReporteEntrada {
       texto: 'Cada cambio se mide 28 días antes contra 28 días después.',
       items: d.medidos.map((x) => ({
         titulo: `${RESULTADO[x.resultado]}: ${x.url}`,
+        // No "estado": the result already leads the title (Subió / Igual / Bajó).
         texto: `${x.que} (salió el ${corto(x.dia)}${x.cambio !== null ? `, ${x.cambio > 0 ? '+' : ''}${x.cambio}%` : ''})`,
-        estado: x.resultado === 'subio' ? 'hecho' : x.resultado === 'igual' ? 'espera' : 'despues',
       })),
-      pie: d.pendientes ? `${d.pendientes} cambio(s) más todavía no cumplen 28 días.` : undefined,
+      pie: d.pendientes ? `${d.pendientes === 1 ? 'Otro cambio todavía no cumple' : `Otros ${d.pendientes} cambios todavía no cumplen`} 28 días.` : undefined,
     });
   } else {
     bloques.push({
       tipo: 'texto',
       tono: 'nota',
       titulo: '¿Funcionaron los cambios?',
-      texto: d.pendientes ? `Esta semana no se terminó de medir ninguno; ${d.pendientes} cambio(s) todavía no cumplen 28 días.` : 'No hay cambios registrados para medir. Cada cambio se registra en POST /api/v1/seo/cambios y se mide solo a los 28 días.',
+      texto: d.pendientes ? `Esta semana no se terminó de medir ninguno; ${plural(d.pendientes, 'cambio todavía no cumple', 'cambios todavía no cumplen')} 28 días.` : 'No hay cambios registrados para medir. Cada cambio se registra en POST /api/v1/seo/cambios y se mide solo a los 28 días.',
     });
   }
 
@@ -450,7 +451,7 @@ export function calendarioDelMes(d: { hoy: string; mes: string; eventos: Evento[
     tipo: 'calendario',
     titulo: `Calendario de ${nombreMes(d.mes)}`,
     fecha: d.hoy,
-    resumen: `${cuenta('jugada')} jugadas, ${cuenta('articulo')} artículos, ${cuenta('reporte')} reportes semanales y ${cuenta('medicion')} mediciones en el mes.`,
+    resumen: `${plural(cuenta('jugada'), 'jugada', 'jugadas')}, ${plural(cuenta('articulo'), 'artículo', 'artículos')}, ${plural(cuenta('reporte'), 'reporte semanal', 'reportes semanales')} y ${plural(cuenta('medicion'), 'medición', 'mediciones')} en el mes.`,
     fuentes: d.planId ? 'El plan del mes y el plan SEO del sitio.' : 'Search Console (no había plan del mes guardado) y el plan SEO del sitio.',
     bloques: [
       { tipo: 'calendario', titulo: nombreMes(d.mes)[0].toUpperCase() + nombreMes(d.mes).slice(1), mes: d.mes, items: d.eventos },

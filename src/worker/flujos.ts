@@ -14,7 +14,6 @@ import {
   FLUJOS,
   armarCalendario,
   calendarioDelMes,
-  diasDelMes,
   flujo,
   loQueSigue,
   planDelMes,
@@ -200,7 +199,8 @@ async function correrCalendario(env: Env, site: Site, hoy: string) {
       .map((a) => ({ titulo: a.titulo ?? '', semana: a.semana }));
   }
   const mediciones = (await cambiosDelSitio(env, site.id)).filter((x) => !x.resultado).map((x) => ({ url: x.url, dia: ventanas(x.dia).listoEl }));
-  const eventos = armarCalendario({ mes, jugadas, articulos, mediciones, desde: diasDelMes(mes).desde });
+  // From today: run mid-month, the moves land on days still ahead.
+  const eventos = armarCalendario({ mes, jugadas, articulos, mediciones, desde: hoy });
   return calendarioDelMes({ hoy, mes, eventos, planId: guardado?.id ?? null });
 }
 
