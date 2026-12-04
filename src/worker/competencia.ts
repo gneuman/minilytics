@@ -14,7 +14,7 @@ const ownerDe = (site: Site): Owner => (site.client_id ? `client:${site.client_i
 export async function correrCompetencia(env: Env, site: Site, hoy: string) {
   const owner = ownerDe(site);
   // Prepaid: the maximum leaves the client's credits before the first call; what isn't used comes back.
-  const pago = await prepagar(env, site.client_id ?? null, MAXIMO_COMPETENCIA_USD, 'Competencia', `competencia:${site.id}:${hoy.slice(0, 7)}`);
+  const pago = await prepagar(env, site, MAXIMO_COMPETENCIA_USD, 'Competencia', `competencia:${site.id}:${hoy.slice(0, 7)}`);
   const dominio = site.domain.replace(/^www\./, '');
   let costo = 0;
   let gastado = 0;

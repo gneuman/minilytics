@@ -35,6 +35,8 @@ export interface Site {
   /** Place in the custom order of the websites list (null = after the ordered ones, by creation). */
   position?: number | null;
   pinned?: number;
+  /** 0 = SEO off: nothing that costs DataForSEO runs on this site (INT-2288). */
+  seo_activo?: number;
   created_at: number;
 }
 

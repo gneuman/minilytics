@@ -30,7 +30,7 @@ interface FlujoVista {
   hecho: boolean | null;
 }
 interface Catalogo {
-  sitio: { id: string; dominio: string };
+  sitio: { id: string; dominio: string; seoActivo?: boolean };
   siguiente: string;
   searchConsole: string | null;
   periodo: { desde: string; hasta: string } | null;
@@ -138,7 +138,29 @@ export function Flujos({ siteId }: { siteId: string }) {
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:py-12">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">Flujos</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold">Flujos</h1>
+          {c && esAdmin && (
+            <label
+              className="flex items-center gap-2 text-sm text-stone-600"
+              title="Apagado, en este sitio no corre nada que cueste: salud del sitio, competencia, investigación, visibilidad en IA ni agentes. n8n también se lo salta."
+            >
+              <input
+                type="checkbox"
+                checked={c.sitio.seoActivo !== false}
+                onChange={async (e) => {
+                  try {
+                    await api(`/api/sites/${siteId}`, { method: 'PATCH', json: { seo_activo: e.target.checked } });
+                  } catch (err) {
+                    setFallo({ id: 'seo', texto: (err as Error).message });
+                  }
+                  setRecarga((x) => x + 1);
+                }}
+              />
+              SEO activo en este sitio
+            </label>
+          )}
+        </div>
         <p className="text-[15px] text-stone-600">
           {c ? (
             <>

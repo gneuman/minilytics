@@ -37,30 +37,31 @@ export async function precioPara(env: Env, clientId: string | null, costoUsd: nu
   return { ...p, saldo, alcanza: p.precio <= saldo };
 }
 
-/** Whether a client's SEO is switched on (Clientes → SEO activo). Nothing that costs runs while it's off. */
-export async function seoActivo(env: Env, clientId: string): Promise<boolean> {
-  const c = await env.DB.prepare('SELECT seo_activo FROM clients WHERE id = ?').bind(clientId).first<{ seo_activo: number }>();
-  return !!c?.seo_activo;
+/** Whether a site's SEO is switched on (Flujos → SEO activo). Nothing that costs runs while it's off. */
+export async function seoActivo(env: Env, siteId: string): Promise<boolean> {
+  const s = await env.DB.prepare('SELECT seo_activo FROM sites WHERE id = ?').bind(siteId).first<{ seo_activo: number }>();
+  return !!s?.seo_activo;
 }
 
-/** A site's SEO: «propio» (own site), or a client's «apagado» / «activo» (pays with credits) / «incluido». */
+/** A site's SEO: «apagado», or when on, «propio» (own site), «activo» (a client who pays with credits) or «incluido». */
 export function seoDelSitio(s: { client_id: string | null; seo_activo: number | null; seo_incluido: number | null }) {
-  if (!s.client_id) return 'propio' as const;
   if (!s.seo_activo) return 'apagado' as const;
+  if (!s.client_id) return 'propio' as const;
   return s.seo_incluido ? ('incluido' as const) : ('activo' as const);
 }
 
-export const SEO_APAGADO = 'El SEO de este cliente está apagado: préndelo en Clientes para que corra lo que cuesta';
+export const SEO_APAGADO = 'El SEO de este sitio está apagado: préndelo en Flujos para que corra lo que cuesta';
 
 /**
  * Always prepaid (Gabriel, 3-dic): a client's run takes its maximum from the credits BEFORE it spends
  * anything, and `cerrar(costoReal)` gives back what it didn't use. Throws, before spending, when the
- * client's SEO is off or the credits don't cover the maximum. Own sites (no client) pay nothing.
+ * site's SEO is off or the client's credits don't cover the maximum. Own sites pay nothing.
  */
-export async function prepagar(env: Env, clientId: string | null, maximoUsd: number, concepto: string, ref: string | null = null) {
+export async function prepagar(env: Env, site: { id: string; client_id?: string | null }, maximoUsd: number, concepto: string, ref: string | null = null) {
   const nada = { cobrado: 0, cerrar: async (_costoReal: number) => 0 };
+  if (!(await seoActivo(env, site.id))) throw new Error(SEO_APAGADO);
+  const clientId = site.client_id ?? null;
   if (!clientId) return nada;
-  if (!(await seoActivo(env, clientId))) throw new Error(SEO_APAGADO);
   const p = await precioPara(env, clientId, maximoUsd);
   if (!p.alcanza) throw new Error(`Faltan créditos: cuesta hasta ${p.precio} USD y el cliente tiene ${p.saldo} USD`);
   if (p.precio <= 0) return nada;

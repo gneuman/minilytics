@@ -175,9 +175,9 @@ export interface Trabajo {
  * anything. Returns how many it created.
  */
 export async function proponer(env: Env, mes = mesDe()) {
-  // A client with SEO off gets no proposals: nothing that costs runs on their sites.
+  // A site with SEO off gets no proposals: nothing that costs runs on their sites.
   const activos = await env.DB.prepare(
-    'SELECT sa.site_id, sa.agente, sa.tope_usd, sa.precio_usd FROM sitio_agentes sa JOIN sites s ON s.id = sa.site_id LEFT JOIN clients c ON c.id = s.client_id WHERE sa.activo = 1 AND (s.client_id IS NULL OR c.seo_activo = 1)',
+    'SELECT sa.site_id, sa.agente, sa.tope_usd, sa.precio_usd FROM sitio_agentes sa JOIN sites s ON s.id = sa.site_id WHERE sa.activo = 1 AND s.seo_activo = 1',
   ).all<{
     site_id: string;
     agente: string;
@@ -213,15 +213,16 @@ export async function trabajos(env: Env, f: { estado?: string; mes?: string; sit
 
 /** Gabriel approves or discards a proposal. Only «propuesto» jobs can be decided. */
 export async function decidir(env: Env, id: string, aprobar: boolean) {
-  const t = await env.DB.prepare('SELECT t.agente, t.mes, t.precio_usd, s.client_id FROM trabajos t JOIN sites s ON s.id = t.site_id WHERE t.id = ?').bind(id).first<{
+  const t = await env.DB.prepare('SELECT t.agente, t.mes, t.precio_usd, t.site_id, s.client_id FROM trabajos t JOIN sites s ON s.id = t.site_id WHERE t.id = ?').bind(id).first<{
     agente: string;
     mes: string;
     precio_usd: number | null;
+    site_id: string;
     client_id: string | null;
   }>();
   // Always prepaid (INT-2288): a client pays the job when it's approved, before it runs.
   const cobra = aprobar && t?.client_id && (t.precio_usd ?? 0) > 0 ? t.client_id : null;
-  if (aprobar && t?.client_id && !(await seoActivo(env, t.client_id))) throw new Error(SEO_APAGADO);
+  if (aprobar && t && !(await seoActivo(env, t.site_id))) throw new Error(SEO_APAGADO);
   if (cobra) {
     const saldo = await saldoCreditos(env, cobra);
     if (saldo < (t!.precio_usd ?? 0)) throw new Error(`Faltan créditos: cuesta ${t!.precio_usd} USD y el cliente tiene ${saldo} USD`);

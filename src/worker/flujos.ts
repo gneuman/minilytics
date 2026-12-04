@@ -99,17 +99,16 @@ export async function catalogo(env: Env, site: Site) {
     return m[id] ?? null;
   };
   const enMedicion = cambios.filter((x) => !x.resultado).length;
-  // Why a flujo that costs won't run on this client's site (INT-2288): their SEO is off, or the credits don't cover the prepaid maximum.
+  // Why a flujo that costs won't run on this site (INT-2288): its SEO is off, or the client's credits don't cover the prepaid maximum.
   const maximos: Partial<Record<FlujoId, number>> = { salud_mes: MAXIMO_SALUD_USD, competencia_mes: MAXIMO_COMPETENCIA_USD };
   const bloqueos: Partial<Record<FlujoId, string>> = {};
-  if (site.client_id) {
-    const activo = await seoActivo(env, site.client_id);
-    for (const [fid, max] of Object.entries(maximos) as [FlujoId, number][]) {
-      bloqueos[fid] = !activo ? 'SEO apagado' : (await precioPara(env, site.client_id, max)).alcanza ? undefined : 'Faltan créditos';
-    }
+  const activo = await seoActivo(env, site.id);
+  for (const [fid, max] of Object.entries(maximos) as [FlujoId, number][]) {
+    if (!activo) bloqueos[fid] = 'SEO apagado';
+    else if (site.client_id && !(await precioPara(env, site.client_id, max)).alcanza) bloqueos[fid] = 'Faltan créditos';
   }
   return {
-    sitio: { id: site.id, dominio: site.domain },
+    sitio: { id: site.id, dominio: site.domain, seoActivo: activo },
     siguiente: loQueSigue(cuentas),
     searchConsole: error,
     periodo: o?.periodo ?? null,

@@ -116,7 +116,7 @@ export async function iaRevisar(c: Context<AppEnv>) {
   let pago: Awaited<ReturnType<typeof prepagar>>;
   try {
     // Prepaid: the maximum leaves the client's credits before asking; what isn't used comes back.
-    pago = await prepagar(c.env, site.client_id ?? null, MAXIMO_POR_RESPUESTA, `Visibilidad en IA (${motor})`, `ia:${p.id}:${motor}:${fecha}`);
+    pago = await prepagar(c.env, site, MAXIMO_POR_RESPUESTA, `Visibilidad en IA (${motor})`, `ia:${p.id}:${motor}:${fecha}`);
   } catch (err) {
     return c.json({ error: (err as Error).message }, 402);
   }

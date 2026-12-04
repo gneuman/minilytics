@@ -138,7 +138,7 @@ describe('agentes por sitio', () => {
     expect(await saldoCreditos(e, 'c1')).toBe(12);
   });
 
-  it('con el SEO del cliente apagado no se propone ni se aprueba nada', async () => {
+  it('con el SEO del sitio apagado no se propone ni se aprueba nada', async () => {
     const e = env();
     await sitio(e, 'cli');
     await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at) VALUES ('c1', 'Cliente', 'c@x.com', 'x', 0)").run();
@@ -146,7 +146,7 @@ describe('agentes por sitio', () => {
     await configurarAgente(e, 'cli', 'backlinks', true, 0.3, 10);
     await moverCreditos(e, 'c1', 50, 'Recarga');
     await proponer(e, '2026-11');
-    await e.DB.prepare("UPDATE clients SET seo_activo = 0 WHERE id = 'c1'").run();
+    await e.DB.prepare("UPDATE sites SET seo_activo = 0 WHERE id = 'cli'").run();
     expect((await proponer(e, '2026-12')).creados).toBe(0);
     const [t] = await trabajos(e, { estado: 'propuesto' });
     await expect(decidir(e, t.id, true)).rejects.toThrow(/apagado/);
