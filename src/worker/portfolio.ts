@@ -158,6 +158,7 @@ export async function portfolio(env: Env, period: string, grupo = 'mios') {
       currency: s.currency,
       decimals: currencyDecimals(s.currency),
       pinned: !!s.pinned,
+      seoActivo: s.seo_activo !== 0,
       online: onl.get(s.id)?.n ?? 0,
       visitors,
       pageviews,
