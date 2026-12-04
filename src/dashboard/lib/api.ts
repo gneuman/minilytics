@@ -137,6 +137,8 @@ export interface PortfolioSite {
   currency: string;
   decimals: number;
   pinned: boolean;
+  /** SEO switch (INT-2288): off = nothing that costs DataForSEO runs on this site. */
+  seoActivo?: boolean;
   online: number;
   visitors: Pair;
   pageviews: Pair;

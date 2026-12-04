@@ -217,6 +217,15 @@ app.get('/api/v1/agentes/sitios/:sid', async (c) => {
   if (!site) return c.json({ error: 'No existe ese sitio' }, 404);
   return c.json({ sitio: { id: site.id, nombre: site.name, dominio: site.domain, cliente: !!site.client_id }, ficha: await ficha(c.env, site.id), agentes: await agentesDelSitio(c.env, site.id) });
 });
+// Switch a site's SEO on or off (INT-2288): off = nothing that costs DataForSEO runs there.
+app.patch('/api/v1/agentes/sitios/:sid', async (c) => {
+  const b = await c.req.json<{ seo_activo?: unknown }>().catch(() => ({}) as { seo_activo?: unknown });
+  if (typeof b.seo_activo !== 'boolean') return c.json({ error: 'Manda "seo_activo": true o false' }, 400);
+  const r = await c.env.DB.prepare('UPDATE sites SET seo_activo = ? WHERE id = ?').bind(b.seo_activo ? 1 : 0, c.req.param('sid') ?? '').run();
+  if (!r.meta?.changes) return c.json({ error: 'No existe ese sitio' }, 404);
+  forgetSite(c.req.param('sid') ?? '');
+  return c.json({ ok: true, seo_activo: b.seo_activo });
+});
 app.post('/api/v1/agentes/trabajos/:id', async (c) => {
   try {
     await avanzar(c.env, c.req.param('id') ?? '', await c.req.json().catch(() => ({})));
