@@ -10,7 +10,7 @@ import type { Accion, Fila } from './oportunidades';
 import type { ReporteEntrada } from '../reportes';
 
 export type Cadencia = 'semana' | 'mes' | 'cuando';
-export type FlujoId = 'reporte_semanal' | 'plan_mes' | 'calendario_mes' | 'casi_primera' | 'ctr_bajo' | 'se_apaga' | 'canibalizacion';
+export type FlujoId = 'reporte_semanal' | 'plan_mes' | 'calendario_mes' | 'salud_mes' | 'casi_primera' | 'ctr_bajo' | 'se_apaga' | 'canibalizacion';
 
 export interface Flujo {
   id: FlujoId;
@@ -70,6 +70,22 @@ export const FLUJOS: Flujo[] = [
       'Pone dos jugadas por semana, de la que más clics da a la que menos',
       'Agrega los artículos del plan SEO que caen en el mes',
       'Marca el reporte de cada miércoles y el día en que se mide cada cambio',
+    ],
+  },
+  {
+    id: 'salud_mes',
+    cadencia: 'mes',
+    titulo: 'Salud del sitio',
+    que: 'Páginas rotas, títulos que faltan o se repiten, qué tan rápido carga en celular y quién te enlaza, contra el mes anterior.',
+    // No price here: a client sees this card, and the real DataForSEO cost would show our markup.
+    costo: 'Usa créditos',
+    corre: 'reporte',
+    pasos: [
+      'Lee el sitemap (o los enlaces de la portada) y revisa hasta 20 páginas: gratis',
+      'Busca páginas rotas, redirecciones, títulos y descripciones que faltan o se repiten, H1 y noindex',
+      'Mide la velocidad en celular de 3 páginas clave con Lighthouse (DataForSEO)',
+      'Cuenta los sitios y enlaces que apuntan al tuyo y los compara con el mes anterior (DataForSEO)',
+      'Guarda el reporte en Reportes (uno por mes); a un cliente se le cobra con sus créditos',
     ],
   },
   {
@@ -154,6 +170,7 @@ export function tituloDelPeriodo(fid: FlujoId, hoy: string): string {
     return `Reporte semanal: ${corto(s.desde)} al ${corto(s.hasta)}`;
   }
   const mes = hoy.slice(0, 7);
+  if (fid === 'salud_mes') return `Salud del sitio de ${nombreMes(mes)}`;
   return fid === 'plan_mes' ? `Plan de ${nombreMes(mes)}` : `Calendario de ${nombreMes(mes)}`;
 }
 

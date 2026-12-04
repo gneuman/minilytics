@@ -1,0 +1,306 @@
+/**
+ * Salud del sitio (INT-2287): lo que revisa una auditoría técnica, sin pagar un rastreador.
+ * Idea tomada de OpenSEO (every-app/open-seo, MIT): rastreo propio gratis + Lighthouse y backlinks
+ * de DataForSEO. Aquí solo vive la lógica pura: leer el sitemap y el HTML, encontrar los problemas y
+ * armar el reporte. Pedir las páginas y llamar a DataForSEO es de ../salud.ts.
+ */
+import type { ReporteEntrada } from '../reportes';
+
+/** Pages crawled per run: the free Workers plan allows 50 subrequests per call. */
+export const MAX_PAGINAS = 20;
+/** Key pages measured with Lighthouse (~$0.005 each). */
+export const MAX_VELOCIDAD = 3;
+
+// ---------- sitemap y HTML
+
+const decodificar = (s: string) =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The URLs of a sitemap. `indice` = it's a sitemap index: its URLs are other sitemaps. */
+export function leerSitemap(xml: string): { indice: boolean; urls: string[] } {
+  const indice = /<sitemapindex[\s>]/i.test(xml);
+  const urls = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((m) => decodificar(m[1]));
+  return { indice, urls: [...new Set(urls)] };
+}
+
+/** Keeps the URLs of the site itself (same host, with or without www), home first, without repeats. */
+export function escogerPaginas(urls: string[], dominio: string, max = MAX_PAGINAS): string[] {
+  const host = dominio.replace(/^www\./, '').toLowerCase();
+  const propias = urls.filter((u) => {
+    try {
+      const h = new URL(u).hostname.replace(/^www\./, '').toLowerCase();
+      return h === host;
+    } catch {
+      return false;
+    }
+  });
+  const sinFin = (u: string) => u.replace(/#.*$/, '');
+  const unicas = [...new Set(propias.map(sinFin))];
+  // Home first, then the shortest paths (the important pages usually sit higher); pagination
+  // (/blog/2/, /page/3) last, because it repeats the same template.
+  const paginado = (u: string) => (/\/(page\/)?\d+\/?$/.test(new URL(u).pathname) ? 1 : 0);
+  unicas.sort((a, b) => paginado(a) - paginado(b) || new URL(a).pathname.length - new URL(b).pathname.length);
+  return unicas.slice(0, max);
+}
+
+/** Internal links of a page, for sites without a sitemap. */
+export function enlacesInternos(html: string, base: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/<a\s[^>]*href\s*=\s*["']([^"']+)["']/gi)) {
+    try {
+      const u = new URL(decodificar(m[1]), base);
+      if (u.protocol === 'http:' || u.protocol === 'https:') out.push(u.origin + u.pathname);
+    } catch {
+      /* not a URL */
+    }
+  }
+  return [...new Set(out)];
+}
+
+export interface Lectura {
+  titulo: string | null;
+  descripcion: string | null;
+  h1: number;
+  noindex: boolean;
+  canonical: string | null;
+}
+
+const meta = (html: string, nombre: string) => {
+  for (const m of html.matchAll(/<meta\s[^>]*>/gi)) {
+    const tag = m[0];
+    if (new RegExp(`(?:name|property)\\s*=\\s*["']${nombre}["']`, 'i').test(tag)) {
+      const c = tag.match(/content\s*=\s*["']([^"']*)["']/i);
+      return c ? decodificar(c[1]) : '';
+    }
+  }
+  return null;
+};
+
+/** What a crawler reads from a page's HTML: title, description, how many H1, noindex and canonical. */
+export function leerPagina(html: string): Lectura {
+  const t = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const titulo = t ? decodificar(t[1]) || null : null;
+  const d = meta(html, 'description');
+  const robots = meta(html, 'robots') ?? '';
+  const can = html.match(/<link\s[^>]*rel\s*=\s*["']canonical["'][^>]*>/i)?.[0].match(/href\s*=\s*["']([^"']+)["']/i)?.[1] ?? null;
+  return { titulo, descripcion: d || null, h1: (html.match(/<h1[\s>]/gi) ?? []).length, noindex: /noindex/i.test(robots), canonical: can };
+}
+
+// ---------- problemas
+
+export interface PaginaRevisada {
+  url: string;
+  /** HTTP status; 0 = it didn't answer. */
+  estado: number;
+  /** Where a 3xx sends to. */
+  destino?: string | null;
+  lectura?: Lectura | null;
+}
+
+export type TipoProblema = 'rota' | 'no_responde' | 'redirige' | 'sin_titulo' | 'titulo_largo' | 'titulo_repetido' | 'sin_descripcion' | 'sin_h1' | 'varios_h1' | 'noindex';
+
+export interface Problema {
+  tipo: TipoProblema;
+  url: string;
+  detalle: string;
+}
+
+/** Each kind of problem: how bad it is and what to do, in plain words. The order is the priority. */
+export const PROBLEMAS: Record<TipoProblema, { grave: boolean; que: string; arreglo: string }> = {
+  rota: { grave: true, que: 'Página rota', arreglo: 'Arréglala o redirígela a la página que la reemplaza' },
+  no_responde: { grave: true, que: 'No respondió', arreglo: 'Revisa que el servidor esté arriba y no tarde más de 10 s' },
+  noindex: { grave: true, que: 'Google tiene prohibido mostrarla', arreglo: 'Quita el noindex si quieres que salga en Google' },
+  sin_titulo: { grave: true, que: 'Sin título', arreglo: 'Ponle un título con la búsqueda que quieres ganar' },
+  titulo_repetido: { grave: false, que: 'Título repetido', arreglo: 'Dale a cada página un título distinto' },
+  sin_h1: { grave: false, que: 'Sin H1', arreglo: 'Pon un encabezado principal que diga de qué trata' },
+  sin_descripcion: { grave: false, que: 'Sin descripción', arreglo: 'Escribe la frase que sale debajo del título en Google' },
+  titulo_largo: { grave: false, que: 'Título muy largo', arreglo: 'Córtalo a menos de 60 caracteres para que Google no lo corte' },
+  varios_h1: { grave: false, que: 'Más de un H1', arreglo: 'Deja un solo encabezado principal' },
+  redirige: { grave: false, que: 'Redirige', arreglo: 'Cambia los enlaces y el sitemap a la dirección final' },
+};
+
+export const LARGO_TITULO = 60;
+
+export function encontrarProblemas(paginas: PaginaRevisada[]): Problema[] {
+  const out: Problema[] = [];
+  const titulos = new Map<string, string[]>();
+  for (const p of paginas) {
+    if (p.estado === 0) out.push({ tipo: 'no_responde', url: p.url, detalle: 'Sin respuesta' });
+    else if (p.estado >= 400) out.push({ tipo: 'rota', url: p.url, detalle: `Responde ${p.estado}` });
+    else if (p.estado >= 300) out.push({ tipo: 'redirige', url: p.url, detalle: p.destino ? `→ ${p.destino}` : `Responde ${p.estado}` });
+    const l = p.lectura;
+    if (!l || p.estado >= 300 || p.estado === 0) continue;
+    if (l.noindex) out.push({ tipo: 'noindex', url: p.url, detalle: 'meta robots noindex' });
+    if (!l.titulo) out.push({ tipo: 'sin_titulo', url: p.url, detalle: '' });
+    else {
+      if (l.titulo.length > LARGO_TITULO) out.push({ tipo: 'titulo_largo', url: p.url, detalle: `${l.titulo.length} caracteres` });
+      const k = l.titulo.toLowerCase();
+      titulos.set(k, [...(titulos.get(k) ?? []), p.url]);
+    }
+    if (!l.descripcion) out.push({ tipo: 'sin_descripcion', url: p.url, detalle: '' });
+    if (l.h1 === 0) out.push({ tipo: 'sin_h1', url: p.url, detalle: '' });
+    else if (l.h1 > 1) out.push({ tipo: 'varios_h1', url: p.url, detalle: `${l.h1} encabezados H1` });
+  }
+  for (const urls of titulos.values()) {
+    if (urls.length > 1) for (const u of urls) out.push({ tipo: 'titulo_repetido', url: u, detalle: `Igual en ${urls.length} páginas` });
+  }
+  const orden = Object.keys(PROBLEMAS) as TipoProblema[];
+  return out.sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo));
+}
+
+// ---------- DataForSEO
+
+export interface Velocidad {
+  url: string;
+  /** Lighthouse performance score, 0 to 100, on a phone. */
+  puntaje: number | null;
+  /** Largest Contentful Paint, seconds. */
+  lcp: number | null;
+  cls: number | null;
+}
+
+/** Reads one Lighthouse result (on_page/lighthouse/live/json). Missing numbers stay null. */
+export function leerLighthouse(r: any, url: string): Velocidad {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const score = n(r?.categories?.performance?.score);
+  const lcp = n(r?.audits?.['largest-contentful-paint']?.numericValue);
+  const cls = n(r?.audits?.['cumulative-layout-shift']?.numericValue);
+  return { url, puntaje: score === null ? null : Math.round(score * 100), lcp: lcp === null ? null : Math.round(lcp / 100) / 10, cls: cls === null ? null : Math.round(cls * 1000) / 1000 };
+}
+
+export interface Backlinks {
+  dominios: number | null;
+  enlaces: number | null;
+  rotos: number | null;
+  /** DataForSEO rank, 0 to 100. */
+  rank: number | null;
+}
+
+/** Reads backlinks/summary/live. */
+export function leerBacklinks(r: any): Backlinks {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  return { dominios: n(r?.referring_domains), enlaces: n(r?.backlinks), rotos: n(r?.broken_backlinks), rank: n(r?.rank) };
+}
+
+export const tareaBacklinks = (dominio: string) => ({
+  target: dominio.replace(/^www\./, ''),
+  include_subdomains: true,
+  include_indirect_links: true,
+  exclude_internal_backlinks: true,
+  backlinks_status_type: 'live',
+  rank_scale: 'one_hundred',
+});
+
+export const tareaLighthouse = (url: string) => ({ url, for_mobile: true, categories: ['performance'] });
+
+// ---------- reporte
+
+export interface DatosSalud {
+  hoy: string;
+  mesNombre: string;
+  dominio: string;
+  /** Where the list of pages came from. */
+  origen: 'sitemap' | 'portada';
+  paginas: PaginaRevisada[];
+  velocidad: Velocidad[];
+  /** Why Lighthouse didn't run (no key, cap, error), or null. */
+  velocidadError: string | null;
+  backlinks: Backlinks | null;
+  backlinksAntes: Backlinks | null;
+  backlinksError: string | null;
+  costoUsd: number;
+}
+
+const fmt = (n: number) => n.toLocaleString('es-MX');
+const ruta = (u: string) => {
+  try {
+    const x = new URL(u);
+    return x.pathname + x.search || '/';
+  } catch {
+    return u;
+  }
+};
+const diferencia = (a: number | null, b: number | null | undefined) => (a === null || b === null || b === undefined ? null : a - b);
+
+export function reporteSalud(d: DatosSalud): ReporteEntrada {
+  const problemas = encontrarProblemas(d.paginas);
+  const graves = problemas.filter((p) => PROBLEMAS[p.tipo].grave);
+  const sanas = d.paginas.filter((p) => !problemas.some((x) => x.url === p.url)).length;
+  const lentas = d.velocidad.filter((v) => v.puntaje !== null && v.puntaje < 50);
+  const bloques: Record<string, unknown>[] = [];
+
+  const dd = diferencia(d.backlinks?.dominios ?? null, d.backlinksAntes?.dominios);
+  bloques.push({
+    tipo: 'cifras',
+    titulo: `${d.dominio} en ${d.mesNombre}`,
+    items: [
+      { etiqueta: 'Páginas revisadas', valor: fmt(d.paginas.length), detalle: d.origen === 'sitemap' ? 'del sitemap' : 'enlazadas desde la portada', tono: 'nota' },
+      { etiqueta: 'Problemas graves', valor: fmt(graves.length), detalle: graves.length ? 'rotas, sin título o fuera de Google' : 'ninguno', tono: graves.length ? 'mal' : 'bien' },
+      { etiqueta: 'Páginas sin problemas', valor: fmt(sanas), detalle: `de ${fmt(d.paginas.length)}`, tono: sanas === d.paginas.length ? 'bien' : 'nota' },
+      d.backlinks?.dominios != null
+        ? { etiqueta: 'Sitios que te enlazan', valor: fmt(d.backlinks.dominios), detalle: dd === null ? 'primera medición' : `${dd >= 0 ? '+' : ''}${fmt(dd)} vs mes anterior`, tono: dd === null || dd === 0 ? 'nota' : dd > 0 ? 'bien' : 'mal' }
+        : { etiqueta: 'Sitios que te enlazan', valor: '—', detalle: 'no se pudo leer', tono: 'nota' },
+    ],
+  });
+
+  if (problemas.length) {
+    // One row per kind, with up to 3 example pages: a list of 25 x 10 would bury what matters.
+    const porTipo = new Map<TipoProblema, Problema[]>();
+    for (const p of problemas) porTipo.set(p.tipo, [...(porTipo.get(p.tipo) ?? []), p]);
+    bloques.push({
+      tipo: 'tabla',
+      titulo: 'Qué arreglar, de lo más grave a lo menos',
+      columnas: ['Problema', 'Páginas', 'Ejemplos', 'Qué hacer'],
+      filas: [...porTipo.entries()].map(([t, ps]) => [PROBLEMAS[t].que, ps.length, ps.slice(0, 3).map((p) => ruta(p.url) + (p.detalle ? ` (${p.detalle})` : '')).join(', '), PROBLEMAS[t].arreglo]),
+    });
+  } else {
+    bloques.push({ tipo: 'texto', titulo: 'Qué arreglar', texto: `Las ${fmt(d.paginas.length)} páginas revisadas responden bien y tienen título, descripción y un H1.`, tono: 'bien' });
+  }
+
+  if (d.velocidad.length) {
+    bloques.push({
+      tipo: 'tabla',
+      titulo: 'Velocidad en celular (Lighthouse)',
+      columnas: ['Página', 'Puntaje', 'Carga lo principal', 'Se mueve (CLS)'],
+      filas: d.velocidad.map((v) => [ruta(v.url), v.puntaje ?? '—', v.lcp === null ? '—' : `${v.lcp} s`, v.cls ?? '—']),
+      pie: 'Puntaje de 0 a 100: 90+ es bueno, menos de 50 es lento. Lo principal debería cargar en menos de 2.5 s y moverse menos de 0.1.',
+    });
+  } else if (d.velocidadError) {
+    bloques.push({ tipo: 'texto', titulo: 'Velocidad', texto: `No se midió: ${d.velocidadError}`, tono: 'nota' });
+  }
+
+  if (d.backlinks) {
+    const de = diferencia(d.backlinks.enlaces, d.backlinksAntes?.enlaces);
+    bloques.push({
+      tipo: 'texto',
+      titulo: 'Quién te enlaza',
+      texto:
+        `${fmt(d.backlinks.dominios ?? 0)} sitios te enlazan con ${fmt(d.backlinks.enlaces ?? 0)} enlaces` +
+        (de === null ? ' (primera medición; el mes que entra se compara).' : ` (${de >= 0 ? '+' : ''}${fmt(de)} enlaces vs el mes anterior).`) +
+        (d.backlinks.rotos ? ` ${fmt(d.backlinks.rotos)} apuntan a páginas que ya no existen: redirígelas para no perderlos.` : ''),
+      tono: d.backlinks.rotos ? 'alerta' : 'nota',
+    });
+  } else if (d.backlinksError) {
+    bloques.push({ tipo: 'texto', titulo: 'Quién te enlaza', texto: `No se pudo leer: ${d.backlinksError}`, tono: 'nota' });
+  }
+
+  const partes = [graves.length ? `${graves.length} problemas graves` : 'sin problemas graves', `${problemas.length - graves.length} por pulir`];
+  if (lentas.length) partes.push(`${lentas.length} de ${d.velocidad.length} páginas clave lentas en celular`);
+  return {
+    tipo: 'salud',
+    titulo: `Salud del sitio de ${d.mesNombre}`,
+    fecha: d.hoy,
+    resumen: `${d.paginas.length} páginas revisadas: ${partes.join(', ')}.`,
+    // Never the DataForSEO cost: clients read this report, and the real cost would show our markup.
+    fuentes: `Rastreo propio de ${d.paginas.length} páginas (${d.origen === 'sitemap' ? 'del sitemap' : 'enlazadas desde la portada'}), Lighthouse y Backlinks de DataForSEO.`,
+    bloques,
+  };
+}
