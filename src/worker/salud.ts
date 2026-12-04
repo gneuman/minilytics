@@ -22,7 +22,7 @@ import {
   type Velocidad,
 } from './lib/salud';
 import { nombreMes } from './lib/flujos';
-import { moverCreditos, precioPara } from './creditos';
+import { prepagar } from './creditos';
 import { cacheGet, cacheSet } from './seo';
 import { breakdown } from './stats';
 import { tzOffset } from './lib/time';
@@ -105,12 +105,22 @@ const mesAnterior = (mes: string) => {
 
 export async function correrSalud(env: Env, site: Site, hoy: string) {
   const owner = ownerDe(site);
-  const cobra = site.client_id ?? null;
-  if (cobra) {
-    const p = await precioPara(env, cobra, MAXIMO_SALUD_USD);
-    if (!p.alcanza) throw new Error(`Faltan créditos: la salud del sitio cuesta hasta ${p.precio} USD y el cliente tiene ${p.saldo} USD`);
+  const mes = hoy.slice(0, 7);
+  // Prepaid: the maximum leaves the client's credits before any fetch; what isn't used comes back.
+  const pago = await prepagar(env, site.client_id ?? null, MAXIMO_SALUD_USD, 'Salud del sitio', `salud:${site.id}:${mes}`);
+  let costo = 0;
+  try {
+    const r = await medirSalud(env, site, hoy, owner, (c) => (costo += c));
+    await pago.cerrar(costo);
+    return r;
+  } catch (e) {
+    // No report, no charge: everything goes back.
+    await pago.cerrar(0);
+    throw e;
   }
+}
 
+async function medirSalud(env: Env, site: Site, hoy: string, owner: Owner, gasto: (usd: number) => void) {
   const { urls, origen, base } = await paginasDelSitio(site.domain);
   const paginas = await rastrear(urls.slice(0, MAX_PAGINAS));
   const sanas = paginas.filter((p) => p.estado >= 200 && p.estado < 300).map((p) => p.url);
@@ -122,6 +132,7 @@ export async function correrSalud(env: Env, site: Site, hoy: string) {
     try {
       const r = await enVivo(env, 'on_page/lighthouse/live/json', tareaLighthouse(url), { quien: 'salud', owner, maximoUsd: 0.01 });
       costo += r.costo;
+      gasto(r.costo);
       velocidad.push(leerLighthouse(r.resultado, url));
     } catch (e) {
       velocidadError = (e as Error).message;
@@ -135,17 +146,13 @@ export async function correrSalud(env: Env, site: Site, hoy: string) {
   try {
     const r = await enVivo(env, 'backlinks/summary/live', tareaBacklinks(site.domain), { quien: 'salud', owner, maximoUsd: 0.06 });
     costo += r.costo;
+    gasto(r.costo);
     backlinks = leerBacklinks(r.resultado);
     await cacheSet(env.DB, `salud:backlinks:${site.id}:${mes}`, backlinks);
   } catch (e) {
     backlinksError = (e as Error).message;
   }
   const backlinksAntes = await cacheGet<Backlinks>(env.DB, `salud:backlinks:${site.id}:${mesAnterior(mes)}`, 400 * DAY);
-
-  if (cobra && costo > 0) {
-    const real = await precioPara(env, cobra, costo);
-    if (real.precio > 0) await moverCreditos(env, cobra, -real.precio, 'Salud del sitio', `salud:${site.id}:${mes}`);
-  }
 
   return reporteSalud({ hoy, mesNombre: nombreMes(mes), dominio: site.domain, origen, paginas, velocidad, velocidadError: velocidad.length ? null : velocidadError, backlinks, backlinksAntes, backlinksError, costoUsd: costo });
 }

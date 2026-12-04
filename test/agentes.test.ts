@@ -71,7 +71,7 @@ describe('agentes por sitio', () => {
     await expect(configurarAgente(e, 'a', 'otro', true)).rejects.toThrow(/No existe/);
   });
 
-  it('al cliente se le cobra el precio del mes una sola vez, al terminar; a tus sitios no', async () => {
+  it('al cliente se le cobra el precio del mes una sola vez, al aprobar (prepago); a tus sitios no', async () => {
     const e = env();
     await sitio(e, 'mio');
     await sitio(e, 'cli');
@@ -89,8 +89,8 @@ describe('agentes por sitio', () => {
     await expect(decidir(e, cli.id, true)).rejects.toThrow(/Faltan créditos/);
     await moverCreditos(e, 'c1', 15, 'Recarga');
     await decidir(e, cli.id, true);
+    expect(await saldoCreditos(e, 'c1')).toBe(5);
     await avanzar(e, cli.id, { estado: 'corriendo' });
-    expect(await saldoCreditos(e, 'c1')).toBe(15);
     await avanzar(e, cli.id, { estado: 'listo', costo_real: 0.3, costo_agente: 1.2 });
     expect(await saldoCreditos(e, 'c1')).toBe(5);
     const c = (await costos(e)).find((x) => x.site_id === 'cli')!;
@@ -120,5 +120,36 @@ describe('agentes por sitio', () => {
     const [l] = await trabajos(e, { estado: 'listo' });
     expect(l).toMatchObject({ id: t.id, reporte_id: 'p1', costo_real: 0.2535, nota: 'Hecho a mano' });
     await expect(marcarHecho(e, t.id, {})).rejects.toThrow(/ya está listo/);
+  });
+
+  it('si el trabajo falla se devuelve lo cobrado, una vez', async () => {
+    const e = env();
+    await sitio(e, 'cli');
+    await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at) VALUES ('c1', 'Cliente', 'c@x.com', 'x', 0)").run();
+    await e.DB.prepare("UPDATE sites SET client_id = 'c1' WHERE id = 'cli'").run();
+    await configurarAgente(e, 'cli', 'backlinks', true, 0.3, 10);
+    await moverCreditos(e, 'c1', 12, 'Recarga');
+    await proponer(e, '2026-12');
+    const [t] = await trabajos(e, { estado: 'propuesto' });
+    await decidir(e, t.id, true);
+    expect(await saldoCreditos(e, 'c1')).toBe(2);
+    await avanzar(e, t.id, { estado: 'corriendo' });
+    await avanzar(e, t.id, { estado: 'error', nota: 'DataForSEO caído' });
+    expect(await saldoCreditos(e, 'c1')).toBe(12);
+  });
+
+  it('con el SEO del cliente apagado no se propone ni se aprueba nada', async () => {
+    const e = env();
+    await sitio(e, 'cli');
+    await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at) VALUES ('c1', 'Cliente', 'c@x.com', 'x', 0)").run();
+    await e.DB.prepare("UPDATE sites SET client_id = 'c1' WHERE id = 'cli'").run();
+    await configurarAgente(e, 'cli', 'backlinks', true, 0.3, 10);
+    await moverCreditos(e, 'c1', 50, 'Recarga');
+    await proponer(e, '2026-11');
+    await e.DB.prepare("UPDATE clients SET seo_activo = 0 WHERE id = 'c1'").run();
+    expect((await proponer(e, '2026-12')).creados).toBe(0);
+    const [t] = await trabajos(e, { estado: 'propuesto' });
+    await expect(decidir(e, t.id, true)).rejects.toThrow(/apagado/);
+    expect(await saldoCreditos(e, 'c1')).toBe(50);
   });
 });

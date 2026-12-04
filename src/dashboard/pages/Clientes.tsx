@@ -13,6 +13,7 @@ interface Cliente {
   last_login_at: number | null;
   sitios: number;
   seo_incluido: number;
+  seo_activo: number;
   creditos: number;
   llave_propia: number;
 }

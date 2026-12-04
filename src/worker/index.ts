@@ -22,7 +22,7 @@ import { revisarIndexacionDelDia, seoCambios, seoComparar, seoDescartar, seoDesc
 import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
-import { moverCreditos, movimientos, saldoCreditos } from './creditos';
+import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
 import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
@@ -206,8 +206,11 @@ app.post('/api/v1/agentes/proponer', async (c) => c.json(await proponer(c.env)))
 app.get('/api/v1/agentes/trabajos', async (c) => c.json(await trabajos(c.env, { estado: c.req.query('estado') || 'aprobado', mes: c.req.query('mes') })));
 // Every site, so n8n can loop them one call each (the flujos are heavy: one site per call).
 app.get('/api/v1/agentes/sitios', async (c) => {
-  const r = await c.env.DB.prepare('SELECT id, name, domain, client_id FROM sites ORDER BY client_id IS NOT NULL, name').all<{ id: string; name: string; domain: string; client_id: string | null }>();
-  return c.json(r.results.map((s) => ({ id: s.id, nombre: s.name, dominio: s.domain, cliente: !!s.client_id })));
+  const r = await c.env.DB.prepare(
+    'SELECT s.id, s.name, s.domain, s.client_id, c.seo_activo, c.seo_incluido FROM sites s LEFT JOIN clients c ON c.id = s.client_id ORDER BY s.client_id IS NOT NULL, s.name',
+  ).all<{ id: string; name: string; domain: string; client_id: string | null; seo_activo: number | null; seo_incluido: number | null }>();
+  // seo: what can run on the site that costs (INT-2288). n8n skips «apagado» before calling the paid flujos.
+  return c.json(r.results.map((s) => ({ id: s.id, nombre: s.name, dominio: s.domain, cliente: !!s.client_id, seo: seoDelSitio(s) })));
 });
 app.get('/api/v1/agentes/sitios/:sid', async (c) => {
   const site = await getSite(c.env.DB, c.req.param('sid') ?? '');
@@ -405,7 +408,7 @@ app.use('/api/clients/*', requireAuth, requireAdmin);
 const limpiaCorreo = (e: unknown) => String(e ?? '').trim().toLowerCase();
 app.get('/api/clients', async (c) => {
   const res = await c.env.DB.prepare(
-    `SELECT c.id, c.name, c.email, c.created_at, c.last_login_at, c.seo_incluido,
+    `SELECT c.id, c.name, c.email, c.created_at, c.last_login_at, c.seo_incluido, c.seo_activo,
             (SELECT COUNT(*) FROM sites s WHERE s.client_id = c.id) AS sitios,
             (SELECT COALESCE(SUM(monto_usd), 0) FROM creditos k WHERE k.client_id = c.id) AS creditos,
             EXISTS (SELECT 1 FROM dfs_llaves l WHERE l.owner = 'client:' || c.id) AS llave_propia
@@ -436,6 +439,8 @@ app.patch('/api/clients/:cid', async (c) => {
   await c.env.DB.prepare('UPDATE clients SET name = ?, email = ? WHERE id = ?').bind(b.name?.trim() || cur.name, email, cur.id).run();
   if (typeof (b as { seo_incluido?: unknown }).seo_incluido === 'boolean')
     await c.env.DB.prepare('UPDATE clients SET seo_incluido = ? WHERE id = ?').bind((b as { seo_incluido: boolean }).seo_incluido ? 1 : 0, cur.id).run();
+  if (typeof (b as { seo_activo?: unknown }).seo_activo === 'boolean')
+    await c.env.DB.prepare('UPDATE clients SET seo_activo = ? WHERE id = ?').bind((b as { seo_activo: boolean }).seo_activo ? 1 : 0, cur.id).run();
   if (b.password) await c.env.DB.prepare('UPDATE clients SET password_hash = ? WHERE id = ?').bind(await hashPassword(b.password), cur.id).run();
   return c.json({ ok: true });
 });

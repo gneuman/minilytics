@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import type { AppEnv, Env, Site } from './env';
 import { aiReport } from './ai';
-import { moverCreditos, precioPara } from './creditos';
+import { prepagar } from './creditos';
 import { randomId } from './lib/crypto';
 import { leerExport, ventana } from './lib/gsc-ia';
 import { DfsError, dfsConfigurado, enVivo, type Owner } from './lib/dataforseo';
@@ -112,10 +112,13 @@ export async function iaRevisar(c: Context<AppEnv>) {
   const p = await c.env.DB.prepare('SELECT id, pregunta FROM ia_preguntas WHERE site_id = ? AND id = ?').bind(site.id, String(b.pregunta ?? '')).first<{ id: string; pregunta: string }>();
   if (!p) return c.json({ error: 'No existe esa pregunta' }, 404);
 
-  const cobra = site.client_id ?? null;
-  if (cobra) {
-    const precio = await precioPara(c.env, cobra, MAXIMO_POR_RESPUESTA);
-    if (!precio.alcanza) return c.json({ error: `Faltan créditos: cada respuesta cuesta hasta ${precio.precio} USD y tiene ${precio.saldo} USD` }, 402);
+  const fecha = new Date().toISOString().slice(0, 10);
+  let pago: Awaited<ReturnType<typeof prepagar>>;
+  try {
+    // Prepaid: the maximum leaves the client's credits before asking; what isn't used comes back.
+    pago = await prepagar(c.env, site.client_id ?? null, MAXIMO_POR_RESPUESTA, `Visibilidad en IA (${motor})`, `ia:${p.id}:${motor}:${fecha}`);
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 402);
   }
   try {
     const r = await enVivo(c.env, `ai_optimization/${motor}/llm_responses/live`, tarea(motor, p.pregunta), {
@@ -125,18 +128,15 @@ export async function iaRevisar(c: Context<AppEnv>) {
     });
     const leida = leerRespuesta(r.resultado);
     const e = evaluar(leida.texto, leida.fuentes, site.domain, marcasDe(site.domain, site.name));
-    const fecha = new Date().toISOString().slice(0, 10);
     await c.env.DB.prepare(
       'INSERT INTO ia_respuestas (id, site_id, pregunta_id, motor, modelo, fecha, nombrado, citado, texto, fuentes, costo, creada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
       .bind(randomId(12), site.id, p.id, motor, leida.modelo ?? MODELOS[motor], fecha, e.nombrado ? 1 : 0, e.citado ? 1 : 0, leida.texto.slice(0, 8000), JSON.stringify(leida.fuentes.slice(0, 30)), r.costo, Date.now())
       .run();
-    if (cobra) {
-      const real = await precioPara(c.env, cobra, r.costo);
-      if (real.precio > 0) await moverCreditos(c.env, cobra, -real.precio, `Visibilidad en IA (${motor})`, `ia:${p.id}:${motor}:${fecha}`);
-    }
+    await pago.cerrar(r.costo);
     return c.json({ pregunta: p.id, motor, fecha, ...e, fuentes: leida.fuentes.map((f) => f.dominio), costo: r.costo });
   } catch (err) {
+    await pago.cerrar(0);
     if (err instanceof DfsError) return c.json({ error: err.message }, (err as any).status ?? 502);
     throw err;
   }
