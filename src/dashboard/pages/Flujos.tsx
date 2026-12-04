@@ -36,9 +36,12 @@ interface Catalogo {
   flujos: FlujoVista[];
 }
 
+/** Free in green; the ones that spend credits in amber, so nobody runs them by accident. */
+const tonoCosto = (costo: string) => (costo === 'Gratis' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800');
+
 const GRUPOS: { cadencia: Cadencia; titulo: string; texto: string }[] = [
   { cadencia: 'semana', titulo: 'Cada semana', texto: 'n8n lo corre los miércoles (Search Console tarda 3 días en tener la semana completa). Uno por semana.' },
-  { cadencia: 'mes', titulo: 'Cada mes', texto: 'n8n los corre el día 1. Uno por mes: para rehacerlo, borra el que ya está.' },
+  { cadencia: 'mes', titulo: 'Cada mes', texto: 'n8n los corre el día 1 (plan y calendario) y el día 2 (salud del sitio). Uno por mes: para rehacerlo, borra el que ya está.' },
   { cadencia: 'cuando', titulo: 'Páginas que ya tienes', texto: 'Listas de trabajo sacadas de Search Console. Las hace el agente: copia el prompt.' },
 ];
 
@@ -175,7 +178,7 @@ export function Flujos({ siteId }: { siteId: string }) {
             <h2 className="text-xl font-semibold">{siguiente.titulo}</h2>
             <p className="text-sm text-stone-600">{razon(siguiente, c)}</p>
           </div>
-          <span className="w-fit shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">{siguiente.costo}</span>
+          <span className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${tonoCosto(siguiente.costo)}`}>{siguiente.costo}</span>
           <Acciones f={siguiente} grande />
         </section>
       )}
@@ -195,7 +198,7 @@ export function Flujos({ siteId }: { siteId: string }) {
                   <article key={f.id} className="card flex flex-col gap-3 p-5">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-semibold">{f.titulo}</h3>
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{f.costo}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${tonoCosto(f.costo)}`}>{f.costo}</span>
                     </div>
                     <p className="text-sm text-stone-600">{f.que}</p>
                     <Dato f={f} />

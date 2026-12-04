@@ -5,7 +5,7 @@
  * - GET  /api/sites/:id/flujos            (dashboard)  el catálogo con lo que hay para hacer en el sitio
  * - POST /api/sites/:id/flujos/:fid/correr (admin)     arma y guarda el reporte ahora
  * - GET  /api/v1/flujos                   (llave)      lo mismo para n8n y los agentes
- * - POST /api/v1/flujos/:fid/correr       (llave)      lo que n8n dispara: lunes el semanal, día 1 el plan y el calendario
+ * - POST /api/v1/flujos/:fid/correr       (llave)      lo que n8n dispara: miércoles el semanal, día 1 el plan y el calendario, día 2 la salud
  *
  * Nada corre solo dentro del Worker: los horarios viven en n8n.
  */
@@ -34,6 +34,7 @@ import { filas, oportunidadesDe, propiedadDe } from './seo-control';
 import { isoDay, syncGsc } from './seo';
 import { overview } from './stats';
 import { tzOffset } from './lib/time';
+import { correrSalud } from './salud';
 
 const DAY = 86_400_000;
 const hoyUtc = () => isoDay(Date.now());
@@ -71,11 +72,12 @@ async function cambiosDelSitio(env: Env, siteId: string) {
 export async function catalogo(env: Env, site: Site) {
   const hoy = hoyUtc();
   const mes = hoy.slice(0, 7);
-  const [{ o, error }, semanal, plan, calendario, cambios] = await Promise.all([
+  const [{ o, error }, semanal, plan, calendario, salud, cambios] = await Promise.all([
     oportunidades(env, site),
     ultimoDeTipo(env, site.id, 'semanal'),
     ultimoDeTipo(env, site.id, 'plan_mes', `${mes}-01`),
     ultimoDeTipo(env, site.id, 'calendario', `${mes}-01`),
+    ultimoDeTipo(env, site.id, 'salud', `${mes}-01`),
     cambiosDelSitio(env, site.id),
   ]);
   const cuentas: Cuentas = {
@@ -86,7 +88,7 @@ export async function catalogo(env: Env, site: Site) {
     diasSinSemanal: semanal ? Math.floor((Date.parse(hoy) - Date.parse(semanal.fecha)) / DAY) : null,
     hayPlanMes: !!plan,
   };
-  const ultimo: Partial<Record<FlujoId, typeof semanal>> = { reporte_semanal: semanal, plan_mes: plan, calendario_mes: calendario };
+  const ultimo: Partial<Record<FlujoId, typeof semanal>> = { reporte_semanal: semanal, plan_mes: plan, calendario_mes: calendario, salud_mes: salud };
   const lista = (id: FlujoId) => {
     if (!o) return null;
     const m = { casi_primera: o.casiPrimera, ctr_bajo: o.ctrBajo, se_apaga: o.seApagan, canibalizacion: o.canibalizacion } as Record<string, Opor['acciones']>;
@@ -208,7 +210,7 @@ async function correrCalendario(env: Env, site: Site, hoy: string) {
   return calendarioDelMes({ hoy, mes, eventos, planId: guardado?.id ?? null });
 }
 
-const tipoDe: Partial<Record<FlujoId, string>> = { reporte_semanal: 'semanal', plan_mes: 'plan_mes', calendario_mes: 'calendario' };
+const tipoDe: Partial<Record<FlujoId, string>> = { reporte_semanal: 'semanal', plan_mes: 'plan_mes', calendario_mes: 'calendario', salud_mes: 'salud' };
 
 /** This period's report of a flujo, if it was already run. */
 async function existente(env: Env, siteId: string, fid: FlujoId, hoy: string) {
@@ -228,7 +230,14 @@ export async function correr(env: Env, site: Site, fid: string, quien: string) {
   // One per period (Gabriel, 3-dic): if this week's or month's report exists, open it; to redo it, delete it first.
   const ya = await existente(env, site.id, f.id, hoy);
   if (ya) return { id: ya.id, tipo: tipoDe[f.id], titulo: ya.titulo, resumen: null, yaExistia: true };
-  const r = fid === 'reporte_semanal' ? await correrSemanal(env, site, hoy) : fid === 'plan_mes' ? await correrPlan(env, site, hoy) : await correrCalendario(env, site, hoy);
+  const r =
+    fid === 'reporte_semanal'
+      ? await correrSemanal(env, site, hoy)
+      : fid === 'plan_mes'
+        ? await correrPlan(env, site, hoy)
+        : fid === 'salud_mes'
+          ? await correrSalud(env, site, hoy)
+          : await correrCalendario(env, site, hoy);
   const limpio = validarReporte(r as unknown as Record<string, unknown>);
   const id = await guardarReporte(env, site.id, limpio, quien);
   return { id, tipo: limpio.tipo, titulo: limpio.titulo, resumen: limpio.resumen ?? null, yaExistia: false };
