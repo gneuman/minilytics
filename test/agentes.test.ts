@@ -97,6 +97,23 @@ describe('agentes por sitio', () => {
     expect(c).toMatchObject({ cobrado: 10, total: 1.5, margen: 8.5 });
   });
 
+  it('con saldo para uno, dos trabajos aprobados no dejan al cliente en negativo (INT-2288)', async () => {
+    const e = env();
+    await e.DB.prepare("INSERT INTO clients (id, name, email, password_hash, created_at) VALUES ('c1', 'Cliente', 'c@x.com', 'x', 0)").run();
+    for (const id of ['a', 'b']) {
+      await sitio(e, id);
+      await e.DB.prepare("UPDATE sites SET client_id = 'c1' WHERE id = ?").bind(id).run();
+      await configurarAgente(e, id, 'estrategia-seo', true, 0.7, 10);
+    }
+    await proponer(e, '2026-12');
+    const [t1, t2] = await trabajos(e, { estado: 'propuesto' });
+    await moverCreditos(e, 'c1', 10, 'Recarga');
+    await decidir(e, t1.id, true);
+    await expect(decidir(e, t2.id, true)).rejects.toThrow(/Faltan créditos/);
+    expect(await saldoCreditos(e, 'c1')).toBe(0);
+    expect((await trabajos(e, { estado: 'propuesto' })).map((t) => t.id)).toEqual([t2.id]);
+  });
+
   it('si el cliente lo tiene incluido, el trabajo no se cobra', async () => {
     const e = env();
     await sitio(e, 'cli');
