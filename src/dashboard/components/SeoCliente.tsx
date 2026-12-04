@@ -5,6 +5,7 @@ interface ClienteSeo {
   id: string;
   name: string;
   seo_incluido: number;
+  seo_activo: number;
   creditos: number;
   llave_propia: number;
 }
@@ -12,7 +13,7 @@ interface ClienteSeo {
 const usd = (n: number) => '$' + n.toFixed(2);
 
 /**
- * SEO of a client: whether their analyses are included in the service, their credits in USD (loaded
+ * SEO of a client: whether it's on (off = nothing that costs runs), whether their analyses are included in the service, their credits in USD (loaded
  * by hand for now) and their own DataForSEO key (BYOK), saved encrypted and never shown again.
  */
 export function SeoCliente({ c, onChange }: { c: ClienteSeo; onChange: () => void }) {
@@ -37,6 +38,19 @@ export function SeoCliente({ c, onChange }: { c: ClienteSeo; onChange: () => voi
     <div className="mt-4 rounded-xl border border-stone-100 bg-stone-50/60 p-4 text-sm">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <span className="font-medium">SEO con DataForSEO</span>
+        <label className="flex items-center gap-1.5" title="Apagado, en sus sitios no corre nada que cueste (salud, competencia, investigación, agentes)">
+          <input
+            type="checkbox"
+            checked={!!c.seo_activo}
+            onChange={(e) =>
+              hacer(
+                () => api(`/api/clients/${c.id}`, { method: 'PATCH', json: { seo_activo: e.target.checked } }),
+                e.target.checked ? 'SEO prendido: lo que cuesta se toma de sus créditos antes de correr.' : 'SEO apagado: no corre nada que cueste.',
+              )
+            }
+          />
+          SEO activo
+        </label>
         <label className="flex items-center gap-1.5">
           <input
             type="checkbox"

@@ -36,3 +36,46 @@ export async function precioPara(env: Env, clientId: string | null, costoUsd: nu
   const saldo = await saldoCreditos(env, clientId);
   return { ...p, saldo, alcanza: p.precio <= saldo };
 }
+
+/** Whether a client's SEO is switched on (Clientes → SEO activo). Nothing that costs runs while it's off. */
+export async function seoActivo(env: Env, clientId: string): Promise<boolean> {
+  const c = await env.DB.prepare('SELECT seo_activo FROM clients WHERE id = ?').bind(clientId).first<{ seo_activo: number }>();
+  return !!c?.seo_activo;
+}
+
+/** A site's SEO: «propio» (own site), or a client's «apagado» / «activo» (pays with credits) / «incluido». */
+export function seoDelSitio(s: { client_id: string | null; seo_activo: number | null; seo_incluido: number | null }) {
+  if (!s.client_id) return 'propio' as const;
+  if (!s.seo_activo) return 'apagado' as const;
+  return s.seo_incluido ? ('incluido' as const) : ('activo' as const);
+}
+
+export const SEO_APAGADO = 'El SEO de este cliente está apagado: préndelo en Clientes para que corra lo que cuesta';
+
+/**
+ * Always prepaid (Gabriel, 3-dic): a client's run takes its maximum from the credits BEFORE it spends
+ * anything, and `cerrar(costoReal)` gives back what it didn't use. Throws, before spending, when the
+ * client's SEO is off or the credits don't cover the maximum. Own sites (no client) pay nothing.
+ */
+export async function prepagar(env: Env, clientId: string | null, maximoUsd: number, concepto: string, ref: string | null = null) {
+  const nada = { cobrado: 0, cerrar: async (_costoReal: number) => 0 };
+  if (!clientId) return nada;
+  if (!(await seoActivo(env, clientId))) throw new Error(SEO_APAGADO);
+  const p = await precioPara(env, clientId, maximoUsd);
+  if (!p.alcanza) throw new Error(`Faltan créditos: cuesta hasta ${p.precio} USD y el cliente tiene ${p.saldo} USD`);
+  if (p.precio <= 0) return nada;
+  await moverCreditos(env, clientId, -p.precio, concepto, ref);
+  let cerrado = false;
+  return {
+    cobrado: p.precio,
+    /** Gives back the difference between what was taken and what the run really cost. Once. */
+    async cerrar(costoReal: number) {
+      if (cerrado) return 0;
+      cerrado = true;
+      const real = Math.min(p.precio, (await precioPara(env, clientId, Math.max(0, costoReal))).precio);
+      const vuelta = Math.round((p.precio - real) * 100) / 100;
+      if (vuelta > 0) await moverCreditos(env, clientId, vuelta, `${concepto}: lo que no se usó`, ref);
+      return vuelta;
+    },
+  };
+}

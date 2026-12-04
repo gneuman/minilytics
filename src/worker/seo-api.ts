@@ -11,7 +11,7 @@ import { resolveRange } from './lib/time';
 import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
 import { posiciones, recogerTodo } from './rankings';
 import { estimar, investigacionGuardada, investigar, normalizar } from './lib/investigar';
-import { moverCreditos, precioPara } from './creditos';
+import { precioPara, prepagar, seoActivo } from './creditos';
 
 const quien = (c: Context<AppEnv>) => (c.req.header('x-quien') || c.req.query('quien') || 'api').slice(0, 40);
 
@@ -94,18 +94,26 @@ export async function seoInvestigar(c: Context<AppEnv>) {
         estado: 'estimado',
         peticion: p,
         ...est,
-        cliente: cobra ? { precioMaximoUsd: precio.precio, multiplicador: precio.multiplicador, saldo: precio.saldo, alcanza: precio.alcanza } : null,
+        cliente: cobra ? { precioMaximoUsd: precio.precio, multiplicador: precio.multiplicador, saldo: precio.saldo, alcanza: precio.alcanza, seoActivo: await seoActivo(c.env, cobra) } : null,
         mensaje: 'No se ha gastado nada. Para correrla, manda lo mismo con "aprobar": true.',
       });
     }
-    if (cobra && !precio.alcanza) return c.json({ error: `Faltan créditos: cuesta hasta ${precio.precio} USD y tiene ${precio.saldo} USD` }, 402);
-    const owner = site.client_id ? (`client:${site.client_id}` as const) : 'admin';
-    const r = await investigar(c.env, p, { owner, quien: quien(c) });
-    if (cobra) {
-      const real = await precioPara(c.env, cobra, r.costoUsd);
-      if (real.precio > 0) await moverCreditos(c.env, cobra, -real.precio, `Investigación de palabras (${p.semillas.length} temas)`, `inv:${r.fecha}`);
+    let pago: Awaited<ReturnType<typeof prepagar>>;
+    try {
+      // Prepaid: the maximum leaves the client's credits before researching; what isn't used comes back.
+      pago = await prepagar(c.env, cobra, est.maximoUsd, `Investigación de palabras (${p.semillas.length} temas)`, `inv:${new Date().toISOString().slice(0, 10)}`);
+    } catch (err) {
+      return c.json({ error: (err as Error).message }, 402);
     }
-    return c.json({ estado: 'lista', ...r });
+    const owner = site.client_id ? (`client:${site.client_id}` as const) : 'admin';
+    try {
+      const r = await investigar(c.env, p, { owner, quien: quien(c) });
+      await pago.cerrar(r.costoUsd);
+      return c.json({ estado: 'lista', ...r });
+    } catch (err) {
+      await pago.cerrar(0);
+      throw err;
+    }
   } catch (e) {
     return fallo(c, e);
   }

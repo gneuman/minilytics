@@ -7,17 +7,14 @@ import type { Env, Site } from './env';
 import { enVivo, MEXICO, type Owner } from './lib/dataforseo';
 import { FILAS_POR_DOMINIO, MAXIMO_COMPETENCIA_USD, escogerCompetidores, huecos, leerRankeos, reporteCompetencia, ventajas } from './lib/competencia';
 import { nombreMes } from './lib/flujos';
-import { moverCreditos, precioPara } from './creditos';
+import { prepagar } from './creditos';
 
 const ownerDe = (site: Site): Owner => (site.client_id ? `client:${site.client_id}` : 'admin');
 
 export async function correrCompetencia(env: Env, site: Site, hoy: string) {
   const owner = ownerDe(site);
-  const cobra = site.client_id ?? null;
-  if (cobra) {
-    const p = await precioPara(env, cobra, MAXIMO_COMPETENCIA_USD);
-    if (!p.alcanza) throw new Error(`Faltan créditos: la competencia cuesta hasta ${p.precio} USD y el cliente tiene ${p.saldo} USD`);
-  }
+  // Prepaid: the maximum leaves the client's credits before the first call; what isn't used comes back.
+  const pago = await prepagar(env, site.client_id ?? null, MAXIMO_COMPETENCIA_USD, 'Competencia', `competencia:${site.id}:${hoy.slice(0, 7)}`);
   const dominio = site.domain.replace(/^www\./, '');
   let costo = 0;
   let gastado = 0;
@@ -45,7 +42,7 @@ export async function correrCompetencia(env: Env, site: Site, hoy: string) {
     const propias = await filas(dominio);
     const comps = [];
     for (const c of cands) comps.push({ ...c, rankeos: await filas(c.dominio) });
-    return reporteCompetencia({
+    const reporte = reporteCompetencia({
       hoy,
       mesNombre: nombreMes(hoy.slice(0, 7)),
       dominio,
@@ -54,11 +51,11 @@ export async function correrCompetencia(env: Env, site: Site, hoy: string) {
       huecos: huecos(propias, comps),
       ventajas: ventajas(propias, comps),
     });
-  } finally {
-    // Charge what was really spent, even if a call failed halfway.
-    if (cobra && costo > 0) {
-      const real = await precioPara(env, cobra, costo);
-      if (real.precio > 0) await moverCreditos(env, cobra, -real.precio, 'Competencia', `competencia:${site.id}:${hoy.slice(0, 7)}`);
-    }
+    await pago.cerrar(costo);
+    return reporte;
+  } catch (e) {
+    // No report, no charge: everything goes back.
+    await pago.cerrar(0);
+    throw e;
   }
 }
