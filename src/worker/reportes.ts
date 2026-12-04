@@ -10,7 +10,7 @@ import type { Env } from './env';
 import { randomId } from './lib/crypto';
 
 // semanal, plan_mes y calendario los arman los flujos (INT-2284, src/worker/flujos.ts).
-export const TIPOS = ['linea_base', 'plan', 'medicion', 'semanal', 'plan_mes', 'calendario', 'salud'] as const;
+export const TIPOS = ['linea_base', 'plan', 'medicion', 'semanal', 'plan_mes', 'calendario', 'salud', 'competencia'] as const;
 export type TipoReporte = (typeof TIPOS)[number];
 
 const MAX_BLOQUES = 40;

@@ -3,7 +3,7 @@ import { api, type Site } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { useEsAdmin } from '../lib/yo';
 
-type Tipo = 'linea_base' | 'plan' | 'medicion' | 'semanal' | 'plan_mes' | 'calendario' | 'salud';
+type Tipo = 'linea_base' | 'plan' | 'medicion' | 'semanal' | 'plan_mes' | 'calendario' | 'salud' | 'competencia';
 interface Fila {
   id: string;
   tipo: Tipo;
@@ -34,7 +34,7 @@ interface Art {
   tiene_contenido?: boolean;
 }
 
-const NOMBRE: Record<Tipo, string> = { linea_base: 'Línea base', plan: 'Plan SEO', medicion: 'Medición', semanal: 'Semanal', plan_mes: 'Plan del mes', calendario: 'Calendario', salud: 'Salud del sitio' };
+const NOMBRE: Record<Tipo, string> = { linea_base: 'Línea base', plan: 'Plan SEO', medicion: 'Medición', semanal: 'Semanal', plan_mes: 'Plan del mes', calendario: 'Calendario', salud: 'Salud del sitio', competencia: 'Competencia' };
 const COLOR: Record<Tipo, string> = {
   linea_base: 'bg-stone-100 text-stone-700',
   plan: 'bg-emerald-50 text-emerald-700',
@@ -43,6 +43,7 @@ const COLOR: Record<Tipo, string> = {
   plan_mes: 'bg-amber-50 text-amber-800',
   calendario: 'bg-orange-50 text-orange-700',
   salud: 'bg-rose-50 text-rose-700',
+  competencia: 'bg-indigo-50 text-indigo-700',
 };
 const fecha = (f: string) => new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
 const n = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('es-MX') : String(v ?? ''));
