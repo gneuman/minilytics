@@ -41,7 +41,7 @@ const tonoCosto = (costo: string) => (costo === 'Gratis' ? 'bg-emerald-50 text-e
 
 const GRUPOS: { cadencia: Cadencia; titulo: string; texto: string }[] = [
   { cadencia: 'semana', titulo: 'Cada semana', texto: 'n8n lo corre los miércoles (Search Console tarda 3 días en tener la semana completa). Uno por semana.' },
-  { cadencia: 'mes', titulo: 'Cada mes', texto: 'n8n los corre el día 1 (plan y calendario) y el día 2 (salud del sitio). Uno por mes: para rehacerlo, borra el que ya está.' },
+  { cadencia: 'mes', titulo: 'Cada mes', texto: 'n8n los corre el día 1 (plan y calendario) y el día 2 (salud del sitio y competencia). Uno por mes: para rehacerlo, borra el que ya está.' },
   { cadencia: 'cuando', titulo: 'Páginas que ya tienes', texto: 'Listas de trabajo sacadas de Search Console. Las hace el agente: copia el prompt.' },
 ];
 

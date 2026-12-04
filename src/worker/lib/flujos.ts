@@ -10,7 +10,7 @@ import type { Accion, Fila } from './oportunidades';
 import type { ReporteEntrada } from '../reportes';
 
 export type Cadencia = 'semana' | 'mes' | 'cuando';
-export type FlujoId = 'reporte_semanal' | 'plan_mes' | 'calendario_mes' | 'salud_mes' | 'casi_primera' | 'ctr_bajo' | 'se_apaga' | 'canibalizacion';
+export type FlujoId = 'reporte_semanal' | 'plan_mes' | 'calendario_mes' | 'salud_mes' | 'competencia_mes' | 'casi_primera' | 'ctr_bajo' | 'se_apaga' | 'canibalizacion';
 
 export interface Flujo {
   id: FlujoId;
@@ -85,6 +85,22 @@ export const FLUJOS: Flujo[] = [
       'Busca páginas rotas, redirecciones, títulos y descripciones que faltan o se repiten, H1 y noindex',
       'Mide la velocidad en celular de 3 páginas clave con Lighthouse (DataForSEO)',
       'Cuenta los sitios y enlaces que apuntan al tuyo y los compara con el mes anterior (DataForSEO)',
+      'Guarda el reporte en Reportes (uno por mes); a un cliente se le cobra con sus créditos',
+    ],
+  },
+  {
+    id: 'competencia_mes',
+    cadencia: 'mes',
+    titulo: 'Competencia',
+    que: 'Tus 3 competidores más cercanos en Google, las búsquedas donde ellos salen en el top 10 y tú no, y dónde ya les ganas.',
+    // No price here, same as Salud: a client sees this card.
+    costo: 'Usa créditos',
+    corre: 'reporte',
+    pasos: [
+      'Busca los sitios que salen en tus mismas búsquedas y deja fuera las plataformas (YouTube, redes, marketplaces)',
+      'Lee hasta 200 búsquedas tuyas y de cada uno de los 3 más cercanos (DataForSEO Labs, Google México)',
+      'Junta las que te faltan: un competidor en el top 10 y tú fuera del top 20, primero las que comparten varios',
+      'Marca las 3 fáciles para empezar (dificultad menor a 30) y dónde ya les ganas',
       'Guarda el reporte en Reportes (uno por mes); a un cliente se le cobra con sus créditos',
     ],
   },
@@ -171,6 +187,7 @@ export function tituloDelPeriodo(fid: FlujoId, hoy: string): string {
   }
   const mes = hoy.slice(0, 7);
   if (fid === 'salud_mes') return `Salud del sitio de ${nombreMes(mes)}`;
+  if (fid === 'competencia_mes') return `Competencia de ${nombreMes(mes)}`;
   return fid === 'plan_mes' ? `Plan de ${nombreMes(mes)}` : `Calendario de ${nombreMes(mes)}`;
 }
 
