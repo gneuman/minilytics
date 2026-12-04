@@ -80,3 +80,18 @@ describe('prepago (INT-2288)', () => {
     expect(llamadas).toEqual([]);
   });
 });
+
+describe('catálogo de Flujos (INT-2288)', () => {
+  it('dice en la tarjeta si no corre por SEO apagado o por créditos', async () => {
+    const { catalogo } = await import('../src/worker/flujos');
+    const e = await env();
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 500 }));
+    const bloqueo = async () => Object.fromEntries((await catalogo(e, site)).flujos.filter((f: any) => f.bloqueo).map((f: any) => [f.id, f.bloqueo]));
+    expect(await bloqueo()).toEqual({ salud_mes: 'Faltan créditos', competencia_mes: 'Faltan créditos' });
+    await moverCreditos(e, 'c1', 5, 'Recarga');
+    expect(await bloqueo()).toEqual({});
+    await e.DB.prepare("UPDATE clients SET seo_activo = 0 WHERE id = 'c1'").run();
+    expect(await bloqueo()).toEqual({ salud_mes: 'SEO apagado', competencia_mes: 'SEO apagado' });
+    vi.unstubAllGlobals();
+  });
+});

@@ -17,6 +17,8 @@ interface FlujoVista {
   titulo: string;
   que: string;
   costo: string;
+  /** Why a flujo that costs won't run for this client: «SEO apagado» or «Faltan créditos». */
+  bloqueo?: string | null;
   pasos: string[];
   corre: 'reporte' | 'agente';
   lista?: string;
@@ -198,7 +200,7 @@ export function Flujos({ siteId }: { siteId: string }) {
                   <article key={f.id} className="card flex flex-col gap-3 p-5">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-semibold">{f.titulo}</h3>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${tonoCosto(f.costo)}`}>{f.costo}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${f.bloqueo ? 'bg-red-50 text-red-700' : tonoCosto(f.costo)}`}>{f.bloqueo ?? f.costo}</span>
                     </div>
                     <p className="text-sm text-stone-600">{f.que}</p>
                     <Dato f={f} />

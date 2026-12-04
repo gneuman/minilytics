@@ -34,7 +34,9 @@ import { filas, oportunidadesDe, propiedadDe } from './seo-control';
 import { isoDay, syncGsc } from './seo';
 import { overview } from './stats';
 import { tzOffset } from './lib/time';
-import { correrSalud } from './salud';
+import { MAXIMO_SALUD_USD, correrSalud } from './salud';
+import { MAXIMO_COMPETENCIA_USD } from './lib/competencia';
+import { precioPara, seoActivo } from './creditos';
 import { correrCompetencia } from './competencia';
 
 const DAY = 86_400_000;
@@ -97,6 +99,15 @@ export async function catalogo(env: Env, site: Site) {
     return m[id] ?? null;
   };
   const enMedicion = cambios.filter((x) => !x.resultado).length;
+  // Why a flujo that costs won't run on this client's site (INT-2288): their SEO is off, or the credits don't cover the prepaid maximum.
+  const maximos: Partial<Record<FlujoId, number>> = { salud_mes: MAXIMO_SALUD_USD, competencia_mes: MAXIMO_COMPETENCIA_USD };
+  const bloqueos: Partial<Record<FlujoId, string>> = {};
+  if (site.client_id) {
+    const activo = await seoActivo(env, site.client_id);
+    for (const [fid, max] of Object.entries(maximos) as [FlujoId, number][]) {
+      bloqueos[fid] = !activo ? 'SEO apagado' : (await precioPara(env, site.client_id, max)).alcanza ? undefined : 'Faltan créditos';
+    }
+  }
   return {
     sitio: { id: site.id, dominio: site.domain },
     siguiente: loQueSigue(cuentas),
@@ -112,6 +123,7 @@ export async function catalogo(env: Env, site: Site) {
         // The first 5 of the list, so the card shows what the agent would work on.
         muestra: items ? items.slice(0, 5).map((a) => ({ busqueda: a.busqueda, pagina: a.pagina, clicsExtra: a.clicsExtra, que: a.que })) : null,
         ultimo: ultimo[f.id] ?? null,
+        bloqueo: bloqueos[f.id] ?? null,
         // Already run for this week or month: the button opens it instead of running again.
         hecho: f.corre === 'reporte' ? !!ultimo[f.id] && ultimo[f.id]!.titulo === tituloDelPeriodo(f.id, hoy) && ultimo[f.id]!.fecha >= periodoDesde(f.id, hoy) : null,
       };
