@@ -94,14 +94,14 @@ export async function seoInvestigar(c: Context<AppEnv>) {
         estado: 'estimado',
         peticion: p,
         ...est,
-        cliente: cobra ? { precioMaximoUsd: precio.precio, multiplicador: precio.multiplicador, saldo: precio.saldo, alcanza: precio.alcanza, seoActivo: await seoActivo(c.env, cobra) } : null,
+        cliente: cobra ? { precioMaximoUsd: precio.precio, multiplicador: precio.multiplicador, saldo: precio.saldo, alcanza: precio.alcanza, seoActivo: await seoActivo(c.env, site.id) } : null,
         mensaje: 'No se ha gastado nada. Para correrla, manda lo mismo con "aprobar": true.',
       });
     }
     let pago: Awaited<ReturnType<typeof prepagar>>;
     try {
       // Prepaid: the maximum leaves the client's credits before researching; what isn't used comes back.
-      pago = await prepagar(c.env, cobra, est.maximoUsd, `Investigación de palabras (${p.semillas.length} temas)`, `inv:${new Date().toISOString().slice(0, 10)}`);
+      pago = await prepagar(c.env, { id: site.id, client_id: cobra }, est.maximoUsd, `Investigación de palabras (${p.semillas.length} temas)`, `inv:${new Date().toISOString().slice(0, 10)}`);
     } catch (err) {
       return c.json({ error: (err as Error).message }, 402);
     }

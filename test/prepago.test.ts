@@ -17,7 +17,7 @@ describe('prepago (INT-2288)', () => {
   it('toma el máximo antes y devuelve lo que no se usó, una sola vez', async () => {
     const e = await env();
     await moverCreditos(e, 'c1', 10, 'Recarga');
-    const pago = await prepagar(e, 'c1', 0.1, 'Prueba', 'r1');
+    const pago = await prepagar(e, site, 0.1, 'Prueba', 'r1');
     expect(pago.cobrado).toBe(0.5); // 0.1 × 5
     expect(await saldoCreditos(e, 'c1')).toBe(9.5);
     expect(await pago.cerrar(0.03)).toBe(0.35);
@@ -29,23 +29,27 @@ describe('prepago (INT-2288)', () => {
   it('nunca devuelve más de lo que tomó', async () => {
     const e = await env();
     await moverCreditos(e, 'c1', 10, 'Recarga');
-    const pago = await prepagar(e, 'c1', 0.1, 'Prueba');
+    const pago = await prepagar(e, site, 0.1, 'Prueba');
     expect(await pago.cerrar(5)).toBe(0);
     expect(await saldoCreditos(e, 'c1')).toBe(9.5);
   });
 
-  it('sin créditos o con el SEO apagado se niega sin mover nada; un sitio propio no paga', async () => {
+  it('sin créditos o con el SEO del sitio apagado se niega sin mover nada; un sitio propio no paga, pero también se apaga', async () => {
     const e = await env();
-    await expect(prepagar(e, 'c1', 0.1, 'Prueba')).rejects.toThrow(/Faltan créditos/);
+    await expect(prepagar(e, site, 0.1, 'Prueba')).rejects.toThrow(/Faltan créditos/);
     await moverCreditos(e, 'c1', 10, 'Recarga');
-    await e.DB.prepare("UPDATE clients SET seo_activo = 0 WHERE id = 'c1'").run();
-    await expect(prepagar(e, 'c1', 0.1, 'Prueba')).rejects.toThrow(/apagado/);
+    await e.DB.prepare("UPDATE sites SET seo_activo = 0 WHERE id = 's'").run();
+    await expect(prepagar(e, site, 0.1, 'Prueba')).rejects.toThrow(/apagado/);
     expect(await saldoCreditos(e, 'c1')).toBe(10);
-    expect((await prepagar(e, null, 0.1, 'Prueba')).cobrado).toBe(0);
+    await e.DB.prepare("INSERT INTO sites (id, name, domain, api_key, created_at) VALUES ('mio', 'Mío', 'mio.com', 'ml_mio', 0)").run();
+    expect((await prepagar(e, { id: 'mio', client_id: null }, 0.1, 'Prueba')).cobrado).toBe(0);
+    await e.DB.prepare("UPDATE sites SET seo_activo = 0 WHERE id = 'mio'").run();
+    await expect(prepagar(e, { id: 'mio', client_id: null }, 0.1, 'Prueba')).rejects.toThrow(/apagado/);
   });
 
   it('dice el SEO de cada sitio para el filtro de n8n', () => {
-    expect(seoDelSitio({ client_id: null, seo_activo: null, seo_incluido: null })).toBe('propio');
+    expect(seoDelSitio({ client_id: null, seo_activo: 1, seo_incluido: null })).toBe('propio');
+    expect(seoDelSitio({ client_id: null, seo_activo: 0, seo_incluido: null })).toBe('apagado');
     expect(seoDelSitio({ client_id: 'c', seo_activo: 0, seo_incluido: 1 })).toBe('apagado');
     expect(seoDelSitio({ client_id: 'c', seo_activo: 1, seo_incluido: 0 })).toBe('activo');
     expect(seoDelSitio({ client_id: 'c', seo_activo: 1, seo_incluido: 1 })).toBe('incluido');
@@ -69,7 +73,7 @@ describe('prepago (INT-2288)', () => {
   it('salud y competencia no llaman a nadie con el SEO apagado', async () => {
     const e = await env();
     await moverCreditos(e, 'c1', 5, 'Recarga');
-    await e.DB.prepare("UPDATE clients SET seo_activo = 0 WHERE id = 'c1'").run();
+    await e.DB.prepare("UPDATE sites SET seo_activo = 0 WHERE id = 's'").run();
     const llamadas: string[] = [];
     vi.stubGlobal('fetch', async (u: string | URL | Request) => {
       llamadas.push(String(u));
@@ -78,5 +82,26 @@ describe('prepago (INT-2288)', () => {
     await expect(correr(e, site, 'salud_mes', 'test')).rejects.toThrow(/apagado/);
     await expect(correr(e, site, 'competencia_mes', 'test')).rejects.toThrow(/apagado/);
     expect(llamadas).toEqual([]);
+  });
+});
+
+describe('catálogo de Flujos (INT-2288)', () => {
+  it('dice en la tarjeta si no corre por SEO apagado o por créditos', async () => {
+    const { catalogo } = await import('../src/worker/flujos');
+    const e = await env();
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 500 }));
+    const bloqueo = async () => Object.fromEntries((await catalogo(e, site)).flujos.filter((f: any) => f.bloqueo).map((f: any) => [f.id, f.bloqueo]));
+    expect(await bloqueo()).toEqual({ salud_mes: 'Faltan créditos', competencia_mes: 'Faltan créditos' });
+    await moverCreditos(e, 'c1', 5, 'Recarga');
+    expect(await bloqueo()).toEqual({});
+    await e.DB.prepare("UPDATE sites SET seo_activo = 0 WHERE id = 's'").run();
+    expect(await bloqueo()).toEqual({ salud_mes: 'SEO apagado', competencia_mes: 'SEO apagado' });
+    // Own site: no credits needed, but its SEO switches off too.
+    await e.DB.prepare("INSERT INTO sites (id, name, domain, api_key, created_at, seo_activo) VALUES ('mio', 'Mío', 'mio.com', 'ml_mio', 0, 0)").run();
+    const mio = { ...site, id: 'mio', domain: 'mio.com', client_id: null };
+    const c = await catalogo(e, mio);
+    expect(c.sitio.seoActivo).toBe(false);
+    expect(c.flujos.find((f: any) => f.id === 'salud_mes')?.bloqueo).toBe('SEO apagado');
+    vi.unstubAllGlobals();
   });
 });

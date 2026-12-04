@@ -107,7 +107,7 @@ export async function correrSalud(env: Env, site: Site, hoy: string) {
   const owner = ownerDe(site);
   const mes = hoy.slice(0, 7);
   // Prepaid: the maximum leaves the client's credits before any fetch; what isn't used comes back.
-  const pago = await prepagar(env, site.client_id ?? null, MAXIMO_SALUD_USD, 'Salud del sitio', `salud:${site.id}:${mes}`);
+  const pago = await prepagar(env, site, MAXIMO_SALUD_USD, 'Salud del sitio', `salud:${site.id}:${mes}`);
   let costo = 0;
   try {
     const r = await medirSalud(env, site, hoy, owner, (c) => (costo += c));
