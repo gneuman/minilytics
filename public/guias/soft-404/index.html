@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soft 404 en Search Console: qué es y cómo arreglarlo</title>
+<meta name="description" content="Qué es un soft 404 en Search Console, por qué Google lo marca aunque tu página cargue y cómo arreglarlo según si la página existe o ya no existe.">
+<link rel="canonical" href="https://analitica.gnb.mx/guias/soft-404/">
+<meta property="og:title" content="Soft 404 en Search Console: qué es y cómo arreglarlo">
+<meta property="og:description" content="Qué es un soft 404 en Search Console, por qué Google lo marca aunque tu página cargue y cómo arreglarlo según si la página existe o ya no existe.">
+<meta property="og:url" content="https://analitica.gnb.mx/guias/soft-404/">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231c1917'/><path d='M8 22l5-7 4 4 7-10' stroke='%23e07b5f' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/guias/estilo.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "Soft 404 en Search Console: qué es y cómo arreglarlo según el caso", "description": "Qué es un soft 404 en Search Console, por qué Google lo marca aunque tu página cargue y cómo arreglarlo según si la página existe o ya no existe.", "inLanguage": "es-MX", "url": "https://analitica.gnb.mx/guias/soft-404/", "author": {"@type": "Person", "name": "Gabriel Neuman", "url": "https://www.gabrielneuman.com/"}, "datePublished": "2026-12-06", "dateModified": "2026-12-06"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Un soft 404 perjudica a todo mi sitio?", "acceptedAnswer": {"@type": "Answer", "text": "No directamente. El costo es que esa página no aparece y que Google gasta tiempo en URLs que no sirven."}}, {"@type": "Question", "name": "¿Los 404 normales son malos para el SEO?", "acceptedAnswer": {"@type": "Answer", "text": "No. Que una página que ya no existe responda 404 es lo correcto. Solo importa si la página tenía visitas o enlaces: ahí conviene una 301 a su equivalente."}}, {"@type": "Question", "name": "¿Cómo veo lo que Google ve en mi página?", "acceptedAnswer": {"@type": "Answer", "text": "Con la inspección de URLs de Search Console: «Probar URL publicada» y luego «Ver página probada» muestra el HTML y una captura."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Timón", "item": "https://analitica.gnb.mx/"}, {"@type": "ListItem", "position": 2, "name": "Guías", "item": "https://analitica.gnb.mx/guias/"}, {"@type": "ListItem", "position": 3, "name": "Soft 404", "item": "https://analitica.gnb.mx/guias/soft-404/"}]}]}</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<a class="logo" href="/" aria-label="Timón, inicio"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1c1917"/><path d="M8 22l5-7 4 4 7-10" stroke="#e07b5f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Timón</a>
+<nav aria-label="Principal"><a href="/#como-funciona">Cómo funciona</a><a href="/guias/">Guías</a><a class="btn" href="/entrar/">Entrar</a></nav>
+</header>
+</div>
+<main class="texto">
+<p class="migas"><a href="/">Timón</a> › <a href="/guias/">Guías</a></p>
+<h1>Soft 404 en Search Console: qué es y cómo arreglarlo según el caso</h1>
+<div class="corto"><b>En corto</b><p style="margin:0 0 6px">La página carga sin error, pero Google la ve vacía o como si dijera «no encontrado».</p><p style="margin:0 0 6px">Si la página ya no existe, que responda 404 o redirija a su equivalente. Si existe, dale contenido de verdad.</p></div>
+<h2>¿Qué es un soft 404?</h2><p>Es una página que responde como si todo estuviera bien (código 200) pero que, para Google, no tiene nada: está vacía, dice «no encontrado» o no sirve para lo que se buscó. Google la trata como si no existiera y no la muestra.</p><h2>¿Qué páginas suelen caer en soft 404?</h2><p>Las que se quedaron sin contenido o que redirigen a algo que no tiene que ver.</p><ul><li>Categorías o colecciones sin productos.</li><li>Productos agotados que solo dicen «sin existencias».</li><li>Resultados de búsqueda interna sin resultados.</li><li>Páginas viejas que redirigen todas a la home.</li><li>Páginas que muestran su contenido solo con JavaScript que Google no alcanza a ver.</li></ul><h2>¿Cómo lo arreglo?</h2><p>Primero decide si la página debe existir; la solución depende de eso.</p><div class="tabla"><table><thead><tr><th>Caso</th><th>Qué hacer</th></tr></thead><tbody><tr><td>La página ya no existe y no hay equivalente</td><td>Que responda 404 o 410. Un 404 real es normal y no te baja en Google.</td></tr><tr><td>Ya no existe, pero hay una página equivalente</td><td>Redirección 301 a esa página, no a la home.</td></tr><tr><td>Sí debe existir</td><td>Dale contenido útil: descripción, fotos, precios, preguntas, enlaces a productos o artículos relacionados.</td></tr><tr><td>El contenido carga con JavaScript</td><td>Revisa en la inspección de URLs la captura de cómo la ve Google y sirve el contenido principal en el HTML.</td></tr></tbody></table></div><h2>¿Por qué no conviene redirigir todo a la home?</h2><p>Porque Google lo detecta: una página de producto que lleva a la home no responde lo que se buscó, y la marca como soft 404 de todos modos. Además, quien llega se pierde.</p>
+<div class="cta">
+<p><b>¿Quieres que te digan cuáles de tus páginas tienen este problema y qué hacer con cada una?</b></p>
+<p>Timón revisa tus páginas importantes con la inspección de URLs de Google cada semana, separa lo que hay que arreglar de lo que es normal y te lo pone como el siguiente paso, con quién lo hace.</p>
+<div><a class="btn btn-dark" href="/">Conoce Timón</a></div>
+</div>
+<h2>Preguntas frecuentes</h2>
+<details><summary>¿Un soft 404 perjudica a todo mi sitio?</summary><p>No directamente. El costo es que esa página no aparece y que Google gasta tiempo en URLs que no sirven.</p></details>
+<details><summary>¿Los 404 normales son malos para el SEO?</summary><p>No. Que una página que ya no existe responda 404 es lo correcto. Solo importa si la página tenía visitas o enlaces: ahí conviene una 301 a su equivalente.</p></details>
+<details><summary>¿Cómo veo lo que Google ve en mi página?</summary><p>Con la inspección de URLs de Search Console: «Probar URL publicada» y luego «Ver página probada» muestra el HTML y una captura.</p></details>
+<h2>Otras guías de Search Console</h2>
+<ul class="lista-guias"><li><a href="/guias/rastreada-actualmente-sin-indexar/"><b>Rastreada: actualmente sin indexar</b><span>Google ya la leyó y decidió no mostrarla, por ahora.</span></a></li><li><a href="/guias/descubierta-actualmente-sin-indexar/"><b>Descubierta: actualmente sin indexar</b><span>Google sabe que existe, pero no ha ido a leerla.</span></a></li><li><a href="/guias/pagina-alternativa-con-etiqueta-canonica/"><b>Página alternativa con etiqueta canónica</b><span>Casi siempre es normal: la versión buena sí está en Google.</span></a></li><li><a href="/guias/excluida-por-etiqueta-noindex/"><b>Excluida por una etiqueta noindex</b><span>Tu sitio le pidió a Google que no la muestre.</span></a></li></ul>
+</main>
+<footer><div class="wrap"><span>Timón, de GNB Analytics · <a href="https://www.gabrielneuman.com/aviso-de-privacidad/">Aviso de privacidad</a></span><span><a href="/guias/">Todas las guías</a></span></div></footer>
+</body>
+</html>
