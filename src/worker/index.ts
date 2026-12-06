@@ -29,6 +29,7 @@ import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAnt
 import { resolveRange } from './lib/time';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
 import { catalogo, correr } from './flujos';
+import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
 import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
 
 const app = new Hono<AppEnv>();
@@ -191,6 +192,10 @@ app.post('/api/v1/seo/cambios', seoNuevoCambio);
 app.get('/api/v1/seo/comparar', seoComparar);
 app.get('/api/v1/seo/indexacion', seoIndexacion);
 app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
+// Timón (INT-2310): el siguiente paso del sitio y su contexto del negocio. See src/worker/siguiente.ts.
+app.get('/api/v1/seo/siguiente', seoSiguiente);
+app.get('/api/v1/seo/contexto', seoContexto);
+app.put('/api/v1/seo/contexto', seoGuardarContexto);
 // Guardián de 404 (GRO-1099): n8n barre una vez al día y solo avisa lo que cruza el umbral. See src/worker/guardian404.ts.
 app.use('/api/v1/guardian404/*', keyOAgente);
 app.get('/api/v1/guardian404/lista', g404Lista);

@@ -342,6 +342,21 @@ account as a user; if it doesn't, they answer **409** saying so. Ideas from
 | `GET /api/v1/seo/comparar?fecha=2026-05-21&dias=14` | The `dias` before vs after `fecha` (default: the latest core update), whether that change is outside the site's normal movement (5th–95th percentile of the same comparison through its history), and Google's ranking updates in the window. Timing, never the cause. |
 | `GET /api/v1/seo/indexacion` | The latest Google URL Inspection of each checked URL, labelled `arreglar`, `revisar`, `esperado` or `indexada`, with the label before it and `nuevo` when it got worse. A daily cron checks one site per day (the one tried longest ago; pages changed in 60 days first, then its top 40 pages by clicks; 8 per run to stay under the free plan's subrequests). `POST …/indexacion/revisar?limite=20` checks now. |
 
+### Timón: the next step (INT-2310)
+
+One call tells an agent (or the dashboard) the single step that is due for the site and up to 5 jobs,
+each with who does it: `timon` (the agent does it and asks for approval) or `persona` (someone on the
+owner's team). Free: it reads Search Console (12 h cache) and the database, never DataForSEO.
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/seo/siguiente` | `{paso, titulo, porque, trabajos[], luego}`. Steps in order: `contexto` (none or older than 90 days), `desbloquear` (URL Inspection says «arreglar»), `mejorar` (Search Console opportunities), `crear` (plan articles to approve or publish, or make the plan). Jobs on a page changed in the last 28 days go last, with a `nota`. |
+| GET | `/api/v1/seo/contexto` | The current business context (`?versiones=1` lists the earlier ones). |
+| PUT | `/api/v1/seo/contexto` | `{texto}`: what the site sells, to whom, conversion pages, competitors and goals. Every save is a new version. |
+
+The loop: call `siguiente`, do the `timon` jobs (asking before anything goes live), ask the person for
+theirs, record each change with `POST /api/v1/seo/cambios`, and call `siguiente` again.
+
 ### Flujos: weekly report, monthly plan and calendar (INT-2284)
 
 Ready-made SEO jobs, free (the site's own Search Console and Minilytics). Three of them build a report and
