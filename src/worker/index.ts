@@ -887,6 +887,18 @@ app.get('/api/sites/:id/funnels/:fid/stats', async (c) => {
 
 app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 
+// La home: el dashboard si ya entraste; si no, la página pública de Timón (public/inicio/).
+// El login vive en /entrar/ (cualquier ruta del dashboard sin sesión muestra el login).
+app.get('/', async (c) => {
+  const res = (await whoIsLoggedIn(c))
+    ? await c.env.ASSETS.fetch(c.req.raw)
+    : await c.env.ASSETS.fetch(new Request(new URL('/inicio/', c.req.url), { headers: c.req.raw.headers }));
+  const out = new Response(res.body, res);
+  out.headers.set('Cache-Control', 'private, no-cache');
+  out.headers.set('Vary', 'Cookie');
+  return out;
+});
+
 // Everything else is the dashboard (static files).
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 

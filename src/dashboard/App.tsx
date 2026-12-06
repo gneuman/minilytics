@@ -52,6 +52,11 @@ export function App() {
     return () => window.removeEventListener('ml:logout', out);
   }, []);
 
+  // Quien entra desde /entrar/ (el login) aterriza en sus sitios.
+  useEffect(() => {
+    if (auth && /^\/entrar\/?$/.test(path)) navigate('/');
+  }, [auth, path]);
+
   // A referrer's private page needs no login.
   const ref = /^\/r\/([\w-]+)\/?$/.exec(path);
   if (ref) return <Referidor token={ref[1]} />;
