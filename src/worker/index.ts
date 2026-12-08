@@ -9,6 +9,7 @@ import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
 import { rememberOwnerDevice } from './owner';
+import { limpiarIntentos, registrarIntento } from './lib/login-limite';
 import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, realtime, visitorProfile, visitors, type FunnelStep } from './stats';
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
@@ -20,18 +21,20 @@ import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
 import { revisarIndexacionDelDia, seoCambios, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
 import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
-import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, ajuste, DfsError } from './lib/dataforseo';
-import { moverCreditos, movimientos, saldoCreditos } from './creditos';
+import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
+import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
 import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
+import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
+import { catalogo, correr } from './flujos';
+import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
+import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
 
 const app = new Hono<AppEnv>();
 const AUTH_COOKIE = 'ml_auth';
 const AUTH_DAYS = 30;
-const MAX_FAILURES = 10;
-const LOCKOUT_MS = 15 * 60_000;
 
 // Blindaje básico para todo lo que responde el Worker (API y páginas de la app). Los archivos
 // estáticos reciben los mismos encabezados desde public/_headers. El script de rastreo y su
@@ -67,17 +70,8 @@ const requireAgentKey = async (c: Context<AppEnv>, next: Next) => {
   if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
   await next();
 };
-/** A site's own key, or the agents key plus the site in `x-sitio`. */
-const keyOAgente = async (c: Context<AppEnv>, next: Next) => {
-  const llave = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!llave?.startsWith('mla_')) return requireApiKey(c, next);
-  if (!(await esLlaveAgentes(c.env, llave))) return c.json({ error: 'invalid agents key' }, 401);
-  const id = c.req.header('x-sitio') || c.req.query('sitio') || '';
-  const site = id ? await getSite(c.env.DB, id) : null;
-  if (!site) return c.json({ error: 'Pasa el sitio en el encabezado x-sitio' }, 400);
-  c.set('site', site);
-  await next();
-};
+/** A site's own key, or the master key (mla_) plus the site in `x-sitio`: requireApiKey handles both. */
+const keyOAgente = requireApiKey;
 
 // Same Bearer key as ingestion. requireApiKey loads the site into c.set('site'),
 // so makeCtx(c) and the stats functions work exactly as in the dashboard API.
@@ -177,6 +171,18 @@ app.post('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
   }
 });
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
+// Flujos de análisis (INT-2284): n8n («SEO BOT», llave mla_ + x-sitio) corre el semanal los lunes y el plan y el calendario el día 1.
+app.use('/api/v1/flujos', keyOAgente);
+app.use('/api/v1/flujos/*', keyOAgente);
+app.get('/api/v1/flujos', async (c) => c.json(await catalogo(c.env, c.get('site'))));
+app.post('/api/v1/flujos/:fid/correr', async (c) => {
+  try {
+    const r = await correr(c.env, c.get('site'), c.req.param('fid'), (c.req.header('x-quien') || 'api').slice(0, 40));
+    return c.json({ ...r, url: `${new URL(c.req.url).origin}/site/${c.get('site').id}/seo/reportes/${r.id}` }, 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
 // SEO con control (GRO-1093): oportunidades, cambios medidos a 28 días, antes/después y indexación.
 app.get('/api/v1/seo/oportunidades', seoOportunidades);
 app.post('/api/v1/seo/oportunidades/descartar', seoDescartar);
@@ -186,15 +192,44 @@ app.post('/api/v1/seo/cambios', seoNuevoCambio);
 app.get('/api/v1/seo/comparar', seoComparar);
 app.get('/api/v1/seo/indexacion', seoIndexacion);
 app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
+// Timón (INT-2310): el siguiente paso del sitio y su contexto del negocio. See src/worker/siguiente.ts.
+app.get('/api/v1/seo/siguiente', seoSiguiente);
+app.get('/api/v1/seo/contexto', seoContexto);
+app.put('/api/v1/seo/contexto', seoGuardarContexto);
+// Guardián de 404 (GRO-1099): n8n barre una vez al día y solo avisa lo que cruza el umbral. See src/worker/guardian404.ts.
+app.use('/api/v1/guardian404/*', keyOAgente);
+app.get('/api/v1/guardian404/lista', g404Lista);
+app.post('/api/v1/guardian404/barrido', g404Barrido);
+app.post('/api/v1/guardian404/issue', g404Issue);
+app.post('/api/v1/guardian404/decisiones', g404Decisiones);
+app.get('/api/v1/guardian404/umbral', g404Umbral);
+app.put('/api/v1/guardian404/umbral', g404GuardarUmbral);
 // Agents (the worker and n8n): one key for every site. Nothing runs without Gabriel's approval:
 // the worker only takes «aprobado» jobs. See src/worker/agentes.ts.
 app.use('/api/v1/agentes/*', requireAgentKey);
 app.post('/api/v1/agentes/proponer', async (c) => c.json(await proponer(c.env)));
 app.get('/api/v1/agentes/trabajos', async (c) => c.json(await trabajos(c.env, { estado: c.req.query('estado') || 'aprobado', mes: c.req.query('mes') })));
+// Every site, so n8n can loop them one call each (the flujos are heavy: one site per call).
+app.get('/api/v1/agentes/sitios', async (c) => {
+  const r = await c.env.DB.prepare(
+    'SELECT s.id, s.name, s.domain, s.client_id, s.seo_activo, c.seo_incluido FROM sites s LEFT JOIN clients c ON c.id = s.client_id ORDER BY s.client_id IS NOT NULL, s.name',
+  ).all<{ id: string; name: string; domain: string; client_id: string | null; seo_activo: number | null; seo_incluido: number | null }>();
+  // seo: what can run on the site that costs (INT-2288). n8n skips «apagado» before calling the paid flujos.
+  return c.json(r.results.map((s) => ({ id: s.id, nombre: s.name, dominio: s.domain, cliente: !!s.client_id, seo: seoDelSitio(s) })));
+});
 app.get('/api/v1/agentes/sitios/:sid', async (c) => {
   const site = await getSite(c.env.DB, c.req.param('sid') ?? '');
   if (!site) return c.json({ error: 'No existe ese sitio' }, 404);
   return c.json({ sitio: { id: site.id, nombre: site.name, dominio: site.domain, cliente: !!site.client_id }, ficha: await ficha(c.env, site.id), agentes: await agentesDelSitio(c.env, site.id) });
+});
+// Switch a site's SEO on or off (INT-2288): off = nothing that costs DataForSEO runs there.
+app.patch('/api/v1/agentes/sitios/:sid', async (c) => {
+  const b = await c.req.json<{ seo_activo?: unknown }>().catch(() => ({}) as { seo_activo?: unknown });
+  if (typeof b.seo_activo !== 'boolean') return c.json({ error: 'Manda "seo_activo": true o false' }, 400);
+  const r = await c.env.DB.prepare('UPDATE sites SET seo_activo = ? WHERE id = ?').bind(b.seo_activo ? 1 : 0, c.req.param('sid') ?? '').run();
+  if (!r.meta?.changes) return c.json({ error: 'No existe ese sitio' }, 404);
+  forgetSite(c.req.param('sid') ?? '');
+  return c.json({ ok: true, seo_activo: b.seo_activo });
 });
 app.post('/api/v1/agentes/trabajos/:id', async (c) => {
   try {
@@ -243,17 +278,11 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'Set ADMIN_PASSWORD and SESSION_SECRET (see README).' }, 500);
   }
   // Lock an IP out after too many wrong passwords, so a public dashboard can't be brute-forced.
-  // El intento se registra y se cuenta en un solo batch atómico ANTES de verificar la contraseña:
-  // verificar primero y registrar después dejaría pasar una ráfaga de intentos en paralelo bajo el límite.
   const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
   const now = Date.now();
-  const [, , attempts] = await c.env.DB.batch([
-    c.env.DB.prepare('DELETE FROM login_failures WHERE ts < ?').bind(now - LOCKOUT_MS),
-    c.env.DB.prepare('INSERT INTO login_failures (ip, ts) VALUES (?, ?)').bind(ip, now),
-    c.env.DB.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE ip = ? AND ts > ?').bind(ip, now - LOCKOUT_MS),
-  ]);
-  if (((attempts.results[0] as { n: number } | undefined)?.n ?? 0) > MAX_FAILURES) {
-    return c.json({ error: 'Too many wrong attempts. Try again in 15 minutes.' }, 429);
+  const limite = await registrarIntento(c.env.DB, ip, now);
+  if (limite.bloqueado) {
+    return c.json({ error: `Demasiados intentos. Espera ${limite.minutos} min sin intentar y vuelve a probar.` }, 429);
   }
   const { password, email } = await c.req.json<{ password?: string; email?: string }>().catch(() => ({ password: undefined, email: undefined }));
   // With an email it's a client; without one, the admin password.
@@ -265,7 +294,9 @@ app.post('/api/auth/login', async (c) => {
       who = 'c_' + cl.id;
       await c.env.DB.prepare('UPDATE clients SET last_login_at = ? WHERE id = ?').bind(now, cl.id).run();
     }
-  } else if (password && passwordsMatch(password, c.env.ADMIN_PASSWORD)) {
+  }
+  // Sin correo, o con un correo que el navegador llenó solo: la contraseña de admin también entra.
+  if (!who && password && passwordsMatch(password, c.env.ADMIN_PASSWORD)) {
     who = 'admin';
   }
   if (!who) {
@@ -273,7 +304,7 @@ app.post('/api/auth/login', async (c) => {
     await new Promise((r) => setTimeout(r, 500));
     return c.json({ error: correo ? 'Correo o contraseña incorrectos' : 'Wrong password' }, 401);
   }
-  await c.env.DB.prepare('DELETE FROM login_failures WHERE ip = ?').bind(ip).run();
+  await limpiarIntentos(c.env.DB, ip);
   const expires = Date.now() + AUTH_DAYS * 86_400_000;
   setCookie(c, AUTH_COOKIE, await signToken(c.env.SESSION_SECRET, `${who}.${expires}`), {
     httpOnly: true,
@@ -511,11 +542,13 @@ app.post('/api/agentes/trabajos/:id/hecho', async (c) => {
 });
 app.post('/api/agentes/llave', async (c) => c.json({ llave: await nuevaLlaveAgentes(c.env) }));
 
-app.get('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
+app.get('/api/dataforseo', requireAuth, async (c) => {
   const m = await multiplicadores(c.env);
+  // A client only sees the balance (already divided): not the spend, the cap, the key or the multipliers.
+  if (c.get('who')?.role !== 'admin') return c.json({ cuenta: saldoVisible(await saldo(c.env), m.propio) });
   return c.json({
     ...(await gastoDelMes(c.env)),
-    cuenta: await saldo(c.env),
+    cuenta: saldoVisible(await saldo(c.env), m.propio),
     topeEnCloudflare: !!c.env.DATAFORSEO_MONTHLY_BUDGET,
     llaveEnCloudflare: !!(c.env.DATAFORSEO_LOGIN && c.env.DATAFORSEO_PASSWORD),
     llaveEnMinilytics: !!(await c.env.DB.prepare("SELECT 1 FROM dfs_llaves WHERE owner = 'admin'").first()),
@@ -540,7 +573,7 @@ app.put('/api/dataforseo', requireAuth, requireAdmin, async (c) => {
   } catch (e) {
     return c.json({ error: (e as Error).message }, e instanceof DfsError ? (e.status as 400) : 500);
   }
-  return c.json({ ok: true, cuenta: await saldo(c.env) });
+  return c.json({ ok: true, cuenta: saldoVisible(await saldo(c.env), (await multiplicadores(c.env)).propio) });
 });
 
 // Search Console properties the service account can read (for the Settings dropdown).
@@ -625,6 +658,8 @@ app.patch('/api/sites/:id', async (c) => {
   )
     .bind(next.name, next.domain, next.timezone, next.currency, next.dodo_webhook_secret, next.stripe_webhook_secret, next.gsc_property ?? null, next.pinned ?? 0, next.client_id ?? null, site.id)
     .run();
+  if (typeof b.seo_activo === 'boolean' || typeof b.seo_activo === 'number')
+    await c.env.DB.prepare('UPDATE sites SET seo_activo = ? WHERE id = ?').bind(b.seo_activo ? 1 : 0, site.id).run();
   forgetSite(site.id);
   if (gscChanged && next.gsc_property !== site.gsc_property) {
     // New property: drop the old data so the next sync backfills from the right one.
@@ -646,7 +681,7 @@ app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
     // Todo lo guardado del sitio, para que borrarlo elimine de verdad los datos de sus visitantes.
-    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -655,6 +690,16 @@ app.delete('/api/sites/:id', async (c) => {
 });
 
 app.get('/api/sites/:id/bots', botStats);
+
+// ---------- Visibilidad en IA: ¿ChatGPT, Claude, Gemini y Perplexity te nombran? (GRO-1101)
+
+app.get('/api/sites/:id/ia', iaEstado);
+app.get('/api/sites/:id/ia/trafico', iaTrafico);
+app.get('/api/sites/:id/ia/respuesta', iaRespuesta);
+app.get('/api/sites/:id/ia/google', iaGoogle);
+app.post('/api/sites/:id/ia/google', requireAdmin, bodyLimit({ maxSize: 5_000_000, onError: (c) => c.json({ error: 'El export pesa más de 5 MB' }, 413) }), iaGoogleImportar);
+app.put('/api/sites/:id/ia/preguntas', requireAdmin, iaGuardarPreguntas);
+app.post('/api/sites/:id/ia/revisar', requireAdmin, iaRevisar);
 
 // ---------- manual attribution of payments with no visitor
 
@@ -731,6 +776,14 @@ app.get('/api/sites/:id/seo/reportes/:rid/articulos', async (c) => {
     return c.json({ error: (e as Error).message }, 400);
   }
 });
+app.get('/api/sites/:id/flujos', async (c) => c.json(await catalogo(c.env, c.get('site'))));
+app.post('/api/sites/:id/flujos/:fid/correr', requireAdmin, async (c) => {
+  try {
+    return c.json(await correr(c.env, c.get('site'), c.req.param('fid') ?? '', 'dashboard'), 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
 app.get('/api/sites/:id/seo/por-aprobar', async (c) => c.json(await porAprobar(c.env, c.get('site').id)));
 app.get('/api/sites/:id/seo/reportes/:rid/articulos/:n/imagenes/:nombre', async (c) => {
   const img = await leerImagen(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), c.req.param('nombre') ?? '');
@@ -776,6 +829,8 @@ app.post('/api/sites/:id/seo/sync', async (c) => {
 
 // ---------- stats
 
+app.get('/api/sites/:id/guardian404', g404Lista);
+app.put('/api/sites/:id/guardian404/umbral', requireAdmin, g404GuardarUmbral);
 app.get('/api/sites/:id/overview', async (c) => c.json(await overview(makeCtx(c))));
 
 app.get('/api/sites/:id/breakdown', async (c) => {
@@ -836,6 +891,18 @@ app.get('/api/sites/:id/funnels/:fid/stats', async (c) => {
 });
 
 app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
+
+// La home: el dashboard si ya entraste; si no, la página pública de Timón (public/inicio/).
+// El login vive en /entrar/ (cualquier ruta del dashboard sin sesión muestra el login).
+app.get('/', async (c) => {
+  const res = (await whoIsLoggedIn(c))
+    ? await c.env.ASSETS.fetch(c.req.raw)
+    : await c.env.ASSETS.fetch(new Request(new URL('/inicio/', c.req.url), { headers: c.req.raw.headers }));
+  const out = new Response(res.body, res);
+  out.headers.set('Cache-Control', 'private, no-cache');
+  out.headers.set('Vary', 'Cookie');
+  return out;
+});
 
 // Everything else is the dashboard (static files).
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));

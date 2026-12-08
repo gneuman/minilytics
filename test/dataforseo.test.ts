@@ -10,6 +10,7 @@ import {
   serp,
   volumen,
   type Serp,
+  saldoVisible,
 } from '../src/worker/lib/dataforseo';
 import { cifrar, descifrar } from '../src/worker/lib/crypto';
 import { d1 } from './d1';
@@ -180,5 +181,15 @@ describe('saldo', () => {
         throw new Error('no debe llamar');
       }) as any),
     ).toBeNull();
+  });
+});
+
+describe('saldoVisible', () => {
+  it('shows the balance ÷ the multiplier, never the full credit', () => {
+    expect(saldoVisible({ saldo: 123.47, gastadoTotal: 900 }, 5)).toEqual({ saldo: 24.69 });
+  });
+  it('passes errors and null through', () => {
+    expect(saldoVisible({ error: 'x' }, 5)).toEqual({ error: 'x' });
+    expect(saldoVisible(null, 5)).toBeNull();
   });
 });

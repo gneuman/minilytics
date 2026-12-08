@@ -7,11 +7,14 @@ import { Atribuir } from './pages/Atribuir';
 import { Clientes } from './pages/Clientes';
 import { Referidor } from './pages/Referidor';
 import { ReportesSeo } from './pages/ReportesSeo';
+import { Flujos } from './pages/Flujos';
+import { Guardian404 } from './pages/Guardian404';
 import { PorAprobar } from './pages/PorAprobar';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { Settings } from './pages/Settings';
 import { Sites } from './pages/Sites';
+import { VisibilidadIa } from './pages/VisibilidadIa';
 
 export function navigate(to: string) {
   window.history.pushState(null, '', to);
@@ -49,6 +52,11 @@ export function App() {
     return () => window.removeEventListener('ml:logout', out);
   }, []);
 
+  // Quien entra desde /entrar/ (el login) aterriza en sus sitios.
+  useEffect(() => {
+    if (auth && /^\/entrar\/?$/.test(path)) navigate('/');
+  }, [auth, path]);
+
   // A referrer's private page needs no login.
   const ref = /^\/r\/([\w-]+)\/?$/.exec(path);
   if (ref) return <Referidor token={ref[1]} />;
@@ -75,6 +83,12 @@ function Rutas({ path, admin }: { path: string; admin: boolean }) {
   if (porAprobar) return <PorAprobar siteId={porAprobar[1]} reporteId={porAprobar[2]} n={porAprobar[3] ? Number(porAprobar[3]) : undefined} />;
   const reportes = /^\/site\/([\w-]+)\/seo\/reportes(?:\/([\w-]+))?\/?$/.exec(path);
   if (reportes) return <ReportesSeo siteId={reportes[1]} reporteId={reportes[2]} />;
+  const flujos = /^\/site\/([\w-]+)\/flujos\/?$/.exec(path);
+  if (flujos) return <Flujos siteId={flujos[1]} />;
+  const ia = /^\/site\/([\w-]+)\/ia\/?$/.exec(path);
+  if (ia) return <VisibilidadIa siteId={ia[1]} />;
+  const g404 = /^\/site\/([\w-]+)\/404\/?$/.exec(path);
+  if (g404) return <Guardian404 siteId={g404[1]} />;
   const site = /^\/site\/([\w-]+)\/?$/.exec(path);
   if (site) return <Dashboard siteId={site[1]} />;
   return <Sites />;

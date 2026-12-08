@@ -4,6 +4,7 @@ import { useDash } from '../lib/context';
 import { bucketLabel, fmtNumber } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useApi } from '../lib/useApi';
+import { useEsAdmin } from '../lib/yo';
 
 export interface CambioItem {
   id: number;
@@ -44,6 +45,7 @@ export function cambiosCsv(rows: CambioItem[]): string {
 export function CambiosPanel() {
   const { site, q, reloadKey } = useDash();
   const t = useT();
+  const esAdmin = useEsAdmin();
   const { data, error } = useApi<CambiosResponse>(`/api/sites/${site.id}/cambios?${qs({ ...q, filters: {} })}`, reloadKey);
   const [search, setSearch] = useState('');
   const [origen, setOrigen] = useState('');
@@ -95,7 +97,12 @@ export function CambiosPanel() {
       </div>
       {error && <div className="p-6 text-center text-sm text-red-600">{error}</div>}
       {!data && !error && <div className="h-40 animate-pulse" />}
-      {data && !rows.length && <div className="p-8 text-center text-sm text-stone-500">{t('cambios.empty')}</div>}
+      {data && !rows.length && (
+        <div className="p-8 text-center text-sm text-stone-500">
+          {t('cambios.empty')}
+          {esAdmin && <div className="mt-1 text-xs text-stone-400">{t('cambios.emptyHow')}</div>}
+        </div>
+      )}
       {data && rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

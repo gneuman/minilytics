@@ -56,6 +56,16 @@ export async function multiplicadores(env: Env) {
   };
 }
 
+/**
+ * The balance as clients can spend it: DataForSEO's balance ÷ the multiplier (a client pays cost × 5),
+ * so nobody sees the account's full credit. Pure.
+ */
+export function saldoVisible(cuenta: { saldo: number; gastadoTotal: number | null } | { error: string } | null, mult: number) {
+  if (!cuenta || 'error' in cuenta) return cuenta;
+  const m = mult > 0 ? mult : 1;
+  return { saldo: Math.floor((cuenta.saldo / m) * 100) / 100 };
+}
+
 /** Price for a client of a run that costs `costoUsd` in DataForSEO. Pure, so it can be shown before running. */
 export function calcularPrecio(costoUsd: number, o: { incluido: boolean; byok: boolean; propio: number; byokMult: number }) {
   const multiplicador = o.byok ? o.byokMult : o.propio;

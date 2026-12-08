@@ -1,2 +1,7 @@
+# Solo la home pública (Timón) y sus guías se indexan. El dashboard y la API, no.
 User-agent: *
+Allow: /$
+Allow: /guias/
 Disallow: /
+
+Sitemap: https://analitica.gnb.mx/sitemap.xml

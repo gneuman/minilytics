@@ -8,8 +8,14 @@ token:
 Authorization: Bearer ml_xxxxxxxxxxxxxxxx
 ```
 
-One key grants access to **one site**. There is no global/admin key. If a key leaks, rotate it from
-Settings (**Rotate key**) — the old one stops working immediately.
+One site key grants access to **one site**. If a key leaks, rotate it from Settings (**Rotate key**)
+— the old one stops working immediately.
+
+To read **every site with one key** (n8n, reports), use the **agents key** (`mla_…`, see
+[Agents](#agents-apiv1agentes)) plus the site id in `x-sitio` (or `?sitio=`). It works on every route that takes
+a site key: `/api/v1/summary`, `/api/v1/read/*`, `/api/v1/seo/*` and ingest (`/payments`, `/goals`,
+`/events`). `x-sitio` takes the site id or its domain. Without `x-sitio` the answer is 400; with a
+site that does not exist, 404.
 
 Base URL for this deployment: `https://minilytics.gneuman.workers.dev`
 
@@ -276,7 +282,7 @@ Console, Ahrefs or DataForSEO directly. Same `Authorization: Bearer <site api ke
 | `POST /api/v1/seo/volumen` `{"keywords":["…"]}` | Monthly search volume in Mexico, CPC and competition. `palabras` has the cached ones; `pendientes` lists the ones queued (answer **202** while any is pending). Only keywords not cached in the last 30 days are paid, and one already in the queue is not posted again. | DataForSEO standard queue, cached 30 days |
 | `GET /api/v1/seo/dr?dominio=empresa.com` | DR4 and DR3 of any domain (prospects). Show "Domain Rating by Ahrefs" next to it. | free, cached 7 days |
 | `GET /api/v1/seo/posiciones` | Latest weekly position per search (Mondays) and the one before. | (paid by the Monday cron) |
-| `GET /api/v1/seo/gasto` | DataForSEO spend this month with the admin's key, cap, calls served from cache, tasks still in the queue, by caller, and the account balance (`cuenta`, read from DataForSEO's free endpoint). | free |
+| `GET /api/v1/seo/gasto` | DataForSEO spend this month with the admin's key, cap, calls served from cache, tasks still in the queue, by caller, and the balance clients can spend (`cuenta.saldo`, already divided by the client multiplier; never the full credit, and the response doesn't say it was divided). | free |
 | `POST /api/v1/seo/investigar` `{"semillas":["…"],"competidores":["otro.mx"],"limiteIdeas":500,"limiteDominio":300}` | Keyword research for a content plan: ideas around up to 20 seeds plus the searches where up to 3 competitors and the site itself rank, each with volume, CPC, difficulty (0–100), intent and every domain's Google position. `hueco` counts the searches where a competitor is in the top 20 and the site isn't. **Two steps:** without `"aprobar": true` it spends nothing and answers `estado: "estimado"` with the maximum cost per part (and, on a client's site, what the client pays and whether their credits cover it); send the same body with `"aprobar": true` to run it. The same request is answered from cache for 30 days. | DataForSEO Labs (live: it has no queue). Max $0.012/task + $0.00012/item; ×5 in credits on a client's site (×4 with their own key, $0 if included) |
 | `POST /api/v1/seo/reportes` `{"tipo":"linea_base","titulo":"…","fecha":"2026-11-28","resumen":"…","bloques":[…],"fuentes":"…"}` | Saves an SEO report of the site (`linea_base`, `plan` or `medicion`) that shows in the dashboard under **SEO → Reportes**, to the client too. `bloques` are typed and rendered as text: `texto` (`tono`: `nota`/`alerta`), `cifras` (`items`: `etiqueta`, `valor`, `detalle`, `tono`), `barras` (`items`: `etiqueta`, `valor`, `detalle`, `destacar`), `tabla` (`columnas`, `filas`), `pasos` (`items`: `titulo`, `texto`, `estado` hecho/espera/despues), `herramientas` (`items`: `nombre`, `url`, `problema`, `busqueda`, `volumen`, `estado` existe/mejorar/nueva, `captura`, `porQue`), `articulos` (`ctrMax`, `ctrEsperado`; `items`: `titulo`, `busqueda`, `volumen`, `dificultad`, `angulo`, `herramienta`, `semana`, `iaArriba`, `formato` articulo/video, `clicsMax`, `clicsEsperados`; the dashboard adds the totals) and `objetivo` (`titulo`, `items`, `estado` borrador/aprobado). Unknown fields are dropped. Answers `{ id, url }`. `GET /api/v1/seo/reportes` lists them; `GET /api/v1/seo/reportes/:id` reads one. | free |
 | `POST /api/v1/seo/recoger` | Collects now whatever DataForSEO finished in its queue (the daily cron and every `serp`/`volumen` call also do it). | free |
@@ -336,7 +342,55 @@ account as a user; if it doesn't, they answer **409** saying so. Ideas from
 | `GET /api/v1/seo/comparar?fecha=2026-05-21&dias=14` | The `dias` before vs after `fecha` (default: the latest core update), whether that change is outside the site's normal movement (5th–95th percentile of the same comparison through its history), and Google's ranking updates in the window. Timing, never the cause. |
 | `GET /api/v1/seo/indexacion` | The latest Google URL Inspection of each checked URL, labelled `arreglar`, `revisar`, `esperado` or `indexada`, with the label before it and `nuevo` when it got worse. A daily cron checks one site per day (the one tried longest ago; pages changed in 60 days first, then its top 40 pages by clicks; 8 per run to stay under the free plan's subrequests). `POST …/indexacion/revisar?limite=20` checks now. |
 
+### Timón: the next step (INT-2310)
+
+One call tells an agent (or the dashboard) the single step that is due for the site and up to 5 jobs,
+each with who does it: `timon` (the agent does it and asks for approval) or `persona` (someone on the
+owner's team). Free: it reads Search Console (12 h cache) and the database, never DataForSEO.
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/seo/siguiente` | `{paso, titulo, porque, trabajos[], luego}`. Steps in order: `contexto` (none or older than 90 days), `desbloquear` (URL Inspection says «arreglar»), `mejorar` (Search Console opportunities), `crear` (plan articles to approve or publish, or make the plan). Jobs on a page changed in the last 28 days go last, with a `nota`. |
+| GET | `/api/v1/seo/contexto` | The current business context (`?versiones=1` lists the earlier ones). |
+| PUT | `/api/v1/seo/contexto` | `{texto}`: what the site sells, to whom, conversion pages, competitors and goals. Every save is a new version. |
+
+The loop: call `siguiente`, do the `timon` jobs (asking before anything goes live), ask the person for
+theirs, record each change with `POST /api/v1/seo/cambios`, and call `siguiente` again.
+
+### Flujos: weekly report, monthly plan and calendar (INT-2284)
+
+Ready-made SEO jobs, free (the site's own Search Console and Minilytics). Three of them build a report and
+save it to SEO → Reportes; the other four are lists the agent works on (copy the prompt from the Flujos page).
+Nothing runs inside the Worker on a schedule: **n8n** runs them with the agents key (`mla_` + `x-sitio`).
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/agentes/sitios` (agents key, no `x-sitio`) | Every site (`id`, `nombre`, `dominio`, `cliente`, `seo`), so n8n can loop them one call each. `seo` is `apagado` (the site's SEO switch is off, own sites too), `propio`, `activo` (a client who pays with credits) or `incluido` (INT-2288): n8n skips `apagado` before calling a flujo that costs. |
+| `GET /api/v1/flujos` | The catalog for the site: each flujo with `cadencia` (`semana`/`mes`/`cuando`), its steps and cost, `cuenta` (how much work is pending; `null` without Search Console), `clicsPosibles`, a `muestra` of 5 and the `ultimo` report. `siguiente`: the one to do next. `searchConsole`: why there are no counts, when there aren't. |
+| `POST /api/v1/flujos/reporte_semanal/correr` | One per period: if this week's (or month's) report already exists, answers it with `yaExistia: true` instead of building another; delete it to redo it. Builds and saves the weekly report: the last full Monday–Sunday Search Console has (it lags ~3 days) against the week before, plus Minilytics visits and revenue, pages that won and lost clicks, changes whose 28-day measurement came in the last 7 days, and one move. Without Search Console it still saves visits and says what's missing. Answers `{id, tipo, titulo, resumen, url}`. |
+| `POST /api/v1/flujos/plan_mes/correr` | The month's plan: up to 8 moves from the opportunities (3 close-to-top, 2 low CTR, 2 decaying, 1 cannibalization, filled with the best leftovers), skipping pages with a change still being measured. **400** without Search Console. |
+| `POST /api/v1/flujos/calendario_mes/correr` | The month from today in days: the weekly report every Wednesday, two moves a week (Tuesday and Thursday), articles of the latest SEO plan on the Friday of their week and the day each change gets measured. Uses the month's saved plan, or a fresh one. |
+| `POST /api/v1/flujos/salud_mes/correr` | Site health (INT-2287, ideas from OpenSEO). Crawls up to 20 pages of the sitemap (or the home page's links) for free: broken pages, redirects, missing or repeated titles and descriptions, H1 and noindex. Measures 3 key pages on a phone with Lighthouse and reads the backlinks summary (DataForSEO, at most ~$0.08 per run, under the month's cap); backlinks are compared with last month's run. A client's site is prepaid (INT-2288): the maximum leaves their credits before any call and what wasn't used comes back (everything, if the run fails). Refused before spending when the site's SEO is off or the credits don't cover the maximum. The report never shows the DataForSEO cost. |
+| `POST /api/v1/flujos/competencia_mes/correr` | Competition (INT-2287, idea from OpenSEO). DataForSEO Labs, Google Mexico in Spanish: the 3 closest organic competitors (platforms like YouTube, social networks and marketplaces left out) and up to 200 searches per domain, by volume. Lists the gaps (a competitor in the top 10, the site outside the top 20, shared ones first), 3 easy ones to start with (difficulty under 30) and where the site already wins. At most ~$0.16 per run, under the month's cap; prepaid like `salud_mes`. The report never shows the cost. |
+
+n8n schedule (Mexico City time): Wednesdays 7:00 `reporte_semanal` (Search Console needs ~3 days to close the week) for every site; the 1st of the month 7:30 `plan_mes`, then `calendario_mes`; the 2nd at 7:00 `salud_mes`, then `competencia_mes`.
+
 ---
+
+## 404 guardian (`/api/v1/guardian404/*`, GRO-1099)
+
+The site's 404 page sends the goal `404` (`minilytics('goal', '404', { referer, redirigida_a })`; the path is the event's own `path`, and short props keep the JSON readable). Every hit is counted;
+only a path that crosses the threshold becomes a question. Same auth as SEO: the site key, or the agents key plus `x-sitio`.
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/guardian404/lista?dias=30` | Every 404 path in the last `dias`: `visitas`, `personas` (distinct visitors), `externas` (people who came from another site), top `referers`, and its `situacion`: `contando` (under the threshold), `ruido` (bots and scanners, never asked), `avisar`, `avisada`, `ignorar`, `atendida` or `patron` (covered by an accepted pattern). Also in the dashboard under «Páginas 404». |
+| `POST /api/v1/guardian404/barrido` | What to ask today: at most 10 `avisos` (`clave`, `tipo` ruta/patron, `personas`, `externas`, `referers`, `rutas`, `issue`, `titulo`, `url`), proposed patterns first. Marks them as asked, so a second run returns nothing new (two runs in the same minute don't both get it). An asked path comes back (with its `issue`, to comment) only if its people double, or after 20 h if n8n never linked its issue. |
+| `POST /api/v1/guardian404/issue` `{"clave":"/x","issue":"GRO-123"}` | The Linear issue n8n opened for that key. |
+| `POST /api/v1/guardian404/decisiones` `{"decisiones":[{"issue":"GRO-123","estadoLinear":"canceled"}]}` (or `clave` instead of `issue`) | Linear's state becomes the rule. Path: canceled/duplicate = let it pass (never asked again, still counted); started/completed = someone creates or redirects it. Pattern: canceled = rejected (never proposed again); started/completed = accepted (covers new paths). Triage, backlog and todo = no decision yet. |
+| `GET\|PUT /api/v1/guardian404/umbral` `{"personas":10,"externas":3,"dias":7}` | The threshold (those are the defaults). |
+
+A pattern is proposed once when 3 paths that were let pass share an extension (`ext:.html`) or a first segment (`pre:/eventos`).
 
 ## Agents (`/api/v1/agentes/*`)
 

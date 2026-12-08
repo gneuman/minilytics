@@ -33,6 +33,7 @@ export interface Site {
   stripe_webhook_secret: string | null;
   gsc_property?: string | null;
   pinned?: number | boolean;
+  seo_activo?: number | boolean;
   /** Client who owns the site (sees it read-only); null = yours. */
   client_id?: string | null;
   created_at: number;
@@ -136,6 +137,8 @@ export interface PortfolioSite {
   currency: string;
   decimals: number;
   pinned: boolean;
+  /** SEO switch (INT-2288): off = nothing that costs DataForSEO runs on this site. */
+  seoActivo?: boolean;
   online: number;
   visitors: Pair;
   pageviews: Pair;

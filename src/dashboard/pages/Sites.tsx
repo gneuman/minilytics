@@ -77,6 +77,12 @@ export function Sites() {
     api(`/api/sites/${site.id}`, { method: 'PATCH', json: { pinned } }).catch(() => {});
   }
 
+  function toggleSeo(site: PortfolioSite) {
+    const seoActivo = site.seoActivo === false;
+    setList((l) => l.map((x) => (x.id === site.id ? { ...x, seoActivo } : x)));
+    api(`/api/sites/${site.id}`, { method: 'PATCH', json: { seo_activo: seoActivo } }).catch(() => setList((l) => l.map((x) => (x.id === site.id ? { ...x, seoActivo: !seoActivo } : x))));
+  }
+
   useEffect(() => {
     if (data && !data.sites.length && esAdmin && grupo === 'mios') setAdding(true);
   }, [data]);
@@ -249,6 +255,7 @@ export function Sites() {
               key={s.id}
               s={s}
               onPin={esAdmin ? () => togglePin(s) : undefined}
+              onSeo={esAdmin ? () => toggleSeo(s) : undefined}
               drag={
                 canDrag && esAdmin
                   ? {
@@ -523,7 +530,7 @@ interface DragProps {
   onMove: (dir: number) => void;
 }
 
-function SiteCard({ s, onPin, drag }: { s: PortfolioSite; onPin?: () => void; drag: DragProps | null }) {
+function SiteCard({ s, onPin, onSeo, drag }: { s: PortfolioSite; onPin?: () => void; onSeo?: () => void; drag: DragProps | null }) {
   const t = useT();
   const main = s.mainMetric === 'visitors' ? s.visitors : { cur: s.gsc?.current.clicks ?? 0, prev: s.gsc?.previous.clicks ?? 0 };
   const stop = (fn: () => void) => (e: React.MouseEvent) => {
@@ -562,6 +569,15 @@ function SiteCard({ s, onPin, drag }: { s: PortfolioSite; onPin?: () => void; dr
         </div>
         <DrBadge dr={s.dr} />
         <TrendBadge trend={s.trend} />
+        {onSeo && (
+          <button
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${s.seoActivo === false ? 'bg-stone-100 text-stone-400 line-through' : 'bg-emerald-50 text-emerald-700'}`}
+            onClick={stop(onSeo)}
+            title={s.seoActivo === false ? 'SEO apagado: aquí no corre nada que cueste. Clic para prender.' : 'SEO prendido: aquí corren salud, competencia y agentes con costo. Clic para apagar.'}
+          >
+            SEO
+          </button>
+        )}
         {onPin && (
           <button
             className={`rounded-md p-1 text-sm leading-none hover:bg-stone-100 ${s.pinned ? 'text-ink' : 'text-stone-300 group-hover:text-stone-500'}`}

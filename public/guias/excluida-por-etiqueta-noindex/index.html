@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excluida por una etiqueta noindex: qué es y cómo quitarla</title>
+<meta name="description" content="Qué significa «Excluida por una etiqueta noindex» en Search Console, cómo saber si fue a propósito y cómo quitar el noindex en WordPress, Wix o Shopify.">
+<link rel="canonical" href="https://analitica.gnb.mx/guias/excluida-por-etiqueta-noindex/">
+<meta property="og:title" content="Excluida por una etiqueta noindex: qué es y cómo quitarla">
+<meta property="og:description" content="Qué significa «Excluida por una etiqueta noindex» en Search Console, cómo saber si fue a propósito y cómo quitar el noindex en WordPress, Wix o Shopify.">
+<meta property="og:url" content="https://analitica.gnb.mx/guias/excluida-por-etiqueta-noindex/">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231c1917'/><path d='M8 22l5-7 4 4 7-10' stroke='%23e07b5f' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/guias/estilo.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Article", "headline": "«Excluida por una etiqueta noindex»: cómo saber si fue a propósito y cómo quitarla", "description": "Qué significa «Excluida por una etiqueta noindex» en Search Console, cómo saber si fue a propósito y cómo quitar el noindex en WordPress, Wix o Shopify.", "inLanguage": "es-MX", "url": "https://analitica.gnb.mx/guias/excluida-por-etiqueta-noindex/", "author": {"@type": "Person", "name": "Gabriel Neuman", "url": "https://www.gabrielneuman.com/"}, "datePublished": "2026-12-06", "dateModified": "2026-12-06"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿noindex y robots.txt son lo mismo?", "acceptedAnswer": {"@type": "Answer", "text": "No. robots.txt le pide a Google que no entre a leer la página; noindex le pide que no la muestre. Para sacar una página de Google, usa noindex y deja que Google la lea."}}, {"@type": "Question", "name": "Quité el noindex, ¿cuándo vuelve a aparecer?", "acceptedAnswer": {"@type": "Answer", "text": "Cuando Google la vuelva a rastrear. Pedir la indexación desde la inspección de URLs suele acelerarlo."}}, {"@type": "Question", "name": "¿Puedo poner noindex a mis etiquetas y categorías del blog?", "acceptedAnswer": {"@type": "Answer", "text": "Sí, si son delgadas o repiten lo que ya está en los artículos. Si una categoría tiene contenido propio y visitas, déjala indexable."}}]}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Timón", "item": "https://analitica.gnb.mx/"}, {"@type": "ListItem", "position": 2, "name": "Guías", "item": "https://analitica.gnb.mx/guias/"}, {"@type": "ListItem", "position": 3, "name": "Excluida por una etiqueta noindex", "item": "https://analitica.gnb.mx/guias/excluida-por-etiqueta-noindex/"}]}]}</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<a class="logo" href="/" aria-label="Timón, inicio"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1c1917"/><path d="M8 22l5-7 4 4 7-10" stroke="#e07b5f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Timón</a>
+<nav aria-label="Principal"><a href="/#como-funciona">Cómo funciona</a><a href="/guias/">Guías</a><a class="btn" href="/entrar/">Entrar</a></nav>
+</header>
+</div>
+<main class="texto">
+<p class="migas"><a href="/">Timón</a> › <a href="/guias/">Guías</a></p>
+<h1>«Excluida por una etiqueta noindex»: cómo saber si fue a propósito y cómo quitarla</h1>
+<div class="corto"><b>En corto</b><p style="margin:0 0 6px">Tu propia página le dice a Google que no la incluya en sus resultados, y Google obedece.</p><p style="margin:0 0 6px">Es correcto en páginas de gracias, carrito o login. En una página de servicios, es una fuga de clientes.</p></div>
+<h2>¿Qué significa «Excluida por una etiqueta noindex»?</h2><p>Significa que la página trae una instrucción <code>noindex</code> y Google la respetó: no la muestra en sus resultados. La instrucción puede estar en el HTML (<code>&lt;meta name="robots" content="noindex"&gt;</code>) o en un encabezado del servidor (<code>X-Robots-Tag: noindex</code>).</p><h2>¿Cuándo está bien que una página tenga noindex?</h2><p>Cuando la página no le sirve a alguien que llega desde Google.</p><ul><li>Páginas de gracias después de un formulario o una compra.</li><li>Carrito, pago, login y cuenta del cliente.</li><li>Resultados de la búsqueda interna del sitio.</li><li>Páginas de prueba o borradores.</li></ul><h2>¿Por qué aparece noindex en páginas que sí quiero en Google?</h2><p>Casi siempre por un ajuste que quedó prendido.</p><ul><li><b>WordPress:</b> la casilla «Disuadir a los motores de búsqueda de indexar este sitio» en Ajustes › Lectura, o la opción de no indexar de un plugin de SEO (Yoast, Rank Math) en esa página o en todo un tipo de contenido.</li><li><b>Wix y Shopify:</b> la opción de ocultar la página de los motores de búsqueda en la configuración de SEO de la página.</li><li><b>Sitios hechos a la medida:</b> una plantilla que pone <code>noindex</code> en todo, pensada para el sitio de pruebas, que llegó a producción.</li></ul><h2>¿Cómo lo arreglo?</h2><p>Quita la instrucción en el origen y pídele a Google que vuelva a revisar.</p><ol><li><b>Inspecciona la URL</b> y confirma si el noindex viene del HTML o del encabezado.</li><li><b>Quítalo</b> en el ajuste, plugin o plantilla que lo pone.</li><li><b>Revisa que la página no esté bloqueada en robots.txt.</b> Si lo está, Google no puede ver que quitaste el noindex.</li><li><b>Usa «Validar corrección»</b> en el informe o pide la indexación desde la inspección de URLs.</li></ol>
+<div class="cta">
+<p><b>¿Quieres que te digan cuáles de tus páginas tienen este problema y qué hacer con cada una?</b></p>
+<p>Timón revisa tus páginas importantes con la inspección de URLs de Google cada semana, separa lo que hay que arreglar de lo que es normal y te lo pone como el siguiente paso, con quién lo hace.</p>
+<div><a class="btn btn-dark" href="/">Conoce Timón</a></div>
+</div>
+<h2>Preguntas frecuentes</h2>
+<details><summary>¿noindex y robots.txt son lo mismo?</summary><p>No. robots.txt le pide a Google que no entre a leer la página; noindex le pide que no la muestre. Para sacar una página de Google, usa noindex y deja que Google la lea.</p></details>
+<details><summary>Quité el noindex, ¿cuándo vuelve a aparecer?</summary><p>Cuando Google la vuelva a rastrear. Pedir la indexación desde la inspección de URLs suele acelerarlo.</p></details>
+<details><summary>¿Puedo poner noindex a mis etiquetas y categorías del blog?</summary><p>Sí, si son delgadas o repiten lo que ya está en los artículos. Si una categoría tiene contenido propio y visitas, déjala indexable.</p></details>
+<h2>Otras guías de Search Console</h2>
+<ul class="lista-guias"><li><a href="/guias/rastreada-actualmente-sin-indexar/"><b>Rastreada: actualmente sin indexar</b><span>Google ya la leyó y decidió no mostrarla, por ahora.</span></a></li><li><a href="/guias/descubierta-actualmente-sin-indexar/"><b>Descubierta: actualmente sin indexar</b><span>Google sabe que existe, pero no ha ido a leerla.</span></a></li><li><a href="/guias/pagina-alternativa-con-etiqueta-canonica/"><b>Página alternativa con etiqueta canónica</b><span>Casi siempre es normal: la versión buena sí está en Google.</span></a></li><li><a href="/guias/soft-404/"><b>Soft 404</b><span>La página dice «no existe» pero responde como si sí.</span></a></li></ul>
+</main>
+<footer><div class="wrap"><span>Timón, de GNB Analytics · <a href="https://www.gabrielneuman.com/aviso-de-privacidad/">Aviso de privacidad</a></span><span><a href="/guias/">Todas las guías</a></span></div></footer>
+</body>
+</html>

@@ -1,12 +1,11 @@
 import { navigate } from '../App';
-import { Favicon } from '../components/Icons';
 import { api, type Site } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { useEsAdmin } from '../lib/yo';
 import { formatLocale } from '../lib/format';
 import { useT, type TFn } from '../lib/i18n';
 
-type Tipo = 'linea_base' | 'plan' | 'medicion';
+type Tipo = 'linea_base' | 'plan' | 'medicion' | 'semanal' | 'plan_mes' | 'calendario' | 'salud' | 'competencia';
 interface Fila {
   id: string;
   tipo: Tipo;
@@ -41,6 +40,11 @@ const COLOR: Record<Tipo, string> = {
   linea_base: 'bg-stone-100 text-stone-700',
   plan: 'bg-emerald-50 text-emerald-700',
   medicion: 'bg-sky-50 text-sky-700',
+  semanal: 'bg-violet-50 text-violet-700',
+  plan_mes: 'bg-amber-50 text-amber-800',
+  calendario: 'bg-orange-50 text-orange-700',
+  salud: 'bg-rose-50 text-rose-700',
+  competencia: 'bg-indigo-50 text-indigo-700',
 };
 // Dates and numbers follow the viewer's language (the I18nProvider keeps formatLocale in sync).
 const fecha = (f: string) => new Date(f + 'T12:00:00').toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -81,21 +85,16 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:py-12">
-      <div className="flex items-center justify-between gap-3">
-        <button className="btn" onClick={() => navigate(reporteId ? `/site/${siteId}/seo/reportes` : `/site/${siteId}`)}>
-          ← {reporteId ? t('rep.backReports') : t('rep.backDashboard')}
+      {reporteId && (
+        <button className="btn" onClick={() => navigate(`/site/${siteId}/seo/reportes`)}>
+          ← {t('rep.backReports')}
         </button>
-        {site && (
-          <div className="flex items-center gap-2 font-semibold">
-            <Favicon domain={site.domain} size={22} /> {site.name}
-          </div>
-        )}
-      </div>
+      )}
 
       {!reporteId && (
         <>
           <div>
-            <h1 className="text-2xl font-semibold">{t('rep.title')}</h1>
+            <h1 className="text-2xl font-semibold">{t('rep.title')}{site ? <span className="font-normal text-stone-400"> · {site.name}</span> : null}</h1>
             <p className="mt-1 text-sm text-stone-500">
               {t('rep.intro')}
             </p>
@@ -109,8 +108,11 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
               </button>
             ))}
             {lista && !lista.length && (
-              <div className="p-8 text-center text-sm text-stone-500">
-                {t('rep.empty')}
+              <div className="space-y-3 p-8 text-center text-sm text-stone-500">
+                <p>{t('rep.empty')}</p>
+                <button className="btn-dark" onClick={() => navigate(`/site/${siteId}/flujos`)}>
+                  {t('rep.goFlows')}
+                </button>
               </div>
             )}
             {!lista && <div className="h-24 animate-pulse bg-stone-50" />}
@@ -164,9 +166,10 @@ function BloqueVista({ b, estados, esAdmin, marcar, t }: { b: Bloque; estados?: 
   switch (b.tipo) {
     case 'texto':
       return (
-        <section className={`space-y-1 ${b.tono === 'alerta' ? 'rounded-xl bg-amber-50 p-4' : b.tono === 'nota' ? 'rounded-xl bg-emerald-50/70 p-4' : ''}`}>
+        <section className={`space-y-1 ${b.tono === 'alerta' ? 'rounded-xl bg-amber-50 p-4' : b.tono === 'nota' ? 'rounded-xl bg-emerald-50/70 p-4' : b.tono === 'bien' ? 'rounded-xl bg-white p-5 ring-2 ring-emerald-200' : b.tono === 'mal' ? 'rounded-xl bg-red-50 p-4' : ''}`}>
           {b.titulo && <h2 className={b.tono ? 'font-semibold' : 'text-lg font-semibold'}>{b.titulo}</h2>}
           {b.texto && <p className="max-w-2xl whitespace-pre-line text-sm leading-relaxed text-stone-700">{b.texto}</p>}
+          {b.pie && <p className="text-xs text-stone-500">{b.pie}</p>}
         </section>
       );
     case 'cifras':
@@ -236,6 +239,8 @@ function BloqueVista({ b, estados, esAdmin, marcar, t }: { b: Bloque; estados?: 
           <Pie b={b} />
         </section>
       );
+    case 'calendario':
+      return <Calendario b={b} />;
     case 'pasos':
       return (
         <section className="space-y-3">
@@ -507,5 +512,76 @@ function EstadoArticulo({ a, esAdmin, marcar, t }: { a?: Art; esAdmin: boolean; 
         </div>
       )}
     </div>
+  );
+}
+
+const COLOR_EVENTO: Record<string, string> = {
+  reporte: 'bg-violet-50 text-violet-800',
+  jugada: 'bg-emerald-50 text-emerald-800',
+  articulo: 'bg-sky-50 text-sky-800',
+  medicion: 'bg-amber-50 text-amber-900',
+};
+const NOMBRE_EVENTO: Record<string, string> = { reporte: 'Reporte', jugada: 'Jugada', articulo: 'Artículo', medicion: 'Medición' };
+
+/** A month grid (Monday first): each day with its moves, articles, weekly report and measurements. */
+function Calendario({ b }: { b: Bloque }) {
+  const items = (b.items ?? []) as Array<{ dia: string; titulo: string; tipo: string; detalle?: string }>;
+  const mes: string = b.mes ?? items[0]?.dia.slice(0, 7) ?? new Date().toISOString().slice(0, 7);
+  const [y, m] = mes.split('-').map(Number);
+  const dias = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const hueco = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday = 0
+  const celdas: (number | null)[] = [...Array(hueco).fill(null), ...Array.from({ length: dias }, (_, i) => i + 1)];
+  while (celdas.length % 7) celdas.push(null);
+  const de = (d: number) => items.filter((x) => Number(x.dia.slice(8, 10)) === d);
+  const hoy = new Date().toISOString().slice(0, 10);
+  return (
+    <section className="space-y-3">
+      <Encabezado b={b} />
+      <div className="flex flex-wrap gap-2 text-xs">
+        {Object.keys(NOMBRE_EVENTO).map((t) => (
+          <span key={t} className={`rounded-full px-2 py-0.5 ${COLOR_EVENTO[t]}`}>
+            {NOMBRE_EVENTO[t]}
+          </span>
+        ))}
+      </div>
+      {/* Phones: a list by day. Wider screens: the month grid. */}
+      <ol className="card divide-y divide-stone-100 sm:hidden">
+        {items.map((x, i) => (
+          <li key={i} className="flex gap-3 px-4 py-2.5 text-sm">
+            <span className="w-14 shrink-0 tabular-nums text-stone-500">{new Date(x.dia + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</span>
+            <span className={`h-fit shrink-0 rounded px-1.5 text-xs ${COLOR_EVENTO[x.tipo] ?? ''}`}>{NOMBRE_EVENTO[x.tipo] ?? x.tipo}</span>
+            <span className="min-w-0">{x.titulo}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="card hidden overflow-hidden sm:block">
+        <div className="grid grid-cols-7 border-b border-stone-100 bg-stone-50 text-center text-xs font-medium text-stone-500">
+          {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => (
+            <div key={d} className="py-2">
+              {d}
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-7">
+          {celdas.map((d, i) => {
+            const dia = d ? `${mes}-${String(d).padStart(2, '0')}` : '';
+            return (
+              <div key={i} className={`min-h-[6.5rem] border-b border-r border-stone-100 p-1.5 [&:nth-child(7n)]:border-r-0 ${d ? '' : 'bg-stone-50/60'}`}>
+                {d && <div className={`mb-1 text-xs tabular-nums ${dia === hoy ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-ink text-white' : 'text-stone-400'}`}>{d}</div>}
+                <div className="space-y-1">
+                  {d &&
+                    de(d).map((x, j) => (
+                      <div key={j} title={x.detalle ? `${x.titulo} · ${x.detalle}` : x.titulo} className={`line-clamp-3 rounded px-1.5 py-1 text-[11px] leading-tight ${COLOR_EVENTO[x.tipo] ?? 'bg-stone-100'}`}>
+                        {x.titulo}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <Pie b={b} />
+    </section>
   );
 }
