@@ -9,6 +9,7 @@ let locale = 'en';
 export function setFormatLocale(l: string) {
   locale = l;
 }
+export const formatLocale = () => locale;
 
 // Words for the relative-time helpers, per language. English is the fallback.
 const DURATION_UNITS: Record<string, { day: string }> = {
