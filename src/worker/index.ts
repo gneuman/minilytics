@@ -14,7 +14,7 @@ import { limpiarIntentos, registrarIntento } from './lib/login-limite';
 import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, realtime, visitorProfile, visitors, type FunnelStep } from './stats';
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
-import { collectBot, botStats } from './bots';
+import { collectBot, botStats, MAX_BODY as BOTS_MAX_BODY } from './bots';
 import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
@@ -249,7 +249,7 @@ app.get('/api/v1/read/visitors', async (c) => c.json(await visitors(makeCtx(c)))
 app.get('/api/v1/read/visitors/:vid', async (c) =>
   c.json(await visitorProfile(c.env.DB, c.get('site'), c.req.param('vid'))),
 );
-app.post('/api/v1/bots', bodyLimit({ maxSize: 4096, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
+app.post('/api/v1/bots', bodyLimit({ maxSize: BOTS_MAX_BODY, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
 
 // The referrer's own page (/r/<token>): their link and their results. Public by its token.
 app.get('/api/public/referidor/:token', async (c) => {
@@ -682,7 +682,7 @@ app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
     // Todo lo guardado del sitio, para que borrarlo elimine de verdad los datos de sus visitantes.
-    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'bot_hits', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
