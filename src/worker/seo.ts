@@ -9,6 +9,8 @@
 import type { Env, Site } from './env';
 import { googleFetch, parseServiceAccount } from './lib/google';
 import { tzOffset, type Range } from './lib/time';
+import { agrupar, type FilaAgrupada } from './lib/redirects';
+import { redirectsDe, versionRedirects } from './redirects';
 
 const DAY = 86_400_000;
 const GSC = 'https://www.googleapis.com/webmasters/v3';
@@ -248,8 +250,12 @@ export interface TopRow {
   prevPosition: number | null;
 }
 
-/** Top queries or pages for the range, with the previous period next to each row (cached). */
-export async function gscTop(env: Env, site: Site, range: Range, dim: 'query' | 'page'): Promise<{ rows: TopRow[]; error?: string }> {
+/**
+ * Top queries or pages for the range, with the previous period next to each row (cached).
+ * Pages: if the site has 301s in `seo_redirects`, each old URL adds up inside the page its chain
+ * ends on and shows as one of its `hijos` (src/worker/lib/redirects.ts). `agrupar: false` skips it.
+ */
+export async function gscTop(env: Env, site: Site, range: Range, dim: 'query' | 'page', o: { agrupar?: boolean } = {}): Promise<{ rows: FilaAgrupada<TopRow>[]; error?: string; redirects?: number }> {
   if (!parseServiceAccount(env.GSC_SERVICE_ACCOUNT)) return { rows: [], error: 'not-configured' };
   const offset = tzOffset(site.timezone, range.to);
   const span = range.to - range.from;
@@ -257,15 +263,18 @@ export async function gscTop(env: Env, site: Site, range: Range, dim: 'query' | 
   const end = isoDay(range.to - 1, offset);
   const pStart = isoDay(range.from - span, offset);
   const pEnd = isoDay(range.from - 1, offset);
-  const key = `gsc:top:${site.id}:${dim}:${start}:${end}`;
-  const hit = await cacheGet<TopRow[]>(env.DB, key, TOP_TTL);
-  if (hit) return { rows: hit };
+  // With redirects, read every page (old URLs are rarely in the top 250) and cut after joining them.
+  const version = dim === 'page' && o.agrupar !== false ? await versionRedirects(env.DB, site.id) : '0-0';
+  const juntar = version !== '0-0';
+  const key = `gsc:top:${site.id}:${dim}:${start}:${end}${juntar ? `:r${version}` : ''}`;
+  const hit = await cacheGet<FilaAgrupada<TopRow>[]>(env.DB, key, TOP_TTL);
+  if (hit) return juntar ? { rows: hit, redirects: Number(version.split('-')[0]) } : { rows: hit };
   try {
     const property = await resolveProperty(env, site);
     if (!property) return { rows: [], error: 'no-property' };
     const [a, b] = await Promise.all([
-      gscQuery(env, property, { startDate: start, endDate: end, dimensions: [dim], rowLimit: 250 }),
-      gscQuery(env, property, { startDate: pStart, endDate: pEnd, dimensions: [dim], rowLimit: 1000 }),
+      gscQuery(env, property, { startDate: start, endDate: end, dimensions: [dim], rowLimit: juntar ? 25000 : 250 }),
+      gscQuery(env, property, { startDate: pStart, endDate: pEnd, dimensions: [dim], rowLimit: juntar ? 25000 : 1000 }),
     ]);
     const clean = (k: string) => {
       if (dim !== 'page') return k;
@@ -277,7 +286,7 @@ export async function gscTop(env: Env, site: Site, range: Range, dim: 'query' | 
       }
     };
     const prev = new Map((b.rows ?? []).map((r) => [clean(r.keys[0]), r]));
-    const rows: TopRow[] = (a.rows ?? []).map((r) => {
+    let rows: FilaAgrupada<TopRow>[] = (a.rows ?? []).map((r) => {
       const k = clean(r.keys[0]);
       const p = prev.get(k);
       return {
@@ -291,8 +300,18 @@ export async function gscTop(env: Env, site: Site, range: Range, dim: 'query' | 
         prevPosition: p ? p.position : null,
       };
     });
+    if (juntar) {
+      // An old URL that only had impressions in the previous period still counts there.
+      const vistas = new Set(rows.map((r) => r.key));
+      for (const [k, p] of prev) {
+        if (!vistas.has(k)) rows.push({ key: k, clicks: 0, impressions: 0, ctr: 0, position: 0, prevClicks: p.clicks, prevImpressions: p.impressions, prevPosition: p.position });
+      }
+      rows = agrupar(rows, await redirectsDe(env.DB, site.id))
+        .filter((r) => r.impressions > 0)
+        .slice(0, 250);
+    }
     await cacheSet(env.DB, key, rows);
-    return { rows };
+    return juntar ? { rows, redirects: Number(version.split('-')[0]) } : { rows };
   } catch (e) {
     return { rows: [], error: (e as Error).message };
   }

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { navigate } from '../App';
-import { api, qs, type Seo, type SeoTopRow } from '../lib/api';
+import { api, qs, type Seo, type SeoRedirect, type SeoTopRow } from '../lib/api';
 import { useDash } from '../lib/context';
 import { bucketLabel, fmtNumber, fmtPct } from '../lib/format';
 import { useT } from '../lib/i18n';
@@ -22,7 +22,7 @@ export function SeoPanel() {
   const range = qs({ ...q, filters: {} });
   const { data } = useApi<Seo>(`/api/sites/${site.id}/seo?${range}`, reloadKey + bump);
   const [metric, setMetric] = useState<Metric>('clicks');
-  const [tab, setTab] = useState<'query' | 'page' | 'posiciones'>('query');
+  const [tab, setTab] = useState<'query' | 'page' | 'posiciones' | 'redirects'>('query');
 
   async function sync() {
     setSyncing(true);
@@ -117,9 +117,18 @@ export function SeoPanel() {
               <button className={`tab ${tab === 'posiciones' ? 'tab-active' : ''}`} onClick={() => setTab('posiciones')}>
                 Posiciones
               </button>
+              <button className={`tab ${tab === 'redirects' ? 'tab-active' : ''}`} onClick={() => setTab('redirects')}>
+                Redirects
+              </button>
             </div>
           </div>
-          {tab === 'posiciones' ? <Posiciones reload={reloadKey + bump} /> : <TopTable dim={tab} range={range} reload={reloadKey + bump} />}
+          {tab === 'posiciones' ? (
+            <Posiciones reload={reloadKey + bump} />
+          ) : tab === 'redirects' ? (
+            <Redirects reload={reloadKey + bump} onCambio={() => setBump((b) => b + 1)} />
+          ) : (
+            <TopTable dim={tab} range={range} reload={reloadKey + bump} />
+          )}
         </div>
       )}
     </div>
@@ -264,15 +273,27 @@ function TopTable({ dim, range, reload }: { dim: 'query' | 'page'; range: string
   const t = useT();
   const [all, setAll] = useState(false);
   const [search, setSearch] = useState('');
-  const { data, loading } = useApi<{ rows: SeoTopRow[]; error?: string }>(`/api/sites/${site.id}/seo/top?dim=${dim}&${range}`, reload);
-  const rows = (data?.rows ?? []).filter((r) => !search || r.key.toLowerCase().includes(search.toLowerCase()));
+  const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
+  const { data, loading } = useApi<{ rows: SeoTopRow[]; error?: string; redirects?: number }>(`/api/sites/${site.id}/seo/top?dim=${dim}&${range}`, reload);
+  const busca = search.toLowerCase();
+  const rows = (data?.rows ?? []).filter((r) => !search || r.key.toLowerCase().includes(busca) || r.hijos?.some((h) => h.key.toLowerCase().includes(busca)));
+  const abrir = (k: string) =>
+    setAbiertas((s) => {
+      const n = new Set(s);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   const shown = all ? rows : rows.slice(0, 12);
   const max = Math.max(1, ...rows.map((r) => r.clicks));
   return (
     <div className="px-5 pb-4">
       <div className="mt-3 flex items-center justify-between gap-3">
         <input className="input max-w-[260px] py-1.5" placeholder={t('portfolio.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <span className="text-xs text-stone-400">{dim === 'page' ? t('seo.pageHint') : t('seo.queryHint')}</span>
+        <span className="text-xs text-stone-400">
+          {dim === 'page' ? t('seo.pageHint') : t('seo.queryHint')}
+          {dim === 'page' && !!data?.redirects && ` · incluye ${fmtNumber(data.redirects)} redirects 301`}
+        </span>
       </div>
       {data?.error && <div className="mt-3 text-sm text-red-600">{data.error}</div>}
       <div className="mt-2 overflow-x-auto">
@@ -288,8 +309,8 @@ function TopTable({ dim, range, reload }: { dim: 'query' | 'page'; range: string
           </thead>
           <tbody className={loading ? 'opacity-50' : ''}>
             {shown.map((r) => (
+              <Fragment key={r.key}>
               <tr
-                key={r.key}
                 className={`border-t border-stone-50 ${dim === 'page' ? 'cursor-pointer hover:bg-stone-50' : ''}`}
                 onClick={() => dim === 'page' && addFilter('page', r.key.split('?')[0])}
                 title={dim === 'page' ? t('seo.filterPage') : undefined}
@@ -297,6 +318,18 @@ function TopTable({ dim, range, reload }: { dim: 'query' | 'page'; range: string
                 <td className="relative py-1.5 pr-3">
                   <div className="absolute inset-y-1 left-0 rounded bg-violet-50" style={{ width: `${(r.clicks / max) * 100}%` }} />
                   <span className="relative block truncate px-1.5" style={{ maxWidth: 520 }}>
+                    {!!r.hijos?.length && (
+                      <button
+                        className="mr-1.5 rounded bg-amber-50 px-1 text-[10px] font-medium text-amber-700 hover:bg-amber-100"
+                        title="URLs viejas que redirigen aquí (301): ya están sumadas en esta fila"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          abrir(r.key);
+                        }}
+                      >
+                        {abiertas.has(r.key) ? '▾' : '▸'} +{r.hijos.length} 301
+                      </button>
+                    )}
                     {r.key}
                     {r.prevImpressions === 0 && <span className="ml-2 rounded bg-sky-50 px-1 text-[10px] font-medium text-sky-700">{t('seo.newBadge')}</span>}
                   </span>
@@ -312,6 +345,37 @@ function TopTable({ dim, range, reload }: { dim: 'query' | 'page'; range: string
                   {r.position.toFixed(1)} <span className="ml-1 inline-block w-[36px]"><DeltaAbs cur={r.position} prev={r.prevPosition} invert /></span>
                 </td>
               </tr>
+              {abiertas.has(r.key) && r.propia && (
+                <tr className="bg-stone-50/60 text-xs text-stone-500">
+                  <td className="py-1 pl-6 pr-3">esta URL sola</td>
+                  <td className="py-1 text-right tabular-nums">{fmtNumber(r.propia.clicks)}</td>
+                  <td className="py-1 text-right tabular-nums">{fmtNumber(r.propia.impressions)}</td>
+                  <td colSpan={2} />
+                </tr>
+              )}
+              {abiertas.has(r.key) &&
+                r.hijos?.map((h) => (
+                  <tr key={h.key} className="bg-stone-50/60 text-xs text-stone-500">
+                    <td className="py-1 pl-6 pr-3">
+                      <span className="block truncate" style={{ maxWidth: 500 }} title={h.via.length ? `${h.key} → ${h.via.join(' → ')} → ${r.key}` : undefined}>
+                        ↳ {h.key}
+                        <span className="ml-2 text-stone-400">
+                          301{h.dia ? ` desde el ${bucketLabel(h.dia, 'day', true)}` : ''}
+                          {h.via.length ? ` · vía ${h.via.join(' → ')}` : ''}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="py-1 text-right tabular-nums">
+                      {fmtNumber(h.clicks)} <span className="ml-1 inline-block w-[46px] text-stone-400">{h.prevClicks ? `antes ${fmtNumber(h.prevClicks)}` : ''}</span>
+                    </td>
+                    <td className="py-1 text-right tabular-nums">
+                      {fmtNumber(h.impressions)} <span className="ml-1 inline-block w-[46px] text-stone-400">{h.prevImpressions ? `antes ${fmtNumber(h.prevImpressions)}` : ''}</span>
+                    </td>
+                    <td className="py-1 text-right tabular-nums">{h.impressions ? fmtPct(h.clicks / h.impressions, 1) : '—'}</td>
+                    <td className="py-1 text-right tabular-nums">{h.impressions ? h.position.toFixed(1) : '—'}</td>
+                  </tr>
+                ))}
+              </Fragment>
             ))}
             {data && !rows.length && (
               <tr>
@@ -327,6 +391,105 @@ function TopTable({ dim, range, reload }: { dim: 'query' | 'page'; range: string
         <button className="mt-2 w-full text-center text-xs font-medium uppercase tracking-wide text-stone-500 hover:text-ink" onClick={() => setAll((a) => !a)}>
           {all ? t('seo.showLess') : t('seo.showAll', { n: rows.length })}
         </button>
+      )}
+    </div>
+  );
+}
+
+/** The site's 301s (old URL → new URL, since when). Pasting a `_redirects` file adds them in bulk. */
+function Redirects({ reload, onCambio }: { reload: number; onCambio: () => void }) {
+  const { site } = useDash();
+  const esAdmin = useEsAdmin();
+  const [bump, setBump] = useState(0);
+  const [texto, setTexto] = useState('');
+  const [dia, setDia] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const { data } = useApi<{ total: number; redirects: SeoRedirect[] }>(`/api/sites/${site.id}/seo/redirects`, reload + bump);
+
+  async function guardar() {
+    setMsg(null);
+    const r = await api<{ guardados: number; ignorados: unknown[]; ignoradosDelArchivo?: unknown[] }>(`/api/sites/${site.id}/seo/redirects`, {
+      method: 'POST',
+      json: { archivo: texto, dia: dia || undefined, fuente: 'pegado en el dashboard' },
+    }).catch((e) => ({ error: (e as Error).message }) as any);
+    if (r.error) return setMsg(r.error);
+    const fuera = (r.ignorados?.length ?? 0) + (r.ignoradosDelArchivo?.length ?? 0);
+    setMsg(`${r.guardados} guardados${fuera ? ` · ${fuera} fuera (sin 301, comodín o ciclo)` : ''}`);
+    setTexto('');
+    setBump((b) => b + 1);
+    onCambio();
+  }
+
+  async function quitar(desde: string) {
+    await api(`/api/sites/${site.id}/seo/redirects?desde=${encodeURIComponent(desde)}`, { method: 'DELETE' }).catch(() => {});
+    setBump((b) => b + 1);
+    onCambio();
+  }
+
+  if (!data) return <div className="px-5 py-6 text-sm text-stone-400">Cargando…</div>;
+  return (
+    <div className="px-5 pb-4">
+      <p className="mt-3 text-xs leading-relaxed text-stone-500">
+        Search Console mide la URL vieja y la nueva por separado. Con cada 301 aquí, la pestaña Páginas suma la vieja dentro de la nueva (una cadena A → B → C cuenta en C) y las
+        oportunidades dejan de verlas como dos páginas peleando.
+      </p>
+      {esAdmin && (
+        <div className="mt-3 rounded-lg border border-stone-100 p-3">
+          <textarea
+            className="input h-24 w-full font-mono text-xs"
+            placeholder={'Pega líneas de _redirects:\n/post-viejo/ /post-nuevo/ 301'}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+            <label>
+              Redirige desde <input type="date" className="input ml-1 py-1 text-xs" value={dia} onChange={(e) => setDia(e.target.value)} />
+            </label>
+            <span>(vacío = hoy)</span>
+            <div className="flex-1" />
+            {msg && <span>{msg}</span>}
+            <button className="btn px-2.5 py-1 text-xs" disabled={!texto.trim()} onClick={guardar}>
+              Agregar
+            </button>
+          </div>
+        </div>
+      )}
+      {data.redirects.length > 0 ? (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="text-left text-xs text-stone-500">
+              <tr>
+                <th className="py-2 font-medium">URL vieja</th>
+                <th className="py-2 font-medium">Cuenta en</th>
+                <th className="w-[120px] py-2 text-right font-medium">Desde</th>
+                {esAdmin && <th className="w-[40px]" />}
+              </tr>
+            </thead>
+            <tbody>
+              {data.redirects.map((r) => (
+                <tr key={r.desde} className="border-t border-stone-50" title={r.fuente ?? undefined}>
+                  <td className="truncate py-1.5 pr-3" style={{ maxWidth: 320 }}>
+                    {r.desde}
+                  </td>
+                  <td className="truncate py-1.5 pr-3" style={{ maxWidth: 320 }} title={r.cadena ? r.cadena.join(' → ') : undefined}>
+                    {r.destino}
+                    {r.cadena && <span className="ml-1.5 text-[10px] text-stone-400">{r.cadena.length - 1} saltos</span>}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums text-stone-500">{bucketLabel(r.dia, 'day', true)}</td>
+                  {esAdmin && (
+                    <td className="py-1.5 text-right">
+                      <button className="text-xs text-stone-400 hover:text-red-600" title="Quitar" onClick={() => quitar(r.desde)}>
+                        ✕
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="py-6 text-center text-sm text-stone-400">Aún no hay redirects de este sitio.</div>
       )}
     </div>
   );

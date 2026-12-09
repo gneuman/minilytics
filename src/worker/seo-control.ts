@@ -15,6 +15,8 @@ import { comparar, enVentana, juntar, type Incidente } from './lib/google-update
 import { etiquetar, ultimas, type Etiqueta, type Inspeccion } from './lib/indexacion';
 import { atoradas, resultado, sumarDias, ventanas, type Medida } from './lib/medir-cambios';
 import { cacheGet, cacheSet, gscQuery, isoDay, resolveProperty } from './seo';
+import { resolver } from './lib/redirects';
+import { redirectsDe } from './redirects';
 
 const DAY = 86_400_000;
 const quien = (c: Context<AppEnv>) => (c.req.header('x-quien') || c.req.query('quien') || 'api').slice(0, 40);
@@ -70,19 +72,24 @@ export async function oportunidadesDe(env: Env, site: Site, property: string, o:
   const desde = isoDay(fin - (dias - 1) * DAY);
   const aHasta = isoDay(fin - dias * DAY);
   const aDesde = isoDay(fin - (2 * dias - 1) * DAY);
-  const [actual, anterior, pagA, pagB, desc] = await Promise.all([
+  const [actual, anterior, pagA, pagB, desc, redirects] = await Promise.all([
     filas(env, site, property, desde, hasta, ['query', 'page']),
     filas(env, site, property, aDesde, aHasta, ['query', 'page']),
     filas(env, site, property, desde, hasta, ['page']),
     filas(env, site, property, aDesde, aHasta, ['page']),
     env.DB.prepare('SELECT clave FROM seo_descartes WHERE site_id = ?').bind(site.id).all<{ clave: string }>(),
+    redirectsDe(env.DB, site.id),
   ]);
-  const r = analizar(actual, anterior, {
+  // A 301'd URL counts inside the page it lands on: the old and new URL are not cannibalizing each
+  // other, and the old one "fading" is the redirect working.
+  const mapa = new Map(redirects.map((x) => [x.desde, x.hacia]));
+  const destino = (fs: Fila[]) => (mapa.size ? fs.map((f) => ({ ...f, page: resolver(mapa, f.page).destino })) : fs);
+  const r = analizar(destino(actual), destino(anterior), {
     marcas: marcasDe(site.domain, o.marcas ?? []),
     minImpresiones: o.min,
     limite: Math.min(100, o.limite || 20),
     descartes: new Set(desc.results.map((d) => d.clave)),
-  }, { actual: pagA, anterior: pagB });
+  }, { actual: destino(pagA), anterior: destino(pagB) });
   return { periodo: { desde, hasta, anterior: { desde: aDesde, hasta: aHasta } }, dias, ...r };
 }
 

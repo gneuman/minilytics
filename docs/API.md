@@ -357,6 +357,18 @@ owner's team). Free: it reads Search Console (12 h cache) and the database, neve
 The loop: call `siguiente`, do the `timon` jobs (asking before anything goes live), ask the person for
 theirs, record each change with `POST /api/v1/seo/cambios`, and call `siguiente` again.
 
+### Redirects 301: the old URL counts inside the new one
+
+Search Console measures `/old/` and `/new/` as two pages. With the 301 saved here, the old URL adds up inside the page its chain ends on (`/a/` → `/b/` → `/c/` counts in `/c/`), once: every Search Console row goes to one destination, so the site total doesn't change. Applies to the dashboard's Pages tab, `searchConsole.paginas` of `/seo/resumen` (each page brings `hijos`: `{key, dia, via[], clicks, impressions, position, prevClicks, prevImpressions}` and `propia`, the URL alone; `?agrupar=0` gives the raw rows) and `/seo/oportunidades` (an old and a new URL are not cannibalization, and the old one fading is not «se apaga»).
+
+| Method | Path | What |
+| --- | --- | --- |
+| GET | `/api/v1/seo/redirects` | `{total, redirects:[{desde, hacia, dia, fuente, destino, cadena}]}`. `destino` is where the chain ends; `cadena` lists it when there's more than one hop. |
+| POST | `/api/v1/seo/redirects` | `{redirects:[{desde, hacia, dia?}], dia?, fuente?}` or `{archivo: "<text of a _redirects file>", dia?, fuente?}`. Only 301/308 without wildcards; a redirect that would close a cycle is refused. Same `desde` again updates it. `dia` defaults to today. |
+| DELETE | `/api/v1/seo/redirects?desde=/old/` | Removes one. |
+
+`scripts/redirects-desde-git.mjs` builds the list from a site repo's `_redirects` with the date each old URL first appeared as a 301 on the main branch, and `--enviar` loads it. Seeds in `scripts/semillas/`.
+
 ### Flujos: weekly report, monthly plan and calendar (INT-2284)
 
 Ready-made SEO jobs, free (the site's own Search Console and Minilytics). Three of them build a report and
