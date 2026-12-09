@@ -29,7 +29,7 @@ nav a{text-decoration:none;color:var(--muted)}nav a:hover{color:var(--ink)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .btn-accent{background:var(--accent);color:#1c1917;border-color:var(--accent)}.btn-accent:hover{background:#ea9a82;color:#1c1917}
 .btn-sm{min-height:40px;padding:8px 14px;font-size:15px}
-.hero{padding:56px 0 40px;display:flex;flex-direction:column;gap:22px}
+.hero{padding-top:56px;padding-bottom:40px;display:flex;flex-direction:column;gap:22px}
 h1{margin:0;font-size:clamp(40px,7vw,76px);line-height:1;font-weight:700;letter-spacing:-0.03em;max-width:900px}
 .lede{margin:0;font-size:20px;color:var(--muted);max-width:680px}
 .actions{display:flex;flex-wrap:wrap;gap:12px}
@@ -55,7 +55,7 @@ ol.trabajos li:last-child{border-bottom:0}
 .trabajo{flex:999 1 220px;min-width:0}.trabajo b{display:block;font-weight:500;font-size:15px}.trabajo span{font-size:13px;color:var(--muted)}
 .chip{font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap;color:var(--ink)}
 .chip-ok{color:var(--ok)}.chip-tu{color:var(--accent)}
-section.bloque{padding:96px 0 0}
+section.bloque{padding-top:112px}
 h2.titulo{margin:0 0 12px;font-size:clamp(30px,4.5vw,48px);font-weight:700;line-height:1.08;letter-spacing:-0.02em}
 .sub{margin:0 0 28px;color:var(--muted);font-size:18px;max-width:680px}
 .tabs input{position:absolute;opacity:0;pointer-events:none}
@@ -116,7 +116,7 @@ footer a{color:var(--muted)}
 .plan{padding:28px;display:flex;flex-direction:column;gap:14px;border-color:#5a3426;background:var(--accent-soft)}
 .plan ul{margin:0;padding:0 0 0 20px;display:flex;flex-direction:column;gap:8px}
 @media (max-width:900px){.tres{grid-template-columns:minmax(0,1fr)}.show{grid-template-columns:minmax(0,1fr)}.galeria,.cuatro,.audit{grid-template-columns:repeat(2,minmax(0,1fr))}.app-body{grid-template-columns:minmax(0,1fr)}.app-col+.app-col{border-left:0;border-top:1px solid var(--line)}}
-@media (max-width:640px){.galeria,.cuatro,.audit,.vs{grid-template-columns:minmax(0,1fr)}.hero{padding-top:32px}}
+@media (max-width:640px){.galeria,.cuatro,.audit,.vs{grid-template-columns:minmax(0,1fr)}.wrap,.narrow{padding-left:20px;padding-right:20px}.hero{padding-top:24px}section.bloque{padding-top:72px}.cierre{margin-top:72px}.cierre .wrap{padding-top:48px;padding-bottom:48px}header.top{flex-wrap:nowrap}nav{flex-wrap:nowrap;overflow-x:auto;gap:18px;-webkit-overflow-scrolling:touch;scrollbar-width:none}nav a{white-space:nowrap}nav::-webkit-scrollbar{display:none}nav a:not(.btn){display:none}.dos{gap:20px}.lede{font-size:18px}.actions .btn{flex:1 1 auto}}
 </style>
 <!-- Primer contacto: falta dar de alta analitica.gnb.mx en Minilytics y poner aquí su script:
 <script defer data-website-id="ID_DEL_SITIO" src="/js/script.js"></script> -->
@@ -152,7 +152,7 @@ footer a{color:var(--muted)}
 
 <section class="wrap bloque" id="donde" aria-labelledby="donde-titulo">
 <p class="cita">“15 de mis 24 proyectos pagados llegaron por recomendación o porque me escucharon. <span>0 por el formulario</span>”.</p>
-<p class="small" style="margin:12px 0 56px">Gabriel Neuman</p>
+<p class="small" style="margin:12px 0 88px">Gabriel Neuman</p>
 <h2 class="titulo" id="donde-titulo">Te compran los que ya te conocen. Timón hace que sean más.</h2>
 <p class="sub">Ahora que cualquiera escribe bonito con IA, un correo o un anuncio ya no te distingue. Lo que te distingue es que te encuentren, te citen y te escuchen. Un solo servicio para los tres lugares.</p>
 <div class="tres">
@@ -343,7 +343,7 @@ footer a{color:var(--muted)}
 
 <section class="cierre" aria-labelledby="cierre-titulo">
 <div class="wrap">
-<h2 class="titulo" id="cierre-titulo" style="margin:0">Que te encuentren y te escuchen antes de que te llamen.</h2>
+<h2 class="titulo" id="cierre-titulo" style="margin:0;max-width:820px">Que te encuentren y te escuchen antes de que te llamen.</h2>
 <a class="btn btn-accent" href="https://autoridadpro.gabrielneuman.com/auditoria/">Haz tu auditoría de autoridad</a>
 </div>
 </section>
