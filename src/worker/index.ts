@@ -16,6 +16,7 @@ import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
 import { collectBot, botStats, MAX_BODY as BOTS_MAX_BODY } from './bots';
 import { newShareToken, shareRoutes } from './share';
+import { mcpOther, mcpPost } from './mcp';
 import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
@@ -89,6 +90,11 @@ app.get('/api/v1/read/breakdown', async (c) => {
   }
 });
 app.get('/api/v1/read/ai', handleAiApi);
+
+// MCP de solo lectura para asistentes de IA (ver mcp.ts): un sitio por llave, como /api/v1/read.
+app.use('/mcp', keyOAgente);
+app.post('/mcp', mcpPost);
+app.on(['GET', 'DELETE'], '/mcp', mcpOther);
 // SEO: the single source for agents (Simón, Grok, n8n, the prospect file). See docs/API.md.
 app.use('/api/v1/seo/*', keyOAgente);
 app.get('/api/v1/seo/resumen', seoResumen);

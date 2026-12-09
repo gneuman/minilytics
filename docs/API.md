@@ -171,6 +171,26 @@ Everything one visitor did: profile, sessions, events (pages/clicks/goals) and p
 
 ---
 
+## MCP for AI assistants — `POST /mcp`
+
+A read-only [MCP](https://modelcontextprotocol.io) server (Streamable HTTP, stateless, JSON responses) so Claude, ChatGPT
+or Cursor can read **one site**: the one the key belongs to. Same keys as the read endpoints: the site key
+(`Authorization: Bearer ml_…`), or the agents key (`mla_…`) plus `x-sitio: <site id>`. The site never comes from a
+tool argument.
+
+Tools: `get_overview` (KPIs vs the previous period, series with `cambios`; `compare: true` adds `prevVisitors` per
+bucket), `get_breakdown`, `get_realtime`, `list_customers`, `list_visitors`, `get_visitor`, `list_funnels`,
+`get_funnel`, `get_bot_traffic` (crawlers by bot, page and trend; `group`: answers, indexing, training, other).
+Money is in major units, durations in seconds, dates in ISO. 150 calls per 5 minutes per site.
+
+```bash
+curl -X POST https://analitica.gnb.mx/mcp \
+  -H "Authorization: Bearer ml_..." -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_bot_traffic","arguments":{"period":"30d","group":"answers"}}}'
+```
+
+Ported from surendrapandar/minilytics (MIT) without its OAuth layer: here the identity is the site key.
+
 ## Ingest endpoints
 
 ### `POST /api/v1/events` — external metrics
