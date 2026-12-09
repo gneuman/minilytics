@@ -4,18 +4,24 @@ import { currencyDecimals } from './payments';
 import { breakdown, customers, funnel, overview, parseFilters, realtime, visitorProfile, visitors, type Ctx, type FunnelStep } from './stats';
 import { PERIODS, resolveRange, tzOffset } from './lib/time';
 import { BOT_GROUPS, BotFilterError, botSummary } from './bots';
+import { precioPara, seoActivo } from './creditos';
+import { correr } from './flujos';
+import { leerReporte, listarReportes } from './reportes';
+import { MAXIMO_SALUD_USD } from './salud';
+import { randomId } from './lib/crypto';
+import { cacheSet } from './seo';
 
 /**
  * Minilytics como servidor MCP (Streamable HTTP, sin estado, respuestas JSON) en POST /mcp: un asistente de IA lee
  * la analítica y los ingresos de UN sitio. El sitio sale de la llave, nunca de un parámetro (INT-2286, camino 1):
  * la llave del sitio (ml_…), o la llave maestra de agentes (mla_…) con el sitio en x-sitio. Todo es de solo lectura
- * y los resultados van acotados para que un chat no jale tablas enormes (ni gaste lecturas de D1).
+ * (salvo run_site_audit, que cobra créditos solo tras quote_site_audit y el sí de la persona) y los resultados van acotados para que un chat no jale tablas enormes (ni gaste lecturas de D1).
  *
  * Portado de surendrapandar/minilytics (MIT), commits da22a80 y c801d5f: herramientas, forma de los resultados y
  * JSON-RPC. Sin OAuth ni tokens personales: aquí la identidad es la llave del sitio.
  */
 
-const SERVER_VERSION = '1.1.0-gnb';
+const SERVER_VERSION = '1.2.0-gnb';
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const LATEST = '2025-06-18';
 
@@ -26,6 +32,7 @@ const INSTRUCTIONS = `Minilytics is the site owner's web analytics with revenue 
 - Filters (optional object) narrow everything to matching visits, e.g. {"source":"Google"}, {"country":"MX"}, {"utm_campaign":"launch"}, {"page":"/precios"}, {"goal":"signup"}. Use "" to match an empty value.
 - Prefer short periods and small limits; for "which X made money" use get_breakdown and sort by revenue.
 - get_overview's series also lists, per bucket, the changes logged on the site (cambios), so traffic spikes can be explained.
+- Technical SEO audit (site health: 27 checks on up to 20 pages, mobile speed and backlinks): get_site_audit reads the latest one for free. Running a new one can cost the owner's credits, so run_site_audit only works with a quote_id from quote_site_audit (valid 15 minutes, one use): tell the user the price and their balance, and call run_site_audit only after they say yes. One audit per month.
 - Crawler traffic (Googlebot, GPTBot, ClaudeBot, ChatGPT-User...) is separate from human visitors: use get_bot_traffic. It is only recorded when the site's server reports it; 0 usually means that isn't set up (site settings → Bot analytics in the dashboard).`;
 
 // ---------- tool definitions (JSON Schema)
@@ -169,6 +176,35 @@ export const TOOLS = [
     },
     annotations: readOnly('Crawler traffic'),
   },
+  {
+    name: 'get_site_audit',
+    title: 'Latest technical SEO audit',
+    description:
+      'The latest technical SEO audit of the site (monthly "Salud del sitio"): how many pages were crawled, the problems found grouped by kind from most to least serious (broken, blocked or erroring pages, redirect chains and loops, broken internal links, noindex, canonical conflicts, duplicate or thin content, titles, descriptions, headings, images without alt, slow responses), mobile speed of key pages (Lighthouse) and backlinks vs the month before. Free: it only reads a saved report. If there is none, use quote_site_audit.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: readOnly('Latest technical SEO audit'),
+  },
+  {
+    name: 'quote_site_audit',
+    title: 'Price of a new technical SEO audit',
+    description:
+      'Before running a new technical SEO audit: what it would cost the owner in credits (USD; the maximum is taken up front and what is not used comes back), their current credit balance, whether it covers it, whether SEO is switched on for the site and whether this month\'s audit already exists (then running again costs nothing and just returns it). Free: it spends nothing. When it can run, it returns a quote_id (valid 15 minutes, one use) that run_site_audit requires: show the price to the user and only use it after they agree.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: readOnly('Price of a new technical SEO audit'),
+  },
+  {
+    name: 'run_site_audit',
+    title: 'Run a technical SEO audit (uses credits)',
+    description:
+      'Runs this month\'s technical SEO audit and returns it. COSTS the owner\'s credits. It needs the quote_id of a quote_site_audit made in the last 15 minutes for this site, and only after the user agreed to the quoted price: each quote works once. It refuses, without charging, if the quote is missing, expired or used, the price went up or the credits no longer cover it. If this month\'s audit already exists it is returned without a quote and without charging.',
+    inputSchema: {
+      type: 'object',
+      properties: { quote_id: { type: 'string', description: 'The quote_id from quote_site_audit, once the user agreed to its price.' } },
+      additionalProperties: false,
+    },
+    // destructiveHint: it spends money, so MCP clients ask the person before calling it.
+    annotations: { title: 'Run a technical SEO audit (uses credits)', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  },
 ] as const;
 
 // ---------- shaping results for an AI (readable dates, money in major units, nothing huge)
@@ -202,6 +238,56 @@ function safeJson(s: string) {
   } catch {
     return s;
   }
+}
+
+// ---------- technical SEO audit (Salud del sitio): read free, run with credits
+
+/** This site's latest audit, and whether it belongs to the current month. */
+async function ultimaAuditoria(env: Env, site: Site) {
+  const r = (await listarReportes(env, site.id)).find((x) => x.tipo === 'salud');
+  return r ? { ...r, esteMes: r.fecha >= `${new Date().toISOString().slice(0, 7)}-01` } : null;
+}
+
+const COTIZACION = 'mcp:cotizacion:';
+export const VIGENCIA_COTIZACION_MS = 15 * 60_000;
+
+/** Takes a quote once: it's deleted as it's read, so two calls can't spend the same yes. */
+async function usarCotizacion(env: Env, id: string): Promise<{ site: string; precio: number } | null> {
+  const r = await env.DB.prepare('DELETE FROM seo_cache WHERE key = ? RETURNING value, fetched_at').bind(COTIZACION + id).first<{ value: string; fetched_at: number }>();
+  if (!r || Date.now() - r.fetched_at > VIGENCIA_COTIZACION_MS) return null;
+  try {
+    return JSON.parse(r.value);
+  } catch {
+    return null;
+  }
+}
+
+/** What a new audit would cost this site's owner and whether it can run, without spending anything. */
+export async function cotizarAuditoria(env: Env, site: Site) {
+  const ultima = await ultimaAuditoria(env, site);
+  const activo = await seoActivo(env, site.id);
+  const p = await precioPara(env, site.client_id ?? null, MAXIMO_SALUD_USD);
+  const yaEsteMes = !!ultima?.esteMes;
+  const notes = yaEsteMes
+    ? `This month's audit already exists (${ultima!.fecha}): run_site_audit returns it without charging, or read it with get_site_audit.`
+    : !activo
+      ? 'SEO is switched off for this site, so nothing that costs can run. The owner (or their agency) turns it on in Minilytics → Flujos.'
+      : p.incluido
+        ? 'No charge for this site (own site or SEO included in the plan).'
+        : p.alcanza
+          ? `Costs up to ${p.precio} USD in credits, taken before it runs; what is not used comes back. Balance: ${p.saldo} USD.`
+          : `Not enough credits: it costs up to ${p.precio} USD and the balance is ${p.saldo} USD. Ask the agency that manages the site to add credits.`;
+  return {
+    seo_on: activo,
+    included: p.incluido,
+    max_price_usd: yaEsteMes ? 0 : p.precio,
+    credits_balance_usd: p.saldo,
+    covered: yaEsteMes || p.alcanza,
+    already_this_month: yaEsteMes,
+    latest_audit: ultima ? { id: ultima.id, date: ultima.fecha } : null,
+    includes: 'Crawl of up to 20 pages with 27 checks, mobile speed of 3 key pages (Lighthouse) and backlinks compared with last month. One per month.',
+    notes,
+  };
 }
 
 // ---------- tool implementations
@@ -253,6 +339,46 @@ export async function callTool(env: Env, site: Site, name: string, a: Args): Pro
         change: Object.fromEntries(keys.map((k) => [k, change(o.current[k], o.previous[k])])),
         online_now: o.online,
         series: humanize(series, d),
+      };
+    }
+    case 'get_site_audit': {
+      const ultima = await ultimaAuditoria(env, site);
+      if (!ultima) return { site: base.site, audit: null, notes: 'No audit yet. Call quote_site_audit to see what a new one would cost.' };
+      const r = await leerReporte(env, site.id, ultima.id);
+      return { site: base.site, audit: r ? { id: r.id, title: r.titulo, date: r.fecha, summary: r.resumen, sources: r.fuentes, blocks: r.bloques } : null };
+    }
+    case 'quote_site_audit': {
+      const q = await cotizarAuditoria(env, site);
+      // Only a quote that can run gets an id; it's what run_site_audit asks for.
+      if (q.already_this_month || !q.seo_on || !q.covered) return { site: base.site, quote_id: null, ...q };
+      const id = randomId(9);
+      await cacheSet(env.DB, COTIZACION + id, { site: site.id, precio: q.max_price_usd });
+      return { site: base.site, quote_id: id, quote_expires_at: new Date(Date.now() + VIGENCIA_COTIZACION_MS).toISOString(), ...q };
+    }
+    case 'run_site_audit': {
+      const q = await cotizarAuditoria(env, site);
+      if (!q.already_this_month) {
+        const id = str(a.quote_id);
+        if (!id) throw new ToolError('"quote_id" is required: call quote_site_audit, show the price to the user and use its quote_id once they agree. Nothing was charged.');
+        const cot = await usarCotizacion(env, id);
+        if (!cot || cot.site !== site.id) throw new ToolError('That quote does not exist, expired (15 minutes) or was already used. Call quote_site_audit again and confirm the price with the user. Nothing was charged.');
+        if (!q.seo_on) throw new ToolError(q.notes);
+        if (q.max_price_usd > cot.precio) throw new ToolError(`The price is now up to ${q.max_price_usd} USD, more than the ${cot.precio} USD quoted. Quote again and confirm with the user. Nothing was charged.`);
+        if (!q.covered) throw new ToolError(q.notes);
+      }
+      let hecho: Awaited<ReturnType<typeof correr>>;
+      try {
+        hecho = await correr(env, site, 'salud_mes', 'mcp');
+      } catch (e) {
+        throw new ToolError(`${(e as Error).message}. Nothing was charged.`);
+      }
+      const r = await leerReporte(env, site.id, hecho.id);
+      const saldo = site.client_id ? (await precioPara(env, site.client_id, 0)).saldo : null;
+      return {
+        site: base.site,
+        already_existed: hecho.yaExistia,
+        credits_left_usd: saldo,
+        audit: r ? { id: r.id, title: r.titulo, date: r.fecha, summary: r.resumen, sources: r.fuentes, blocks: r.bloques } : null,
       };
     }
     case 'get_bot_traffic': {
