@@ -173,7 +173,7 @@ Everything one visitor did: profile, sessions, events (pages/clicks/goals) and p
 
 ## MCP for AI assistants — `POST /mcp`
 
-A read-only [MCP](https://modelcontextprotocol.io) server (Streamable HTTP, stateless, JSON responses) so Claude, ChatGPT
+An [MCP](https://modelcontextprotocol.io) server, read-only except for one tool that runs a paid audit, (Streamable HTTP, stateless, JSON responses) so Claude, ChatGPT
 or Cursor can read **one site**: the one the key belongs to. Same keys as the read endpoints: the site key
 (`Authorization: Bearer ml_…`), or the agents key (`mla_…`) plus `x-sitio: <site id>`. The site never comes from a
 tool argument.
@@ -181,6 +181,12 @@ tool argument.
 Tools: `get_overview` (KPIs vs the previous period, series with `cambios`; `compare: true` adds `prevVisitors` per
 bucket), `get_breakdown`, `get_realtime`, `list_customers`, `list_visitors`, `get_visitor`, `list_funnels`,
 `get_funnel`, `get_bot_traffic` (crawlers by bot, page and trend; `group`: answers, indexing, training, other).
+Technical SEO audit (`salud_mes`): `get_site_audit` reads the latest one (free); `quote_site_audit` says what a new one
+would cost the owner in credits (the prepaid maximum, DataForSEO cost × the client's multiplier), their balance, whether
+it covers it, whether SEO is on and whether this month's already exists, without spending; `run_site_audit` runs it only
+with `max_price_usd` ≥ the quoted price (the assistant must show the price and get a yes first), prepaid like the
+dashboard: nothing runs or is charged when SEO is off, the credits fall short or the price went up; this month's existing
+audit comes back free.
 Money is in major units, durations in seconds, dates in ISO. 150 calls per 5 minutes per site.
 
 ```bash
