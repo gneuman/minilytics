@@ -35,6 +35,7 @@ import { catalogo, correr } from './flujos';
 import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
 import { guardarDesdeCuerpo, listaRedirects, borrarRedirect, seoBorrarRedirect, seoGuardarRedirects, seoRedirects } from './redirects';
 import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
+import { TABLAS_DEL_SITIO } from './borrar-sitio';
 
 const app = new Hono<AppEnv>();
 const AUTH_COOKIE = 'ml_auth';
@@ -703,13 +704,15 @@ app.post('/api/sites/:id/share', requireAdmin, async (c) => {
   return c.json({ share_token: token });
 });
 
-app.delete('/api/sites/:id', async (c) => {
+// Solo el admin borra un sitio: un cliente no puede tirar sus datos por error.
+app.delete('/api/sites/:id', requireAdmin, async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
     // Todo lo guardado del sitio, para que borrarlo elimine de verdad los datos de sus visitantes.
-    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'bot_hits', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas'].map((t) =>
-      c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
-    ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
+    TABLAS_DEL_SITIO.map((t) => c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id)).concat(
+      c.env.DB.prepare('DELETE FROM seo_cache WHERE key LIKE ?').bind(`%:${id}%`),
+      c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id),
+    ),
   );
   forgetSite(id);
   return c.json({ ok: true });

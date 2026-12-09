@@ -391,9 +391,15 @@ curl -X POST ${origin}/api/v1/goals \\
         <button
           className="btn border-red-200 text-red-600"
           onClick={async () => {
-            if (prompt(t('settings.danger.deleteConfirm', { domain: site.domain })) !== site.domain) return;
-            await api(`/api/sites/${siteId}`, { method: 'DELETE' });
-            navigate('/');
+            const escrito = prompt(t('settings.danger.deleteConfirm', { domain: site.domain }));
+            if (escrito === null) return;
+            if (escrito.trim().toLowerCase() !== site.domain) return setError(t('settings.danger.noCoincide'));
+            try {
+              await api(`/api/sites/${siteId}`, { method: 'DELETE' });
+              navigate('/');
+            } catch (e) {
+              setError((e as Error).message);
+            }
           }}
         >
           {t('settings.danger.delete')}
