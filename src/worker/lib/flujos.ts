@@ -76,13 +76,13 @@ export const FLUJOS: Flujo[] = [
     id: 'salud_mes',
     cadencia: 'mes',
     titulo: 'Salud del sitio',
-    que: 'Páginas rotas, títulos que faltan o se repiten, qué tan rápido carga en celular y quién te enlaza, contra el mes anterior.',
+    que: 'Páginas rotas, redirecciones, canonical, contenido repetido o escaso, títulos y descripciones, qué tan rápido carga en celular y quién te enlaza, contra el mes anterior.',
     // No price here: a client sees this card, and the real DataForSEO cost would show our markup.
     costo: 'Usa créditos',
     corre: 'reporte',
     pasos: [
-      'Lee el sitemap (o los enlaces de la portada) y revisa hasta 20 páginas: gratis',
-      'Busca páginas rotas, redirecciones, títulos y descripciones que faltan o se repiten, H1 y noindex',
+      'Lee el sitemap (o los enlaces de la portada) y revisa hasta 20 páginas, sus redirecciones y los enlaces internos que llevan a otras: gratis',
+      'Pasa 27 chequeos: páginas rotas o bloqueadas, cadenas y círculos de redirecciones, enlaces rotos, canonical, contenido repetido o escaso, títulos, descripciones, encabezados, imágenes sin alt y respuesta lenta',
       'Mide la velocidad en celular de 3 páginas clave con Lighthouse (DataForSEO)',
       'Cuenta los sitios y enlaces que apuntan al tuyo y los compara con el mes anterior (DataForSEO)',
       'Guarda el reporte en Reportes (uno por mes); a un cliente se le cobra con sus créditos',

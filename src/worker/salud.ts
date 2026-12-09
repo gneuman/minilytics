@@ -1,5 +1,6 @@
 /**
- * Salud del sitio (INT-2287): junta los datos del reporte mensual. Rastrea hasta 25 páginas (gratis),
+ * Salud del sitio (INT-2287): junta los datos del reporte mensual. Rastrea hasta 20 páginas (gratis),
+ * sigue sus redirecciones y revisa los enlaces internos que no rastreó, dentro de un tope de pedidos;
  * mide 3 páginas clave con Lighthouse y lee los backlinks (DataForSEO, con tope y créditos).
  * Las reglas viven en lib/salud.ts. n8n lo dispara el día 2 de cada mes (POST /api/v1/flujos/salud_mes/correr).
  */
@@ -8,6 +9,8 @@ import { DfsError, enVivo, type Owner } from './lib/dataforseo';
 import {
   MAX_PAGINAS,
   MAX_VELOCIDAD,
+  canonicalDeCabecera,
+  destinosPorRevisar,
   enlacesInternos,
   escogerPaginas,
   leerBacklinks,
@@ -18,6 +21,7 @@ import {
   tareaBacklinks,
   tareaLighthouse,
   type Backlinks,
+  type DestinoRevisado,
   type PaginaRevisada,
   type Velocidad,
 } from './lib/salud';
@@ -32,18 +36,62 @@ const DAY = 86_400_000;
 export const MAXIMO_SALUD_USD = 0.08;
 const UA = 'Mozilla/5.0 (compatible; Minilytics-Salud/1.0; +https://minilytics.gneuman.workers.dev)';
 const ownerDe = (site: Site): Owner => (site.client_id ? `client:${site.client_id}` : 'admin');
+/**
+ * Extra requests per run, beyond the 20 pages: redirect hops first, then internal links not crawled.
+ * The free Workers plan allows 50 subrequests: sitemap (≤3) + 20 pages + 3 Lighthouse + 1 backlinks
+ * + these 15 = 42 at most, with room to spare.
+ */
+export const MAX_EXTRA = 15;
+/** Hops followed per redirect before calling it a chain and stopping. */
+const MAX_SALTOS = 4;
 
-async function pedir(url: string, manual = true): Promise<{ estado: number; destino: string | null; html: string | null }> {
+interface Respuesta {
+  estado: number;
+  destino: string | null;
+  html: string | null;
+  ms: number;
+  link: string | null;
+  xRobots: string | null;
+}
+
+async function pedir(url: string, manual = true): Promise<Respuesta> {
+  const t0 = Date.now();
   try {
     const r = await fetch(url, { redirect: manual ? 'manual' : 'follow', headers: { 'User-Agent': UA, Accept: 'text/html,application/xml' }, signal: AbortSignal.timeout(10_000) });
+    const ms = Date.now() - t0;
     const destino = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
     const tipo = r.headers.get('content-type') ?? '';
     const html = r.status < 300 && /html|xml/i.test(tipo) ? (await r.text()).slice(0, 600_000) : null;
     if (!html) await r.body?.cancel();
-    return { estado: r.status, destino: destino ? new URL(destino, url).toString() : null, html };
+    return { estado: r.status, destino: destino ? new URL(destino, url).toString() : null, html, ms, link: r.headers.get('link'), xRobots: r.headers.get('x-robots-tag') };
   } catch {
-    return { estado: 0, destino: null, html: null };
+    return { estado: 0, destino: null, html: null, ms: Date.now() - t0, link: null, xRobots: null };
   }
+}
+
+/** Shared count of the extra requests of one run. */
+const tope = (max: number) => {
+  let quedan = max;
+  return { hay: () => quedan > 0, usar: () => quedan-- };
+};
+
+/** Follows a redirect hop by hop (within the cap) to find chains and loops. */
+async function seguir(inicio: string, primero: string, extra: ReturnType<typeof tope>) {
+  const saltos = [primero];
+  const vistas = new Set([inicio]);
+  let estado: number | undefined;
+  let actual = primero;
+  while (extra.hay() && saltos.length <= MAX_SALTOS) {
+    if (vistas.has(actual)) return { saltos, estadoFinal: estado, bucle: true };
+    vistas.add(actual);
+    extra.usar();
+    const r = await pedir(actual);
+    estado = r.estado;
+    if (!r.destino) return { saltos, estadoFinal: estado, bucle: false };
+    saltos.push(r.destino);
+    actual = r.destino;
+  }
+  return { saltos, estadoFinal: estado, bucle: vistas.has(actual) };
 }
 
 /** The pages to check: the sitemap's (following one level of index), or the links on the home page. */
@@ -67,18 +115,41 @@ async function paginasDelSitio(dominio: string): Promise<{ urls: string[]; orige
   return { urls: escogerPaginas([base + '/', ...(home.html ? enlacesInternos(home.html, base + '/') : [])], dominio), origen: 'portada', base };
 }
 
-async function rastrear(urls: string[]): Promise<PaginaRevisada[]> {
+async function rastrear(urls: string[], extra: ReturnType<typeof tope>): Promise<PaginaRevisada[]> {
   const out: PaginaRevisada[] = [];
   // 5 at a time: fast, without hammering the site.
   for (let i = 0; i < urls.length; i += 5) {
     const lote = await Promise.all(
-      urls.slice(i, i + 5).map(async (url) => {
+      urls.slice(i, i + 5).map(async (url): Promise<PaginaRevisada> => {
         const r = await pedir(url);
-        return { url, estado: r.estado, destino: r.destino, lectura: r.html ? leerPagina(r.html) : null };
+        return {
+          url,
+          estado: r.estado,
+          destino: r.destino,
+          ms: r.ms,
+          canonicalHttp: canonicalDeCabecera(r.link, url),
+          noindexHttp: /noindex/i.test(r.xRobots ?? ''),
+          lectura: r.html ? leerPagina(r.html, url) : null,
+        };
       }),
     );
     out.push(...lote);
   }
+  // Redirects one by one, so the cap is respected.
+  for (const p of out) if (p.destino && p.estado >= 300 && p.estado < 400 && extra.hay()) Object.assign(p, await seguir(p.url, p.destino, extra));
+  return out;
+}
+
+/** Internal links the crawl didn't reach, the most linked first, while the cap allows. */
+async function revisarDestinos(paginas: PaginaRevisada[], extra: ReturnType<typeof tope>): Promise<DestinoRevisado[]> {
+  const urls: string[] = [];
+  for (const u of destinosPorRevisar(paginas, MAX_EXTRA)) {
+    if (!extra.hay()) break;
+    extra.usar();
+    urls.push(u);
+  }
+  const out: DestinoRevisado[] = [];
+  for (let i = 0; i < urls.length; i += 5) out.push(...(await Promise.all(urls.slice(i, i + 5).map(async (url) => ({ url, estado: (await pedir(url)).estado })))));
   return out;
 }
 
@@ -122,7 +193,9 @@ export async function correrSalud(env: Env, site: Site, hoy: string) {
 
 async function medirSalud(env: Env, site: Site, hoy: string, owner: Owner, gasto: (usd: number) => void) {
   const { urls, origen, base } = await paginasDelSitio(site.domain);
-  const paginas = await rastrear(urls.slice(0, MAX_PAGINAS));
+  const extra = tope(MAX_EXTRA);
+  const paginas = await rastrear(urls.slice(0, MAX_PAGINAS), extra);
+  const destinos = await revisarDestinos(paginas, extra);
   const sanas = paginas.filter((p) => p.estado >= 200 && p.estado < 300).map((p) => p.url);
 
   let costo = 0;
@@ -154,5 +227,5 @@ async function medirSalud(env: Env, site: Site, hoy: string, owner: Owner, gasto
   }
   const backlinksAntes = await cacheGet<Backlinks>(env.DB, `salud:backlinks:${site.id}:${mesAnterior(mes)}`, 400 * DAY);
 
-  return reporteSalud({ hoy, mesNombre: nombreMes(mes), dominio: site.domain, origen, paginas, velocidad, velocidadError: velocidad.length ? null : velocidadError, backlinks, backlinksAntes, backlinksError, costoUsd: costo });
+  return reporteSalud({ hoy, mesNombre: nombreMes(mes), dominio: site.domain, origen, paginas, destinos, velocidad, velocidadError: velocidad.length ? null : velocidadError, backlinks, backlinksAntes, backlinksError, costoUsd: costo });
 }
