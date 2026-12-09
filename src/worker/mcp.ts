@@ -30,7 +30,7 @@ const INSTRUCTIONS = `Minilytics is the site owner's web analytics with revenue 
 - get_overview's series also lists, per bucket, the changes logged on the site (cambios), so traffic spikes can be explained.
 - Crawler traffic (Googlebot, GPTBot, ClaudeBot, ChatGPT-User...) is separate from human visitors: use get_bot_traffic. It is only recorded when the site's server reports it; 0 usually means that isn't set up (site settings → Bot analytics in the dashboard).
 
-SEO (Timón): for any SEO work, call seo_next first and follow the "timon" prompt. Work is split in three parts that never mix: timon_tecnico (Google can read the page), timon_desarrollo (the site is ordered so each page wins its search) and timon_creacion (new content with EEAT). Every decision answers two questions: which search does this page win, and does it show experience, expertise, authority and trust. All seo_* tools are free and read-only. Anything that spends credits, publishes, redirects or deletes needs a person's yes. Never invent figures, clients, testimonials or authors. Write in the site's language (Spanish for these sites).`;
+SEO (Timón): for any SEO work, call seo_next first and follow the "timon" prompt. Work is split in four parts that never mix: timon_tecnico (Google can read the page), timon_desarrollo (the site is ordered so each page wins its search), timon_creacion (every new page goes through its 8 steps, with EEAT) and timon_autoridad (the team's knowledge turned into proof, content and outside mentions). timon_rutinas has the daily, weekly and monthly routines. Every decision answers two questions: which search does this page win, and does it show experience, expertise, authority and trust. All seo_* tools are free and read-only. Anything that spends credits, publishes, redirects or deletes needs a person's yes. Never invent figures, clients, testimonials or authors. Write in the site's language (Spanish for these sites).`;
 
 // ---------- tool definitions (JSON Schema)
 
@@ -389,7 +389,7 @@ export function rateLimited(key: string, now = Date.now()): boolean {
   return c.n > MAX_CALLS;
 }
 
-/** Los prompts de Timón (skills/timon/*.md): la puerta, las tres partes y la lista de EEAT. */
+/** Los prompts de Timón (skills/timon/*.md): la puerta, las cuatro partes, las rutinas y la lista de EEAT. */
 export const PROMPTS = TIMON_PROMPTS.map((p) => ({
   name: p.name,
   title: p.title,

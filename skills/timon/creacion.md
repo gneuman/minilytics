@@ -13,6 +13,13 @@ el diseño; primero las pruebas, después las promesas.**
 
 ## Puerta
 
+**Toda página nueva pasa los 8 pasos, en orden, sin atajos**: un artículo,
+una página de servicio, una landing o una página por ciudad. Saltarse uno es
+lo que hace que una página no posicione o no venda. Si la persona pide
+"solo escríbela", se le explica qué paso falta y qué se pierde, y se hace ese
+paso primero. Las páginas que ya existen no empiezan aquí: se mejoran en
+`timon_desarrollo`.
+
 Para empezar se necesita:
 
 - **Contexto del negocio** (`seo_context`) de menos de 90 días.
@@ -30,7 +37,7 @@ autor), pregúntalo y espera. No escribas "por confirmar" para avanzar.
 | Paso | Qué sale | SEO | EEAT |
 |---|---|---|---|
 | 1. Oferta | A quién ayuda la pieza y la **una** acción que se pide al final | La acción lleva a la página que vende del silo | Para qué existe la pieza |
-| 2. Cliente | 5 a 8 frases textuales de clientes (llamadas, reseñas, preguntas reales) | Son las palabras con las que busca | Se nota que se habló con gente |
+| 2. Cliente | 5 a 8 frases textuales de clientes (llamadas, reseñas, preguntas reales) y la entrevista al experto de `timon_autoridad` | Son las palabras con las que busca | Se nota que se habló con gente |
 | 3. Competencia | Lo que aparece hoy para esa búsqueda y lo que le falta | El hueco que esta pieza llena | Qué sabemos que ellos no |
 | 4. Pruebas | Cada promesa con su prueba: lista, falta permiso o se quita | Datos que nadie más tiene ganan enlaces | Experiencia y confianza |
 | 5. Búsqueda | Una palabra principal (con fuente, país y mes) y las preguntas que la pieza contesta | Una búsqueda por URL | — |
@@ -41,6 +48,10 @@ autor), pregúntalo y espera. No escribas "por confirmar" para avanzar.
 El volumen de búsqueda gasta créditos: si no hay en Search Console, se
 propone con su costo y espera el sí. Sin volumen, la palabra sale de las
 frases del cliente y de las preguntas que Google ya muestra.
+
+Cada paso termina con lo que salió escrito (en el PR o en el borrador) y la
+persona lo ve antes del siguiente. Un paso que necesita algo que solo ella
+puede dar (una prueba, un permiso) espera.
 
 ## Cómo se escribe (paso 6)
 

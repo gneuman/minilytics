@@ -45,11 +45,11 @@ describe('herramientas de SEO', () => {
 });
 
 describe('la skill de Timón como prompts', () => {
-  it('lista la puerta, las tres partes y la lista de EEAT', async () => {
+  it('lista la puerta, las cuatro partes, las rutinas y la lista de EEAT', async () => {
     const r: any = await rpc('initialize', {});
     expect(r.result.capabilities.prompts).toBeDefined();
     const l: any = await rpc('prompts/list');
-    expect(l.result.prompts.map((p: any) => p.name)).toEqual(['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_eeat']);
+    expect(l.result.prompts.map((p: any) => p.name)).toEqual(['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_autoridad', 'timon_rutinas', 'timon_eeat']);
   });
 
   it('cada parte trae su texto, con el EEAT ya puesto y sin marcadores', async () => {
@@ -58,8 +58,10 @@ describe('la skill de Timón como prompts', () => {
     const creacion = await texto('timon_creacion');
     expect(creacion).toContain('Antes de publicar');
     expect(creacion).toContain('Danny Postma');
+    expect(creacion).toContain('Toda página nueva pasa los 8 pasos');
+    expect(await texto('timon_rutinas')).toMatch(/Diaria[\s\S]*Semanal[\s\S]*Mensual/);
     expect(await texto('timon_desarrollo')).toContain('Si una falta, dilo en la entrega');
-    for (const p of ['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_eeat']) {
+    for (const p of ['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_autoridad', 'timon_rutinas', 'timon_eeat']) {
       const t = await texto(p);
       expect(t).not.toMatch(/\{\{|<!--/);
     }

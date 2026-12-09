@@ -196,9 +196,11 @@ Ported from surendrapandar/minilytics (MIT) without its OAuth layer: here the id
 `seo_opportunities`, `seo_indexing`, `seo_changes`, `seo_positions`, `seo_redirects`, `seo_plan`. Nothing that
 spends credits or writes is exposed.
 
-**Prompts.** The Timón skill, in three parts that never mix, plus its EEAT checklist: `timon` (the entry point:
-reads `seo_next` and routes each job), `timon_tecnico` (Google can read the page), `timon_desarrollo` (the site is
-ordered so each page wins its search), `timon_creacion` (new content, course method + EEAT) and `timon_eeat`. Each
+**Prompts.** The Timón skill, in four parts that never mix, its routines and its EEAT checklist: `timon` (the entry
+point: reads `seo_next` and routes each job), `timon_tecnico` (Google can read the page), `timon_desarrollo` (the
+site is ordered so each page wins its search), `timon_creacion` (every new page goes through the course's 8 steps,
+with EEAT), `timon_autoridad` (the team's knowledge into proof, content and outside mentions), `timon_rutinas`
+(daily, weekly, monthly) and `timon_eeat`. Each
 takes an optional `tarea` argument. The source is `skills/timon/*.md`; after editing, run
 `node scripts/skills/armar.mjs` (a test fails if `src/worker/timon-skills.gen.ts` is stale).
 

@@ -58,8 +58,10 @@ directorio, una herramienta gratis, una página por servicio):
 - **Diseño después del texto.** El orden del curso: texto aprobado, boceto en
   blanco y negro, estilo del sitio, diseño sección por sección, visuales
   reales, pulir en celular. Usa el sistema de diseño del repo.
-- La página nueva pasa por `timon_creacion` para el texto y por
-  `timon_tecnico` para la revisión antes de publicar.
+- **Toda página nueva pasa los 8 pasos de `timon_creacion`** antes de
+  diseñarse, y `timon_tecnico` antes de publicarse. Una plantilla pasa los 8
+  pasos una vez, con su primera página, y cada página que sale de ella
+  necesita sus propias pruebas.
 
 ## EEAT en el desarrollo
 

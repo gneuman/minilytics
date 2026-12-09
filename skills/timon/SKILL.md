@@ -7,13 +7,17 @@ description: Empieza aquí. El SEO de un sitio que mide Minilytics, en orden. Pr
 
 Timón no te da una lista de 200 pendientes. Te dice el siguiente paso y quién
 lo hace. Esta skill es la puerta: lee qué toca y manda cada trabajo a una de
-tres partes, que nunca se mezclan.
+cuatro partes, que nunca se mezclan.
 
 | Parte | Pregunta que contesta | Prompt |
 |---|---|---|
 | 1. Técnica | ¿Google y los asistentes de IA pueden leer esta página? | `timon_tecnico` |
 | 2. Desarrollo | ¿El sitio está ordenado para que cada página gane su búsqueda? | `timon_desarrollo` |
-| 3. Creación | ¿Esta pieza nueva merece aparecer y que la citen? | `timon_creacion` |
+| 3. Creación | ¿Esta pieza nueva merece aparecer y que la citen? Toda página nueva pasa sus 8 pasos | `timon_creacion` |
+| 4. Autoridad | ¿Lo que sabe nuestra gente está donde Google y la IA lo ven, y otros nos citan? | `timon_autoridad` |
+
+Las rutinas diaria, semanal y mensual que juntan las partes están en
+`timon_rutinas`. La lista de EEAT que revisa toda página está en `timon_eeat`.
 
 El orden importa. No se escribe contenido nuevo sobre un sitio que Google no
 puede leer, ni se crea una página que le va a robar la búsqueda a otra.
@@ -51,7 +55,7 @@ Si un cambio no mejora ninguna de las dos, no va.
    28 días. Una página con cambio de hace menos de 28 días no se vuelve a
    tocar: `seo_next` la manda al final.
 
-## Reglas que valen en las tres partes
+## Reglas que valen en todas las partes
 
 - **Datos de Minilytics, no de memoria.** Clics, impresiones, posiciones e
   indexación salen de las herramientas `seo_*`. Si falta Search Console
