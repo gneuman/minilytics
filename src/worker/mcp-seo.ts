@@ -1,12 +1,13 @@
 /**
  * Las herramientas de SEO del MCP (Timón). Cada una es un GET gratis de /api/v1/seo/* que ya existe: el MCP no
  * repite la lógica, la llama por dentro con la misma llave, así que contesta exactamente lo mismo que la API.
- * Lo que gasta créditos (serp, volumen, investigar, dr) o escribe (cambios, contexto, redirects) NO está aquí.
+ * Lo que gasta créditos (serp, volumen, investigar, dr) NO está aquí. Lo único que escribe es la meta del negocio
+ * (seo_save_context), que guarda una versión nueva sin borrar las anteriores: así no se pregunta lo mismo dos veces.
  */
 import { PERIODS } from './lib/time';
 
 /** Llama una ruta de la API con la llave de la sesión MCP. */
-export type Api = (path: string) => Promise<{ status: number; body: unknown }>;
+export type Api = (path: string, init?: { method: 'PUT'; body: unknown }) => Promise<{ status: number; body: unknown }>;
 
 export class SeoToolError extends Error {}
 
@@ -25,10 +26,23 @@ export const SEO_TOOLS = [
   },
   {
     name: 'seo_context',
-    title: 'Business context',
-    description: 'The business context written for SEO: what the site sells, to whom, in which country, conversion pages, competitors and goals. Every SEO decision reads it. null means nobody wrote it yet: ask the person, never invent it.',
+    title: 'Business meta (context)',
+    description: 'The business meta: the research done once per business (offer, customer and their words, competitors, proof, story and voice, topic clusters, authors, money pages, goals, pending). Read it BEFORE asking the person anything: never ask again what is already here. null means it was never written: build it (see the timon_creacion prompt) and save it with seo_save_context.',
     inputSchema: { type: 'object', properties: { versions: { type: 'boolean', default: false, description: 'Also list the last 20 versions (date, who, length).' } }, additionalProperties: false },
     annotations: readOnly('Business context'),
+  },
+  {
+    name: 'seo_save_context',
+    title: 'Save business meta',
+    description:
+      'Save a new version of the business meta (the full markdown text, with the section titles of the timon_creacion prompt). Older versions are kept. Use it the first time a business uses Timón, and whenever you learn something new (a proof, a customer phrase, a competitor), so nobody is asked the same thing twice. Send the WHOLE meta, not just the new part. What only the owner decides (offer, prices, claims) needs their approval before saving.',
+    inputSchema: {
+      type: 'object',
+      properties: { text: { type: 'string', minLength: 40, maxLength: 20000, description: 'The complete business meta in markdown.' } },
+      required: ['text'],
+      additionalProperties: false,
+    },
+    annotations: { title: 'Save business meta', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'seo_summary',
@@ -139,6 +153,14 @@ export function rutaDe(name: string, a: Record<string, unknown>): string {
 }
 
 export async function callSeoTool(api: Api, name: string, a: Record<string, unknown>): Promise<unknown> {
+  if (name === 'seo_save_context') {
+    const text = typeof a.text === 'string' ? a.text.trim() : '';
+    if (text.length < 40) throw new SeoToolError('"text" is required: the whole business meta in markdown (at least 40 characters).');
+    if (text.length > 20000) throw new SeoToolError('"text" is too long (max 20,000 characters). Keep the meta short: it is read on every task.');
+    const r = await api('/api/v1/seo/contexto', { method: 'PUT', body: { texto: text } });
+    if (r.status >= 200 && r.status < 300) return { ok: true, saved: r.body };
+    throw new SeoToolError(r.body && typeof r.body === 'object' && 'error' in r.body ? String((r.body as { error: unknown }).error) : `HTTP ${r.status}`);
+  }
   const r = await api(rutaDe(name, a));
   if (r.status >= 200 && r.status < 300) return r.body;
   const msg = r.body && typeof r.body === 'object' && 'error' in r.body ? String((r.body as { error: unknown }).error) : `HTTP ${r.status}`;

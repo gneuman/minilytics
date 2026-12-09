@@ -35,8 +35,9 @@ para.
 
 ## Mensual (medio día, con créditos solo con el sí)
 
-1. **Contexto:** `seo_context` al día (qué vende, a quién, metas). Si cambió
-   algo del negocio, se reescribe y lo aprueba la persona.
+1. **Meta del negocio:** `seo_context` al día. Se agrega lo que se aprendió
+   en el mes (pruebas, frases del cliente, competidores) y se guarda con
+   `seo_save_context`; si cambió algo de fondo, lo aprueba la persona.
 2. **Medir contra el mes anterior:** `seo_summary` de 90 días, clics e
    impresiones de las búsquedas que venden, páginas que se apagan.
 3. **Plan de creación** (`seo_plan`): qué piezas nuevas toca, cada una con su

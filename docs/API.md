@@ -191,10 +191,11 @@ curl -X POST https://analitica.gnb.mx/mcp \
 
 Ported from surendrapandar/minilytics (MIT) without its OAuth layer: here the identity is the site key.
 
-**SEO (Timón).** Nine more read-only, free tools that answer exactly what the matching `/api/v1/seo/*` GET answers
-(the MCP calls it inside with the same key): `seo_next` (start here), `seo_context`, `seo_summary`,
-`seo_opportunities`, `seo_indexing`, `seo_changes`, `seo_positions`, `seo_redirects`, `seo_plan`. Nothing that
-spends credits or writes is exposed.
+**SEO (Timón).** Ten more free tools that answer exactly what the matching `/api/v1/seo/*` route answers (the MCP
+calls it inside with the same key): `seo_next` (start here), `seo_context` (the business meta), `seo_summary`,
+`seo_opportunities`, `seo_indexing`, `seo_changes`, `seo_positions`, `seo_redirects`, `seo_plan`, and
+`seo_save_context` (`PUT /seo/contexto`: a new version of the business meta, older ones kept), the only one that
+writes. Nothing that spends credits is exposed.
 
 **Prompts.** The Timón skill, in four parts that never mix, its routines and its EEAT checklist: `timon` (the entry
 point: reads `seo_next` and routes each job), `timon_tecnico` (Google can read the page), `timon_desarrollo` (the

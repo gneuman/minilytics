@@ -13,16 +13,24 @@ el diseño; primero las pruebas, después las promesas.**
 
 ## Puerta
 
-**Toda página nueva pasa los 8 pasos, en orden, sin atajos**: un artículo,
-una página de servicio, una landing o una página por ciudad. Saltarse uno es
-lo que hace que una página no posicione o no venda. Si la persona pide
-"solo escríbela", se le explica qué paso falta y qué se pierde, y se hace ese
-paso primero. Las páginas que ya existen no empiezan aquí: se mejoran en
-`timon_desarrollo`.
+**Toda página nueva pasa los 8 pasos, en orden, sin atajos**: un artículo
+del blog, una página de servicio, una landing o una página por ciudad.
+Saltarse uno es lo que hace que una página no posicione o no venda. Si la
+persona pide "solo escríbela", se le explica qué paso falta y qué se pierde,
+y se hace ese paso primero. Las páginas que ya existen no empiezan aquí: se
+mejoran en `timon_desarrollo`.
 
-Para empezar se necesita:
+**La investigación del negocio se hace una vez y se guarda.** Los pasos 1 a 4
+(oferta, cliente, competencia, pruebas) son casi todo del negocio, no de la
+página. La primera vez que alguien usa Timón con un negocio se arma su
+**meta** y se guarda con `seo_save_context`. Después, cada página la lee con
+`seo_context` y **no se le vuelve a preguntar a nadie lo que ya está ahí**.
+Solo se pregunta lo que falta o lo que cambió.
 
-- **Contexto del negocio** (`seo_context`) de menos de 90 días.
+Para empezar una pieza se necesita:
+
+- **La meta del negocio** (`seo_context`) de menos de 90 días. Si no existe,
+  primero se arma (abajo).
 - **Un trabajo de `seo_next`** en el paso `crear`, o un artículo del plan
   (`seo_plan`). Si es un artículo en borrador o con cambios, lo aprueba una
   persona: prepáralo y detente.
@@ -32,18 +40,49 @@ Para empezar se necesita:
 Si falta algo que solo la persona puede dar (una prueba, un permiso, el
 autor), pregúntalo y espera. No escribas "por confirmar" para avanzar.
 
-## Los 8 pasos, uno a la vez
+## La meta del negocio (una sola vez)
 
-| Paso | Qué sale | SEO | EEAT |
-|---|---|---|---|
-| 1. Oferta | A quién ayuda la pieza y la **una** acción que se pide al final | La acción lleva a la página que vende del silo | Para qué existe la pieza |
-| 2. Cliente | 5 a 8 frases textuales de clientes (llamadas, reseñas, preguntas reales) y la entrevista al experto de `timon_autoridad` | Son las palabras con las que busca | Se nota que se habló con gente |
-| 3. Competencia | Lo que aparece hoy para esa búsqueda y lo que le falta | El hueco que esta pieza llena | Qué sabemos que ellos no |
-| 4. Pruebas | Cada promesa con su prueba: lista, falta permiso o se quita | Datos que nadie más tiene ganan enlaces | Experiencia y confianza |
-| 5. Búsqueda | Una palabra principal (con fuente, país y mes) y las preguntas que la pieza contesta | Una búsqueda por URL | — |
-| 6. Texto | La pieza completa | Ver abajo | Autor, pruebas y fuentes en su lugar |
-| 7. Voz | Una pasada de un lector nuevo que quita lo que suena a IA o a folleto | — | Suena a una persona del país |
-| 8. Revisión | La lista técnica y la de EEAT, aprobadas | `timon_tecnico`, paso 3 | La tabla de abajo |
+Se arma leyendo primero el sitio, las llamadas, las reseñas y la entrevista al
+experto de `timon_autoridad`. A la persona solo se le pregunta lo que no está
+en ningún lado. Se guarda con `seo_save_context` con estas secciones, siempre
+con los mismos títulos para que cualquier agente la lea igual:
+
+```markdown
+# Meta de <negocio>
+## Oferta          qué vende, a quién, en qué país y ciudad, la acción que se pide (paso 1)
+## Cliente         situación, dolor, qué lo hace buscar, 5 a 8 frases textuales (paso 2)
+## Competencia     contra quién compara, qué les falta, "a diferencia de X, nosotros Y" (paso 3)
+## Pruebas         casos, números con fecha y fuente, testimonios con permiso, garantías (paso 4)
+## Historia y voz  frase única, 3 pilares de mensaje, cómo suena y qué palabras no usa
+## Silos           los 3 a 7 temas y su página pilar
+## Autores         quién escribe o revisa, su credencial y su página de autor
+## Páginas que venden  las URLs de conversión
+## Metas           qué cuenta como venta y el número
+## Pendientes      lo que falta conseguir (permisos, pruebas) y quién lo da
+```
+
+Cada vez que se aprende algo nuevo (una prueba, una frase del cliente, un
+competidor) se agrega a la meta y se guarda otra versión; las anteriores no se
+pierden. La rutina mensual la revisa.
+
+## Los 8 pasos de cada página
+
+Con la meta guardada, los pasos 1 a 4 se leen y solo se completan con lo
+propio de esa página. Lo nuevo vuelve a la meta.
+
+| Paso | Qué sale | Landing o página de servicio | Artículo del blog | SEO | EEAT |
+|---|---|---|---|---|---|
+| 1. Oferta | La **una** acción al final | Su acción, de la meta | A qué página que vende manda (del silo) | La acción lleva a la página que vende | Para qué existe la pieza |
+| 2. Cliente | Sus palabras | Las frases de la meta para ese servicio | La pregunta exacta del cliente que contesta | Son las palabras con las que busca | Se habló con gente |
+| 3. Competencia | Qué le falta a lo que ya aparece | La de la meta y quién aparece para esa búsqueda | **Siempre nueva:** las 3 a 5 páginas que hoy aparecen para esa búsqueda y su hueco | El hueco que esta pieza llena | Qué sabemos que ellos no |
+| 4. Pruebas | Cada promesa con su prueba | De la meta, más las de ese servicio | Al menos una prueba de primera mano (de la meta o de la entrevista) | Datos propios ganan enlaces | Experiencia y confianza |
+| 5. Búsqueda | Palabra principal y preguntas | Una por página | Una por artículo, sin chocar con otra URL | Una búsqueda por URL | — |
+| 6. Texto | La pieza | Dos aperturas, la persona elige | Respuesta directa arriba, H2 en preguntas | Ver abajo | Autor, pruebas y fuentes |
+| 7. Voz | Sin tono de IA ni de folleto | Igual | Igual | — | Suena a una persona del país |
+| 8. Revisión | Lista técnica y de EEAT aprobadas | Más boceto, estilo y diseño antes de publicar | Portada, enlaces al pilar y a 2 del silo | `timon_tecnico`, paso 3 | La tabla de abajo |
+
+En un artículo del blog, los pasos 1, 2 y 4 suelen tomar minutos porque salen
+de la meta; el trabajo está en 3, 5 y 6.
 
 El volumen de búsqueda gasta créditos: si no hay en Search Console, se
 propone con su costo y espera el sí. Sin volumen, la palabra sale de las
@@ -55,7 +94,7 @@ puede dar (una prueba, un permiso) espera.
 
 ## Cómo se escribe (paso 6)
 
-- **Dos aperturas, la persona elige.** Por servicio (qué es, para quién, cómo
+- **En una landing, dos aperturas y la persona elige.** Por servicio (qué es, para quién, cómo
   funciona) para quien llega de Google y compara; por historia (el problema
   del cliente) para quien llega de redes o anuncios.
 - **Respuesta directa arriba,** en 1 o 2 frases.

@@ -19,7 +19,7 @@ describe('protocolo MCP', () => {
     const unknown: any = await rpc('initialize', { protocolVersion: '1999-01-01' });
     expect(unknown.result.protocolVersion).toBe('2025-06-18');
   });
-  it('lista herramientas de solo lectura, sin parámetro de sitio', async () => {
+  it('lista herramientas de solo lectura (salvo la meta del negocio), sin parámetro de sitio', async () => {
     const r: any = await rpc('tools/list');
     const names = r.result.tools.map((t: any) => t.name);
     expect(names).toContain('get_overview');
@@ -28,7 +28,9 @@ describe('protocolo MCP', () => {
     for (const t of r.result.tools) {
       expect(t.inputSchema.type).toBe('object');
       expect(t.inputSchema.properties.site).toBeUndefined();
-      expect(t.annotations.readOnlyHint).toBe(true);
+      // Lo único que escribe es la meta del negocio de Timón (una versión nueva, nunca borra).
+      expect(t.annotations.readOnlyHint).toBe(t.name !== 'seo_save_context');
+      expect(t.annotations.destructiveHint).toBe(false);
     }
   });
   it('no contesta notificaciones y rechaza métodos o herramientas desconocidos', async () => {

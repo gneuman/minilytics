@@ -42,7 +42,7 @@ Si un cambio no mejora ninguna de las dos, no va.
 
    | Paso de `seo_next` | Parte |
    |---|---|
-   | `contexto` | Aquí mismo: lee `seo_context`. Si no existe o tiene más de 90 días, propón uno leyendo el sitio (qué vende, a quién, en qué país, páginas de conversión, competidores, metas y qué pruebas tiene) y una persona lo corrige y aprueba. Lo que no está en el sitio se pregunta, no se supone |
+   | `contexto` | Aquí mismo: la **meta del negocio** (`seo_context`). Si no existe o tiene más de 90 días, se arma una vez con las secciones de `timon_creacion` leyendo primero el sitio, las llamadas y la entrevista al experto; a la persona solo se le pregunta lo que no está en ningún lado, lo corrige y aprueba, y se guarda con `seo_save_context`. Nunca se le vuelve a preguntar lo que ya está ahí |
    | `desbloquear` | `timon_tecnico` |
    | `mejorar` | `timon_desarrollo` |
    | `crear` | `timon_creacion` |
@@ -60,8 +60,12 @@ Si un cambio no mejora ninguna de las dos, no va.
 - **Datos de Minilytics, no de memoria.** Clics, impresiones, posiciones e
   indexación salen de las herramientas `seo_*`. Si falta Search Console
   (`no-property`), se dice y se para.
-- **Gratis primero.** Todas las herramientas de este MCP son gratis y de solo
-  lectura. Lo que gasta créditos (volumen de búsqueda, SERP, auditorías) se
+- **Lo que ya se sabe no se pregunta.** Antes de preguntarle algo a la
+  persona, búscalo en la meta (`seo_context`). Lo nuevo que aprendas se agrega
+  a la meta con `seo_save_context`.
+- **Gratis primero.** Todas las herramientas de este MCP son gratis. Solo
+  `seo_save_context` escribe, y guarda una versión nueva sin borrar las
+  anteriores. Lo que gasta créditos (volumen de búsqueda, SERP, auditorías) se
   propone con su costo y espera el sí de la persona.
 - **Nada inventado.** Ni cifras, ni clientes, ni testimonios, ni autores. Lo
   que no tiene prueba se baja de tono o se quita.

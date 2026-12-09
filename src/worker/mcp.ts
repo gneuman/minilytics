@@ -30,7 +30,7 @@ const INSTRUCTIONS = `Minilytics is the site owner's web analytics with revenue 
 - get_overview's series also lists, per bucket, the changes logged on the site (cambios), so traffic spikes can be explained.
 - Crawler traffic (Googlebot, GPTBot, ClaudeBot, ChatGPT-User...) is separate from human visitors: use get_bot_traffic. It is only recorded when the site's server reports it; 0 usually means that isn't set up (site settings → Bot analytics in the dashboard).
 
-SEO (Timón): for any SEO work, call seo_next first and follow the "timon" prompt. Work is split in four parts that never mix: timon_tecnico (Google can read the page), timon_desarrollo (the site is ordered so each page wins its search), timon_creacion (every new page goes through its 8 steps, with EEAT) and timon_autoridad (the team's knowledge turned into proof, content and outside mentions). timon_rutinas has the daily, weekly and monthly routines. Every decision answers two questions: which search does this page win, and does it show experience, expertise, authority and trust. All seo_* tools are free and read-only. Anything that spends credits, publishes, redirects or deletes needs a person's yes. Never invent figures, clients, testimonials or authors. Write in the site's language (Spanish for these sites).`;
+SEO (Timón): for any SEO work, call seo_next first and follow the "timon" prompt. Work is split in four parts that never mix: timon_tecnico (Google can read the page), timon_desarrollo (the site is ordered so each page wins its search), timon_creacion (every new page goes through its 8 steps, with EEAT) and timon_autoridad (the team's knowledge turned into proof, content and outside mentions). timon_rutinas has the daily, weekly and monthly routines. Every decision answers two questions: which search does this page win, and does it show experience, expertise, authority and trust. All seo_* tools are free; only seo_save_context writes (a new version of the business meta, older ones kept). Read seo_context before asking the person anything and save what you learn there, so nobody is asked twice. Anything that spends credits, publishes, redirects or deletes needs a person's yes. Never invent figures, clients, testimonials or authors. Write in the site's language (Spanish for these sites).`;
 
 // ---------- tool definitions (JSON Schema)
 
@@ -469,14 +469,15 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
  * la API decide qué sitio es, igual que en una llamada de afuera.
  */
 export function apiInterna(c: Context<AppEnv>, fetchApp: (req: Request) => Response | Promise<Response>): Api {
-  return async (path) => {
+  return async (path, init) => {
     const headers = new Headers();
     for (const h of ['authorization', 'x-sitio']) {
       const v = c.req.header(h);
       if (v) headers.set(h, v);
     }
     headers.set('x-quien', 'mcp');
-    const res = await fetchApp(new Request(new URL(path, c.req.url), { headers }));
+    if (init) headers.set('content-type', 'application/json');
+    const res = await fetchApp(new Request(new URL(path, c.req.url), init ? { method: init.method, headers, body: JSON.stringify(init.body) } : { headers }));
     const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     return { status: res.status, body };
   };
