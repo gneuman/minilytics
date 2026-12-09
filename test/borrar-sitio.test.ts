@@ -8,7 +8,7 @@ function tablasConSitio(): string[] {
   const dir = join(__dirname, '..', 'migrations');
   const sql = readdirSync(dir).filter((f) => f.endsWith('.sql')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
   const tablas = new Set<string>();
-  for (const m of sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)\s*\(([\s\S]*?)\n\);/g)) {
+  for (const m of sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)\s*\(([\s\S]*?)\n\)[^;\n]*;/g)) {
     if (/^\s*site_id\b/m.test(m[2])) tablas.add(m[1]);
   }
   for (const m of sql.matchAll(/ALTER TABLE (\w+) ADD COLUMN site_id\b/g)) tablas.add(m[1]);

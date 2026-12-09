@@ -171,6 +171,49 @@ Everything one visitor did: profile, sessions, events (pages/clicks/goals) and p
 
 ---
 
+## MCP for AI assistants — `POST /mcp`
+
+An [MCP](https://modelcontextprotocol.io) server, read-only except for one tool that runs a paid audit, (Streamable HTTP, stateless, JSON responses) so Claude, ChatGPT
+or Cursor can read **one site**: the one the key belongs to. Same keys as the read endpoints: the site key
+(`Authorization: Bearer ml_…`), or the agents key (`mla_…`) plus `x-sitio: <site id>`. The site never comes from a
+tool argument.
+
+Tools: `get_overview` (KPIs vs the previous period, series with `cambios`; `compare: true` adds `prevVisitors` per
+bucket), `get_breakdown`, `get_realtime`, `list_customers`, `list_visitors`, `get_visitor`, `list_funnels`,
+`get_funnel`, `get_bot_traffic` (crawlers by bot, page and trend; `group`: answers, indexing, training, other).
+Technical SEO audit (`salud_mes`): `get_site_audit` reads the latest one (free); `quote_site_audit` says what a new one
+would cost the owner in credits (the prepaid maximum, DataForSEO cost × the client's multiplier), their balance, whether
+it covers it, whether SEO is on and whether this month's already exists, without spending, and when it can run returns a
+`quote_id` (15 minutes, one use, stored in `seo_cache` and deleted as it's used). `run_site_audit` needs that `quote_id`:
+without it, or if it expired, was used, is another site's, the price went up, SEO is off or the credits fall short,
+nothing runs and nothing is charged. It is marked `destructiveHint` so MCP clients ask the person before calling it.
+This month's existing audit comes back free, without a quote.
+Money is in major units, durations in seconds, dates in ISO. 150 calls per 5 minutes per site.
+
+```bash
+curl -X POST https://analitica.gnb.mx/mcp \
+  -H "Authorization: Bearer ml_..." -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_bot_traffic","arguments":{"period":"30d","group":"answers"}}}'
+```
+
+Ported from surendrapandar/minilytics (MIT) without its OAuth layer: here the identity is the site key.
+
+**SEO (Timón).** Ten more free tools that answer exactly what the matching `/api/v1/seo/*` route answers (the MCP
+calls it inside with the same key): `seo_next` (start here), `seo_context` (the business meta), `seo_summary`,
+`seo_opportunities`, `seo_indexing`, `seo_changes`, `seo_positions`, `seo_redirects`, `seo_plan`, and
+`seo_save_context` (`PUT /seo/contexto`: a new version of the business meta, older ones kept), the only one that
+writes. Nothing that spends credits is exposed.
+
+**Prompts.** The Timón skill, in four parts that never mix, its routines and its EEAT checklist: `timon` (the entry
+point: reads `seo_next` and routes each job), `timon_tecnico` (Google can read the page), `timon_desarrollo` (the
+site is ordered so each page wins its search), `timon_creacion` (every new page goes through the course's 8 steps,
+with EEAT), `timon_autoridad` (the team's knowledge into proof, content and outside mentions), `timon_marca` (brand kit and
+DESIGN.md once per business, each page's design), `timon_rutinas` (daily, weekly, monthly) and `timon_eeat`. Each
+takes an optional `tarea` argument. The source is `skills/timon/*.md`; after editing, run
+`node scripts/skills/armar.mjs` (a test fails if `src/worker/timon-skills.gen.ts` is stale).
+
+`/mcp` is in `run_worker_first` (wrangler.jsonc): without it the static assets answer `POST /mcp` with 405.
+
 ## Ingest endpoints
 
 ### `POST /api/v1/events` — external metrics
@@ -342,6 +385,33 @@ account as a user; if it doesn't, they answer **409** saying so. Ideas from
 | `GET /api/v1/seo/comparar?fecha=2026-05-21&dias=14` | The `dias` before vs after `fecha` (default: the latest core update), whether that change is outside the site's normal movement (5th–95th percentile of the same comparison through its history), and Google's ranking updates in the window. Timing, never the cause. |
 | `GET /api/v1/seo/indexacion` | The latest Google URL Inspection of each checked URL, labelled `arreglar`, `revisar`, `esperado` or `indexada`, with the label before it and `nuevo` when it got worse. A daily cron checks one site per day (the one tried longest ago; pages changed in 60 days first, then its top 40 pages by clicks; 8 per run to stay under the free plan's subrequests). `POST …/indexacion/revisar?limite=20` checks now. |
 
+### Timón: the next step (INT-2310)
+
+One call tells an agent (or the dashboard) the single step that is due for the site and up to 5 jobs,
+each with who does it: `timon` (the agent does it and asks for approval) or `persona` (someone on the
+owner's team). Free: it reads Search Console (12 h cache) and the database, never DataForSEO.
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/seo/siguiente` | `{paso, titulo, porque, trabajos[], luego}`. Steps in order: `contexto` (none or older than 90 days), `desbloquear` (URL Inspection says «arreglar»), `mejorar` (Search Console opportunities), `crear` (plan articles to approve or publish, or make the plan). Jobs on a page changed in the last 28 days go last, with a `nota`. |
+| GET | `/api/v1/seo/contexto` | The current business context (`?versiones=1` lists the earlier ones). |
+| PUT | `/api/v1/seo/contexto` | `{texto}`: what the site sells, to whom, conversion pages, competitors and goals. Every save is a new version. |
+
+The loop: call `siguiente`, do the `timon` jobs (asking before anything goes live), ask the person for
+theirs, record each change with `POST /api/v1/seo/cambios`, and call `siguiente` again.
+
+### Redirects 301: the old URL counts inside the new one
+
+Search Console measures `/old/` and `/new/` as two pages. With the 301 saved here, the old URL adds up inside the page its chain ends on (`/a/` → `/b/` → `/c/` counts in `/c/`), once: every Search Console row goes to one destination, so the site total doesn't change. Applies to the dashboard's Pages tab, `searchConsole.paginas` of `/seo/resumen` (each page brings `hijos`: `{key, dia, via[], clicks, impressions, position, prevClicks, prevImpressions}` and `propia`, the URL alone; `?agrupar=0` gives the raw rows) and `/seo/oportunidades` (an old and a new URL are not cannibalization, and the old one fading is not «se apaga»).
+
+| Method | Path | What |
+| --- | --- | --- |
+| GET | `/api/v1/seo/redirects` | `{total, redirects:[{desde, hacia, dia, fuente, destino, cadena}]}`. `destino` is where the chain ends; `cadena` lists it when there's more than one hop. |
+| POST | `/api/v1/seo/redirects` | `{redirects:[{desde, hacia, dia?}], dia?, fuente?}` or `{archivo: "<text of a _redirects file>", dia?, fuente?}`. Only 301/308 without wildcards; a redirect that would close a cycle is refused. Same `desde` again updates it. `dia` defaults to today. |
+| DELETE | `/api/v1/seo/redirects?desde=/old/` | Removes one. |
+
+`scripts/redirects-desde-git.mjs` builds the list from a site repo's `_redirects` with the date each old URL first appeared as a 301 on the main branch, and `--enviar` loads it. Seeds in `scripts/semillas/`.
+
 ### Flujos: weekly report, monthly plan and calendar (INT-2284)
 
 Ready-made SEO jobs, free (the site's own Search Console and Minilytics). Three of them build a report and
@@ -355,7 +425,7 @@ Nothing runs inside the Worker on a schedule: **n8n** runs them with the agents 
 | `POST /api/v1/flujos/reporte_semanal/correr` | One per period: if this week's (or month's) report already exists, answers it with `yaExistia: true` instead of building another; delete it to redo it. Builds and saves the weekly report: the last full Monday–Sunday Search Console has (it lags ~3 days) against the week before, plus Minilytics visits and revenue, pages that won and lost clicks, changes whose 28-day measurement came in the last 7 days, and one move. Without Search Console it still saves visits and says what's missing. Answers `{id, tipo, titulo, resumen, url}`. |
 | `POST /api/v1/flujos/plan_mes/correr` | The month's plan: up to 8 moves from the opportunities (3 close-to-top, 2 low CTR, 2 decaying, 1 cannibalization, filled with the best leftovers), skipping pages with a change still being measured. **400** without Search Console. |
 | `POST /api/v1/flujos/calendario_mes/correr` | The month from today in days: the weekly report every Wednesday, two moves a week (Tuesday and Thursday), articles of the latest SEO plan on the Friday of their week and the day each change gets measured. Uses the month's saved plan, or a fresh one. |
-| `POST /api/v1/flujos/salud_mes/correr` | Site health (INT-2287, ideas from OpenSEO). Crawls up to 20 pages of the sitemap (or the home page's links) for free: broken pages, redirects, missing or repeated titles and descriptions, H1 and noindex. Measures 3 key pages on a phone with Lighthouse and reads the backlinks summary (DataForSEO, at most ~$0.08 per run, under the month's cap); backlinks are compared with last month's run. A client's site is prepaid (INT-2288): the maximum leaves their credits before any call and what wasn't used comes back (everything, if the run fails). Refused before spending when the site's SEO is off or the credits don't cover the maximum. The report never shows the DataForSEO cost. |
+| `POST /api/v1/flujos/salud_mes/correr` | Site health (INT-2287, ideas from OpenSEO). Crawls up to 20 pages of the sitemap (or the home page's links) for free and runs 27 checks on them (ideas from conqueror-seo's audit list, rewritten): broken, blocked or erroring pages, redirects, redirect chains and loops, internal links to broken pages, noindex (meta or `X-Robots-Tag`), canonical conflicts (several canonicals, HTML vs `Link` header, pointing to a non-200 or noindex page) and canonicals to another page, duplicate content, titles and descriptions (missing, repeated, too long or short), H1 and heading-level jumps, thin content (<200 words), pages with no links, images without alt and slow server response (>1.5 s). Redirect hops and the internal links it didn't crawl share a cap of 15 extra requests. Orphan and deep pages are not checked: they need a full crawl. Measures 3 key pages on a phone with Lighthouse and reads the backlinks summary (DataForSEO, at most ~$0.08 per run, under the month's cap); backlinks are compared with last month's run. A client's site is prepaid (INT-2288): the maximum leaves their credits before any call and what wasn't used comes back (everything, if the run fails). Refused before spending when the site's SEO is off or the credits don't cover the maximum. The report never shows the DataForSEO cost. |
 | `POST /api/v1/flujos/competencia_mes/correr` | Competition (INT-2287, idea from OpenSEO). DataForSEO Labs, Google Mexico in Spanish: the 3 closest organic competitors (platforms like YouTube, social networks and marketplaces left out) and up to 200 searches per domain, by volume. Lists the gaps (a competitor in the top 10, the site outside the top 20, shared ones first), 3 easy ones to start with (difficulty under 30) and where the site already wins. At most ~$0.16 per run, under the month's cap; prepaid like `salud_mes`. The report never shows the cost. |
 
 n8n schedule (Mexico City time): Wednesdays 7:00 `reporte_semanal` (Search Console needs ~3 days to close the week) for every site; the 1st of the month 7:30 `plan_mes`, then `calendario_mes`; the 2nd at 7:00 `salud_mes`, then `competencia_mes`.

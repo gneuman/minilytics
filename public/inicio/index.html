@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timón: más clientes que ya te conocen antes de llamarte</title>
+<meta name="description" content="Que tus clientes ya te conozcan antes de la primera llamada: te encuentran en Google, la IA te recomienda y te escuchan en los podcasts y eventos de tu giro. Nada sale sin tu sí.">
+<link rel="canonical" href="https://analitica.gnb.mx/">
+<meta property="og:title" content="Timón: más clientes que ya te conocen antes de llamarte">
+<meta property="og:description" content="Te encuentran en Google, la IA te recomienda y te escuchan en los podcasts y eventos de tu giro. Nada sale sin tu sí.">
+<meta property="og:url" content="https://analitica.gnb.mx/">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23e07b5f'/><path d='M8 22l5-7 4 4 7-10' stroke='%231c1917' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Timón","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://analitica.gnb.mx/","inLanguage":"es-MX","creator":{"@type":"Person","name":"Gabriel Neuman","url":"https://www.gabrielneuman.com/"}}</script>
+<style>
+:root{--bg:#12100e;--panel:#1c1917;--panel2:#231f1c;--line:#2e2a27;--ink:#f5f5f4;--muted:#a8a29e;--accent:#e07b5f;--accent-soft:#3a231b;--ok:#4ade80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
+a{color:var(--ink)}a:hover{color:var(--accent)}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+.narrow{max-width:820px;margin:0 auto;padding:0 24px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:22px;align-items:center;font-size:15px}
+nav a{text-decoration:none;color:var(--muted)}nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 22px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btn-accent{background:var(--accent);color:#1c1917;border-color:var(--accent)}.btn-accent:hover{background:#ea9a82;color:#1c1917}
+.btn-sm{min-height:40px;padding:8px 14px;font-size:15px}
+.hero{padding-top:56px;padding-bottom:40px;display:flex;flex-direction:column;gap:22px}
+h1{margin:0;font-size:clamp(40px,7vw,76px);line-height:1;font-weight:700;letter-spacing:-0.03em;max-width:900px}
+.lede{margin:0;font-size:20px;color:var(--muted);max-width:680px}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.small{font-size:14px;color:var(--muted);margin:0}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;width:fit-content}
+.avatar{width:28px;height:28px;border-radius:999px;background:var(--panel2);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px}
+.app{padding:0;overflow:hidden}
+.app-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:999px;background:var(--ok);margin-right:8px}
+.app-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0}
+.app-col{padding:22px;display:flex;flex-direction:column;gap:14px}
+.app-col+.app-col{border-left:1px solid var(--line)}
+.kicker{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0}
+.pilar{background:var(--accent-soft);border:1px solid #5a3426;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.pilar b{font-size:19px;line-height:1.25}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat span{display:block;font-size:12px;color:var(--muted)}.stat b{font-size:22px}
+ol.trabajos{list-style:none;margin:0;padding:0}
+ol.trabajos li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.trabajos li:last-child{border-bottom:0}
+.trabajo{flex:999 1 220px;min-width:0}.trabajo b{display:block;font-weight:500;font-size:15px}.trabajo span{font-size:13px;color:var(--muted)}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap;color:var(--ink)}
+.chip-ok{color:var(--ok)}.chip-tu{color:var(--accent)}
+section.bloque{padding-top:112px}
+h2.titulo{margin:0 0 12px;font-size:clamp(30px,4.5vw,48px);font-weight:700;line-height:1.08;letter-spacing:-0.02em}
+.sub{margin:0 0 28px;color:var(--muted);font-size:18px;max-width:680px}
+.tabs input{position:absolute;opacity:0;pointer-events:none}
+.tablist{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tablist label{cursor:pointer;font-size:15px;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);min-height:44px;display:inline-flex;align-items:center}
+.panel{display:none}
+#t1:checked~.tablist label[for=t1],#t2:checked~.tablist label[for=t2],#t3:checked~.tablist label[for=t3],#t4:checked~.tablist label[for=t4],#t5:checked~.tablist label[for=t5]{background:var(--ink);color:#1c1917;border-color:var(--ink)}
+#t1:checked~#p1,#t2:checked~#p2,#t3:checked~#p3,#t4:checked~#p4,#t5:checked~#p5{display:grid}
+.tabs input:focus-visible~.tablist label{outline:0}
+#t1:focus-visible~.tablist label[for=t1],#t2:focus-visible~.tablist label[for=t2],#t3:focus-visible~.tablist label[for=t3],#t4:focus-visible~.tablist label[for=t4],#t5:focus-visible~.tablist label[for=t5]{outline:2px solid var(--accent);outline-offset:2px}
+.galeria{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pieza{padding:20px;display:flex;flex-direction:column;gap:12px;text-decoration:none}
+.pieza:hover{border-color:#57534e}
+.pieza .url{font-size:13px;color:var(--muted);word-break:break-word}
+.pieza b{font-size:19px;line-height:1.25;font-weight:600}
+.pieza p{margin:0;font-size:15px;color:var(--muted)}
+.metricas{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.vs .card{padding:26px}
+.vs h3{margin:0 0 14px;font-size:20px}
+.vs ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.vs li{display:flex;gap:12px;align-items:flex-start;font-size:16px;color:var(--muted)}
+.vs li b{color:var(--ink);font-weight:500}
+.n{flex-shrink:0;width:26px;height:26px;border-radius:999px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+.vs .timon{border-color:#5a3426;background:var(--accent-soft)}
+.vs .timon .n{border-color:var(--accent);color:var(--accent)}
+.cuatro{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.paso{padding:24px;display:flex;flex-direction:column;gap:8px}
+.paso small{color:var(--accent);font-weight:600;font-size:14px}
+.paso h3{margin:0;font-size:20px;font-weight:600}
+.paso p{margin:0;color:var(--muted);font-size:15px}
+.audit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.audit .card{padding:22px;display:flex;flex-direction:column;gap:8px}
+.audit b{font-size:17px}.audit p{margin:0;color:var(--muted);font-size:15px}
+.dos{display:flex;flex-wrap:wrap;gap:40px;align-items:center}
+.col{flex:1 1 400px;display:flex;flex-direction:column;gap:12px}
+.col p{margin:0;color:var(--muted);font-size:17px}
+.persona{display:flex;align-items:center;gap:14px;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.persona b{display:block;font-size:15px}.persona span{font-size:14px;color:var(--muted)}
+.prompt{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.prompt code{font-size:14px;white-space:pre-wrap;color:var(--ink)}
+.agentes{display:flex;flex-wrap:wrap;gap:8px}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{font-size:18px;font-weight:600;cursor:pointer}
+details p{margin:10px 0 0;color:var(--muted)}
+.cierre{margin-top:96px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel)}
+.cierre .wrap{padding-top:72px;padding-bottom:72px;display:flex;flex-direction:column;gap:20px;align-items:flex-start}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:28px 24px;font-size:14px;color:var(--muted)}
+footer a{color:var(--muted)}
+.cita{margin:0;font-size:clamp(24px,3.4vw,36px);line-height:1.2;font-weight:600;letter-spacing:-0.01em;max-width:900px}
+.cita span{color:var(--accent)}
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shows{padding:0}
+.show{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,.8fr);gap:16px;padding:18px 22px;border-bottom:1px solid var(--line);align-items:center}
+.show:last-child{border-bottom:0}
+.show b{display:block;font-weight:600}.show span{font-size:14px;color:var(--muted)}
+.marcas{display:flex;flex-wrap:wrap;gap:10px}
+.plan{padding:28px;display:flex;flex-direction:column;gap:14px;border-color:#5a3426;background:var(--accent-soft)}
+.plan ul{margin:0;padding:0 0 0 20px;display:flex;flex-direction:column;gap:8px}
+@media (max-width:900px){.tres{grid-template-columns:minmax(0,1fr)}.show{grid-template-columns:minmax(0,1fr)}.galeria,.cuatro,.audit{grid-template-columns:repeat(2,minmax(0,1fr))}.app-body{grid-template-columns:minmax(0,1fr)}.app-col+.app-col{border-left:0;border-top:1px solid var(--line)}}
+@media (max-width:640px){.galeria,.cuatro,.audit,.vs{grid-template-columns:minmax(0,1fr)}.wrap,.narrow{padding-left:20px;padding-right:20px}.hero{padding-top:24px}section.bloque{padding-top:72px}.cierre{margin-top:72px}.cierre .wrap{padding-top:48px;padding-bottom:48px}header.top{flex-wrap:nowrap}nav{flex-wrap:nowrap;overflow-x:auto;gap:18px;-webkit-overflow-scrolling:touch;scrollbar-width:none}nav a{white-space:nowrap}nav::-webkit-scrollbar{display:none}nav a:not(.btn){display:none}.dos{gap:20px}.lede{font-size:18px}.actions .btn{flex:1 1 auto}}
+</style>
+<!-- Primer contacto: falta dar de alta analitica.gnb.mx en Minilytics y poner aquí su script:
+<script defer data-website-id="ID_DEL_SITIO" src="/js/script.js"></script> -->
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<a class="logo" href="/" aria-label="Timón, inicio"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#e07b5f"/><path d="M8 22l5-7 4 4 7-10" stroke="#1c1917" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Timón</a>
+<nav aria-label="Principal">
+<a href="#donde">Dónde te conocen</a>
+<a href="#paginas">Páginas reales</a>
+<a href="#podcasts">Podcasts y eventos</a>
+<a href="#como-funciona">Cómo funciona</a>
+<a href="#preventa">Preventa</a>
+<a href="/guias/">Guías</a>
+<a href="#preguntas">Preguntas</a>
+<a class="btn btn-sm" href="/entrar/">Entrar</a>
+</nav>
+</header>
+</div>
+<main>
+<section class="wrap hero">
+<span class="pill"><span class="avatar" aria-hidden="true">GN</span>Lo dirige Gabriel Neuman · 20 años automatizando empresas</span>
+<p class="kicker" style="font-size:14px">La gente no compra SEO. Compra autoridad.</p>
+<h1>Más clientes que ya te conocen antes de llamarte.</h1>
+<p class="lede">Timón hace que te encuentren en Google, que la IA te recomiende y que te escuchen en los podcasts y eventos de tu giro. Así llegan clientes que ya confían en ti. Nada sale sin tu sí.</p>
+<div class="actions">
+<a class="btn btn-accent" href="https://autoridadpro.gabrielneuman.com/auditoria/">Haz tu auditoría de autoridad</a>
+<a class="btn" href="https://www.gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/">Revisa tu sitio gratis</a>
+</div>
+<p class="small">12 preguntas, un minuto. No pagas nada en la auditoría.</p>
+</section>
+
+<section class="wrap bloque" id="donde" aria-labelledby="donde-titulo">
+<p class="cita">“15 de mis 24 proyectos pagados llegaron por recomendación o porque me escucharon. <span>0 por el formulario</span>”.</p>
+<p class="small" style="margin:12px 0 88px">Gabriel Neuman</p>
+<h2 class="titulo" id="donde-titulo">Te compran los que ya te conocen. Timón hace que sean más.</h2>
+<p class="sub">Ahora que cualquiera escribe bonito con IA, un correo o un anuncio ya no te distingue. Lo que te distingue es que te encuentren, te citen y te escuchen. Un solo servicio para los tres lugares.</p>
+<div class="tres">
+<div class="card paso"><small>1 · Google</small><h3>Te encuentran cuando buscan</h3><p>Arregla las páginas que ya están cerca y publica las que te faltan. Un artículo pilar al mes, y todo lo demás le manda tráfico.</p></div>
+<div class="card paso"><small>2 · La IA</small><h3>ChatGPT y Gemini te recomiendan</h3><p>Revisa qué responden sobre tu giro, quién sale en tu lugar y qué preguntas te faltan contestar.</p></div>
+<div class="card paso"><small>3 · Podcasts y eventos</small><h3>Te escuchan antes de llamarte</h3><p>Te decimos en qué shows escuchan tus compradores, qué decir en cada uno, y Gabriel te presenta con el anfitrión.</p></div>
+</div>
+</section>
+
+<section class="wrap bloque" aria-labelledby="semana-titulo">
+<div class="card app">
+<div class="app-bar"><span><span class="dot" aria-hidden="true"></span><b id="semana-titulo">Piloto · gabrielneuman.com</b></span><span class="small">Semana del 7 de diciembre de 2026</span></div>
+<div class="app-body">
+<div class="app-col">
+<p class="kicker">Pilar del mes</p>
+<div class="pilar"><b>Director de IA fraccional: qué hace y cuándo contratarlo</b><span class="small">Meta: diagnósticos agendados · lo enlazan 20 páginas</span></div>
+<div class="stats">
+<div class="stat"><span>Apariciones</span><b>110,657</b></div>
+<div class="stat"><span>Clics</span><b>967</b></div>
+<div class="stat"><span>Posición</span><b>10.3</b></div>
+</div>
+</div>
+<div class="app-col">
+<p class="kicker">Esta semana</p>
+<ol class="trabajos">
+<li><span class="trabajo"><b>Registrar 2 cambios del 30 de noviembre</b><span>Ya están hechos; sin registro no hay veredicto</span></span><span class="chip chip-ok">Lo hace Timón</span></li>
+<li><span class="trabajo"><b>Pasos, casos y preguntas de IA en el pilar</b><span>Para que ChatGPT lo cite cuando preguntan quién lo ofrece</span></span><span class="chip chip-tu">Espera tu sí</span></li>
+<li><span class="trabajo"><b>Cerrar con el diagnóstico 7 páginas de quien contrata</b><span>Antes ofrecían un curso gratis a quien viene a comprar</span></span><span class="chip chip-tu">Espera tu sí</span></li>
+</ol>
+</div>
+</div>
+</div>
+<p class="small" style="margin-top:10px">Nuestro propio sitio, esta semana. Search Console, últimos 90 días.</p>
+</section>
+
+<section class="wrap bloque" id="paginas" aria-labelledby="paginas-titulo">
+<h2 class="titulo" id="paginas-titulo">Páginas reales, en vivo</h2>
+<p class="sub">Todas las hicimos con este mismo sistema, en nuestros sitios y en el de un cliente. Los números son de su Search Console, últimos 90 días al 7 de diciembre de 2026.</p>
+<div class="tabs">
+<input type="radio" name="tab" id="t1" checked><input type="radio" name="tab" id="t2"><input type="radio" name="tab" id="t3"><input type="radio" name="tab" id="t4"><input type="radio" name="tab" id="t5">
+<div class="tablist" role="group" aria-label="Tipo de página"><label for="t1">Herramientas gratis</label><label for="t2">Listas</label><label for="t3">Directorios pSEO</label><label for="t4">Páginas de venta</label><label for="t5">Guías</label></div>
+<div class="panel galeria" id="p1" role="group" aria-label="Herramientas gratis"><a class="card pieza" href="https://www.gabrielneuman.com/artefactos/cuanto-cuesta-hacerlo-a-mano/"><span class="url">gabrielneuman.com/artefactos/cuanto-cuesta-hacerlo-a-mano/</span><b>¿Cuánto te cuesta hacerlo a mano?</b><p>Calculadora: horas por semana × lo que cuesta la hora de tu gente.</p><div class="metricas"><span class="chip">295 apariciones</span><span class="chip">posición 7.5</span></div></a><a class="card pieza" href="https://www.gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/"><span class="url">gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/</span><b>¿Cómo lee tu sitio la IA?</b><p>Escribe tu dominio y ve lo que Google y ChatGPT saben de tu negocio.</p><div class="metricas"><span class="chip">Nueva</span><span class="chip">Capta prospectos</span></div></a><a class="card pieza" href="https://www.gabrielneuman.com/artefactos/delega-automatiza-elimina/"><span class="url">gabrielneuman.com/artefactos/delega-automatiza-elimina/</span><b>Delega, automatiza o elimina</b><p>Pasa cada tarea por 3 filtros y sal con el orden de ataque.</p><div class="metricas"><span class="chip">Cierra con diagnóstico</span></div></a></div><div class="panel galeria" id="p2" role="group" aria-label="Listas"><a class="card pieza" href="https://www.gabrielneuman.com/modelos-ia-gratuitos/"><span class="url">gabrielneuman.com/modelos-ia-gratuitos/</span><b>Modelos de IA gratuitos</b><p>Los que sirven para trabajar y en qué conviene cada uno.</p><div class="metricas"><span class="chip">3,050 apariciones</span><span class="chip">36 clics</span><span class="chip">posición 7.5</span></div></a><a class="card pieza" href="https://www.gabrielneuman.com/consultores-digitales/"><span class="url">gabrielneuman.com/consultores-digitales/</span><b>Consultoría digital: 8 perfiles y cómo elegir</b><p>Para quien busca a quién contratar.</p><div class="metricas"><span class="chip">908 apariciones</span></div></a><a class="card pieza" href="https://www.gabrielneuman.com/consultores-de-ia-mexico-latinoamerica/"><span class="url">gabrielneuman.com/consultores-de-ia-mexico-latinoamerica/</span><b>Consultores de IA en México y Latinoamérica</b><p>Seis tipos y cuál le conviene a tu empresa.</p><div class="metricas"><span class="chip">392 apariciones</span><span class="chip">posición 14.7</span></div></a></div><div class="panel galeria" id="p3" role="group" aria-label="Directorios pSEO"><a class="card pieza" href="https://www.smartworkplaces.mx/remodelacion/ciudad-de-mexico"><span class="url">smartworkplaces.mx/remodelacion/ciudad-de-mexico</span><b>Remodelación de oficinas en CDMX</b><p>Una página por servicio y por ciudad, generada de una sola plantilla.</p><div class="metricas"><span class="chip">135 apariciones</span></div></a><a class="card pieza" href="https://www.smartworkplaces.mx/servicios/infraestructura-ti/puebla"><span class="url">smartworkplaces.mx/servicios/infraestructura-ti/puebla</span><b>Infraestructura de TI en Puebla</b><p>El mismo directorio, otro servicio y otra ciudad.</p><div class="metricas"><span class="chip">49 apariciones</span><span class="chip">posición 9.0</span></div></a><a class="card pieza" href="https://www.gabrielneuman.com/agentes/"><span class="url">gabrielneuman.com/agentes/</span><b>Biblioteca de agentes</b><p>Un agente por tarea, con su ficha y sus pruebas.</p><div class="metricas"><span class="chip">96 apariciones</span><span class="chip">3 clics</span></div></a></div><div class="panel galeria" id="p4" role="group" aria-label="Páginas de venta"><a class="card pieza" href="https://www.smartworkplaces.mx/"><span class="url">smartworkplaces.mx</span><b>Fit-out de oficinas llave en mano</b><p>La portada de un cliente: obra, mobiliario y TI con un solo contrato.</p><div class="metricas"><span class="chip">171 apariciones</span><span class="chip">posición 8.8</span></div></a><a class="card pieza" href="https://www.smartworkplaces.mx/fit-out"><span class="url">smartworkplaces.mx/fit-out</span><b>Fit-out</b><p>La página del servicio, para quien ya sabe qué busca.</p><div class="metricas"><span class="chip">94 apariciones</span><span class="chip">posición 6.0</span></div></a><a class="card pieza" href="https://www.gabrielneuman.com/director-de-ia-fraccional/"><span class="url">gabrielneuman.com/director-de-ia-fraccional/</span><b>Director de IA fraccional</b><p>El pilar del mes: todo el cluster le manda tráfico.</p><div class="metricas"><span class="chip">Pilar de diciembre</span></div></a></div><div class="panel galeria" id="p5" role="group" aria-label="Guías"><a class="card pieza" href="https://www.gabrielneuman.com/lo-que-se-mide-se-puede-controlar/"><span class="url">gabrielneuman.com/lo-que-se-mide-se-puede-controlar/</span><b>Lo que no se mide no se controla: quién lo dijo</b><p>Respuesta arriba, fuente citada y 6 KPIs para empezar.</p><div class="metricas"><span class="chip">12,863 apariciones</span><span class="chip">108 clics</span><span class="chip">posición 4.9</span></div></a><a class="card pieza" href="https://www.gabrielneuman.com/como-instalar-claude-code/05-conectar-carpeta/"><span class="url">gabrielneuman.com/como-instalar-claude-code/05-conectar-carpeta/</span><b>Cómo darle acceso a Claude a una carpeta</b><p>Paso a paso, con la pregunta que más llega resuelta arriba.</p><div class="metricas"><span class="chip">8,970 apariciones</span><span class="chip">135 clics</span><span class="chip">posición 4.9</span></div></a><a class="card pieza" href="https://www.smartworkplaces.mx/blog/precio-cableado-estructurado-por-nodo"><span class="url">smartworkplaces.mx/blog/precio-cableado-estructurado-por-nodo</span><b>Precio de cableado estructurado por nodo</b><p>Una guía de precio para un cliente: la que más clics le trae.</p><div class="metricas"><span class="chip">764 apariciones</span><span class="chip">13 clics</span><span class="chip">posición 3.9</span></div></a></div>
+</div>
+</section>
+
+<section class="wrap bloque" id="podcasts" aria-labelledby="podcasts-titulo">
+<h2 class="titulo" id="podcasts-titulo">Nadie quiere un podcast. Quiere lo que trae.</h2>
+<p class="sub">Clientes que llegan a la llamada habiendo escuchado cómo piensas, y puertas abiertas con quien te interesa: el anfitrión y su audiencia son tu cliente. Estos son shows donde ya estuvo Gabriel.</p>
+<div class="card shows">
+<div class="show"><div><b>El Playbook del Empresario</b><span>IPADE · México</span></div><div>“La IA no es ChatGPT: del médico general al especialista”</div><div><b>71 episodios</b><span>4 calificaciones en Apple México</span></div></div>
+<div class="show"><div><b>Negocios de Mentes</b><span>Ecuador</span></div><div>“El futuro del internet en Ecuador, con el CEO de Netlife”</div><div><b>8.55 mil suscriptores</b><span>en YouTube</span></div></div>
+<div class="show"><div><b>Familias en los Negocios</b><span>México</span></div><div>“El legado no se hereda: se construye desde que nacemos”</div><div><b>75 episodios</b><span>1 calificación en Apple México</span></div></div>
+</div>
+<div class="dos" style="margin-top:40px">
+<div class="col"><h3 style="margin:0;font-size:24px">Ves cada show antes de decir que sí</h3>
+<p>A diferencia de una agencia de relaciones públicas, antes de cualquier intro ves el show, de qué habló, cuántos episodios lleva y por qué creemos que te conviene. Y la intro no es un mensaje en frío: la hace Gabriel.</p>
+<p><a href="https://autoridadpro.gabrielneuman.com/show/el-playbook-del-empresario/">Mira la página de El Playbook del Empresario →</a></p></div>
+</div>
+</section>
+
+<section class="wrap bloque" aria-labelledby="vs-titulo">
+<h2 class="titulo" id="vs-titulo">Las herramientas de keywords te dan números. Timón hace el trabajo.</h2>
+<p class="sub">Con una herramienta de keywords tú decides, escribes y publicas. Con Timón tú apruebas.</p>
+<div class="vs">
+<div class="card"><h3>Con una herramienta de keywords</h3><ul>
+<li><span class="n">1</span><span><b>Tú</b> piensas qué escribir y revisas cada búsqueda</span></li>
+<li><span class="n">2</span><span><b>Tú</b> decides qué página arreglar primero</span></li>
+<li><span class="n">3</span><span><b>Tú</b> escribes el texto y lo subes</span></li>
+<li><span class="n">4</span><span><b>Tú</b> te acuerdas de revisar si funcionó</span></li>
+</ul></div>
+<div class="card timon"><h3>Con Timón</h3><ul>
+<li><span class="n">1</span><span><b>Lee tu Search Console</b> y encuentra lo que ya está cerca</span></li>
+<li><span class="n">2</span><span><b>Ordena por negocio:</b> primero lo que trae clientes</span></li>
+<li><span class="n">3</span><span><b>Escribe y publica</b> cuando le das tu sí</span></li>
+<li><span class="n">4</span><span><b>Mide a los 28 días</b> y te dice si funcionó</span></li>
+</ul></div>
+</div>
+</section>
+
+<section class="wrap bloque" id="como-funciona" aria-labelledby="como-titulo">
+<h2 class="titulo" id="como-titulo">Un piloto que trabaja sin que lo cuides</h2>
+<p class="sub">Cada semana, el mismo ciclo. Tú solo apruebas lo que sale.</p>
+<div class="cuatro">
+<div class="card paso"><small>1 · Revisa</small><h3>Lee tus datos reales</h3><p>Search Console, tus visitas y lo que ChatGPT, Gemini y Google responden sobre tu giro.</p></div>
+<div class="card paso"><small>2 · Arregla y escribe</small><h3>Propone cambios y artículos</h3><p>Títulos, preguntas, enlaces y el pilar del mes, con tu voz. Tú apruebas antes de que salga.</p></div>
+<div class="card paso"><small>3 · Distribuye</small><h3>Cada artículo llega a tus redes</h3><p>Se programa en tus redes y en tu newsletter, con las estadísticas en un solo lugar.</p></div>
+<div class="card paso"><small>4 · Mide</small><h3>Te dice si funcionó</h3><p>A los 28 días compara cada página contra los 28 días de antes. Lo que no funcionó, se ajusta.</p></div>
+</div>
+</section>
+
+<section class="wrap bloque" aria-labelledby="audit-titulo">
+<h2 class="titulo" id="audit-titulo">Una auditoría que va más allá de lo técnico</h2>
+<p class="sub">Lee tu Search Console para encontrar lo que te está costando clientes.</p>
+<div class="audit">
+<div class="card"><b>Casi en primera página</b><p>Búsquedas en las posiciones 4 a 20 que con un ajuste suben.</p></div>
+<div class="card"><b>Títulos que nadie elige</b><p>Páginas que salen en Google y casi no reciben clics.</p></div>
+<div class="card"><b>Páginas que se apagan</b><p>Las que perdieron clics contra el mes pasado, antes de que desaparezcan.</p></div>
+<div class="card"><b>Dos páginas, una búsqueda</b><p>Cuando dos de tus páginas pelean el mismo lugar y ninguna gana.</p></div>
+</div>
+</section>
+
+<section class="wrap bloque" aria-labelledby="equipo-titulo">
+<div class="dos">
+<div class="col">
+<h2 class="titulo" id="equipo-titulo" style="margin:0">¿Quién hace lo que una máquina no puede?</h2>
+<p>Tu equipo, con nombre y fecha. Lo que Timón puede hacer solo, lo hace y te pide aprobación. Lo que necesita a una persona se vuelve una tarea: aprobar una redirección, dar un acceso o contar un caso.</p>
+</div>
+<div class="col">
+<div class="persona"><span class="avatar" aria-hidden="true">AN</span><span><b>Aprobar 3 cambios de título</b><span>Ana · Dirección · vence el viernes</span></span></div>
+<div class="persona"><span class="avatar" aria-hidden="true">LU</span><span><b>Dar acceso a Search Console de la tienda</b><span>Luis · Sistemas · 5 minutos</span></span></div>
+<div class="persona"><span class="avatar" aria-hidden="true">SM</span><span><b>Revisar el pilar del mes</b><span>Sofía · Marketing · antes de publicar</span></span></div>
+</div>
+</div>
+</section>
+
+<section class="wrap bloque" aria-labelledby="agente-titulo">
+<div class="dos">
+<div class="col">
+<h2 class="titulo" id="agente-titulo" style="margin:0">¿Quieres algo más? Pregúntale.</h2>
+<p>Usa el asistente que ya tienes. Pega esto con la llave de tu sitio: lee tus datos y te dice el siguiente paso.</p>
+<div class="agentes"><span class="chip">Claude</span><span class="chip">Claude Code</span><span class="chip">Cursor</span><span class="chip">ChatGPT</span></div>
+</div>
+<div class="col"><div class="prompt"><code>Conéctate a Timón (analitica.gnb.mx) con la llave de mi sitio, lee mis datos de Search Console y dime cuál es el siguiente paso de esta semana. Antes de cambiar o publicar algo, pregúntame.</code></div></div>
+</div>
+</section>
+
+<section class="wrap bloque" aria-labelledby="gabriel-titulo">
+<div class="dos">
+<div class="col">
+<h2 class="titulo" id="gabriel-titulo" style="margin:0">Hola, soy Gabriel. Llevo más de 20 años automatizando empresas.</h2>
+</div>
+<div class="col">
+<p>He platicado con 42 dueños y directores de Latinoamérica sobre dónde se atora su empresa. Conduzco el podcast El CEO agéntico. Y de los 24 proyectos que me han pagado, 15 llegaron porque alguien me recomendó, me vio o me escuchó.</p>
+<p>Por eso creo que, con la IA en todos lados, lo que mueve un negocio es que te encuentren y te escuchen hablar.</p>
+<p class="small" style="margin-top:8px">Empresas que ya trabajan con Gabriel</p>
+<div class="marcas"><span class="chip">ImpactaVC</span><span class="chip">Exposure DM</span><span class="chip">Colectivo23</span><span class="chip">LOGA House</span></div>
+</div>
+</div>
+</section>
+
+<section class="wrap bloque" id="preventa" aria-labelledby="preventa-titulo">
+<h2 class="titulo" id="preventa-titulo">4 lugares de preventa</h2>
+<p class="sub">Abre por invitación. Los primeros clientes entran con precio de preventa y ayudan a definir cómo trabaja el servicio.</p>
+<div class="dos" style="align-items:stretch">
+<div class="col"><div class="card plan">
+<p class="kicker">Plan de preventa</p>
+<b style="font-size:24px">Timón</b>
+<p class="small">Solo para los primeros 4 clientes. El precio lo platicas con Gabriel después de tu auditoría.</p>
+<ul>
+<li>Tu sitio en Google: el pilar del mes y las páginas que le mandan tráfico, con tu sí</li>
+<li>Qué responde la IA sobre tu giro y qué te falta para que te cite</li>
+<li>Tu lista de shows donde escuchan tus compradores, con una página por show</li>
+<li>Calendario, estrategia e ideas para cada show; la intro la hace Gabriel</li>
+<li>Cada cambio medido a los 28 días</li>
+</ul>
+<div><a class="btn btn-accent" href="https://autoridadpro.gabrielneuman.com/auditoria/">Aparta tu lugar: haz tu auditoría</a></div>
+</div></div>
+<div class="col">
+<div class="card paso"><small>1</small><h3>Haces la auditoría</h3><p>12 preguntas, un minuto. Así vemos si te sirve antes de hablar de dinero.</p></div>
+<div class="card paso"><small>2</small><h3>Platicas con Gabriel</h3><p>Revisan tu lista de ejemplo. Si cabe, te manda la liga para apartar tu lugar de preventa.</p></div>
+<div class="card paso"><small>3</small><h3>Arrancamos</h3><p>Conectamos tu Search Console y armamos tu primera lista de shows, con su página y su estrategia, antes de cualquier intro.</p></div>
+</div>
+</div>
+</section>
+
+<section class="wrap bloque" id="gratis" aria-labelledby="gratis-titulo">
+<div class="dos">
+<div class="col">
+<small style="color:var(--accent);font-weight:600">Gratis, sin cuenta</small>
+<h2 class="titulo" id="gratis-titulo" style="margin:0">¿Cómo te ven Google y la IA hoy?</h2>
+<p>Escribe tu dominio y recibe lo que Google y ChatGPT saben de tu negocio, quién te gana y por dónde empezar.</p>
+<div><a class="btn btn-accent" href="https://www.gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/">Revisar mi sitio</a></div>
+</div>
+</div>
+</section>
+
+<section class="narrow bloque" id="preguntas" aria-labelledby="preguntas-titulo">
+<h2 class="titulo" id="preguntas-titulo" style="font-size:32px">Preguntas</h2>
+<details><summary>¿Publica algo sin que yo lo vea?</summary><p>No. Cada cambio y cada artículo esperan tu aprobación.</p></details>
+<details><summary>¿Qué tipo de páginas hace?</summary><p>Herramientas gratis, listas, directorios por servicio y ciudad, páginas de venta y guías. Cada mes un artículo pilar, y las demás piezas le mandan tráfico.</p></details>
+<details><summary>¿Cuánto tarda en verse?</summary><p>Cada cambio se mide a los 28 días. No prometemos tráfico: te enseñamos lo que pasó.</p></details>
+<details><summary>¿Qué necesito para empezar?</summary><p>Acceso a la Search Console de tu sitio. Te conectamos en 24 horas y la primera semana ya tienes tu siguiente paso.</p></details>
+<details><summary>Ya fui a podcasts y no pasó nada. ¿Por qué ahora sí?</summary><p>Porque cada show se elige por quién lo escucha, no por cuántos lo escuchan, y llegas con temas preparados para esa audiencia.</p></details>
+<details><summary>¿Me garantizan que me inviten?</summary><p>No. Nadie puede prometer que el anfitrión diga que sí. Lo que sí: ves cada show antes y la intro la hace Gabriel.</p></details>
+<details><summary>¿Qué incluye y qué no?</summary><p>Tu sitio en Google, lo que dice la IA de ti, y los podcasts y eventos donde escuchan tus compradores. Producir tu propio podcast no entra; eso se cotiza aparte.</p></details>
+<details><summary>¿Cuánto cuesta?</summary><p>El precio de preventa lo platicas con Gabriel después de tu auditoría. Se paga después de la llamada, nunca en la auditoría.</p></details>
+</section>
+
+<section class="cierre" aria-labelledby="cierre-titulo">
+<div class="wrap">
+<h2 class="titulo" id="cierre-titulo" style="margin:0;max-width:820px">Que te encuentren y te escuchen antes de que te llamen.</h2>
+<a class="btn btn-accent" href="https://autoridadpro.gabrielneuman.com/auditoria/">Haz tu auditoría de autoridad</a>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<span>Timón, de GNB Analytics · <a href="https://www.gabrielneuman.com/aviso-de-privacidad/">Aviso de privacidad</a></span>
+<span><a href="https://autoridadpro.gabrielneuman.com/auditoria/?rol=anfitrion">¿Tienes un podcast? Recibe invitados</a> · <a href="/guias/">Guías de Search Console</a> · ¿Ya tienes cuenta? <a href="/entrar/">Entrar</a></span>
+</div>
+</footer>
+</body>
+</html>

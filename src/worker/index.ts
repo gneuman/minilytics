@@ -1,3 +1,4 @@
+import { HTTPException } from 'hono/http-exception';
 import { Hono, type Context, type Next } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -13,7 +14,9 @@ import { limpiarIntentos, registrarIntento } from './lib/login-limite';
 import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, realtime, visitorProfile, visitors, type FunnelStep } from './stats';
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
-import { collectBot, botStats } from './bots';
+import { collectBot, botStats, MAX_BODY as BOTS_MAX_BODY } from './bots';
+import { newShareToken, shareRoutes } from './share';
+import { apiInterna, mcpOther, mcpPost } from './mcp';
 import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
@@ -29,6 +32,8 @@ import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAnt
 import { resolveRange } from './lib/time';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
 import { catalogo, correr } from './flujos';
+import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
+import { guardarDesdeCuerpo, listaRedirects, borrarRedirect, seoBorrarRedirect, seoGuardarRedirects, seoRedirects } from './redirects';
 import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
 import { TABLAS_DEL_SITIO } from './borrar-sitio';
 
@@ -87,6 +92,11 @@ app.get('/api/v1/read/breakdown', async (c) => {
   }
 });
 app.get('/api/v1/read/ai', handleAiApi);
+
+// MCP de solo lectura para asistentes de IA (ver mcp.ts): un sitio por llave, como /api/v1/read.
+app.use('/mcp', keyOAgente);
+app.post('/mcp', (c) => mcpPost(c, apiInterna(c, (req) => app.fetch(req, c.env, c.executionCtx))));
+app.on(['GET', 'DELETE'], '/mcp', mcpOther);
 // SEO: the single source for agents (Simón, Grok, n8n, the prospect file). See docs/API.md.
 app.use('/api/v1/seo/*', keyOAgente);
 app.get('/api/v1/seo/resumen', seoResumen);
@@ -192,6 +202,14 @@ app.post('/api/v1/seo/cambios', seoNuevoCambio);
 app.get('/api/v1/seo/comparar', seoComparar);
 app.get('/api/v1/seo/indexacion', seoIndexacion);
 app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
+// Timón (INT-2310): el siguiente paso del sitio y su contexto del negocio. See src/worker/siguiente.ts.
+app.get('/api/v1/seo/siguiente', seoSiguiente);
+app.get('/api/v1/seo/contexto', seoContexto);
+app.put('/api/v1/seo/contexto', seoGuardarContexto);
+// 301s: the old URL adds up inside the new one (pages, resumen, oportunidades). See src/worker/redirects.ts.
+app.get('/api/v1/seo/redirects', seoRedirects);
+app.post('/api/v1/seo/redirects', seoGuardarRedirects);
+app.delete('/api/v1/seo/redirects', seoBorrarRedirect);
 // Guardián de 404 (GRO-1099): n8n barre una vez al día y solo avisa lo que cruza el umbral. See src/worker/guardian404.ts.
 app.use('/api/v1/guardian404/*', keyOAgente);
 app.get('/api/v1/guardian404/lista', g404Lista);
@@ -244,9 +262,12 @@ app.get('/api/v1/read/visitors', async (c) => c.json(await visitors(makeCtx(c)))
 app.get('/api/v1/read/visitors/:vid', async (c) =>
   c.json(await visitorProfile(c.env.DB, c.get('site'), c.req.param('vid'))),
 );
-app.post('/api/v1/bots', bodyLimit({ maxSize: 4096, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
+app.post('/api/v1/bots', bodyLimit({ maxSize: BOTS_MAX_BODY, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
 
 // The referrer's own page (/r/<token>): their link and their results. Public by its token.
+// Paneles públicos de solo lectura, sin login (ver share.ts).
+app.route('/api/share', shareRoutes);
+
 app.get('/api/public/referidor/:token', async (c) => {
   const r = await paginaReferidor(c.env.DB, c.req.param('token'));
   return r ? c.json(r) : c.json({ error: 'not found' }, 404);
@@ -380,6 +401,7 @@ const publicSite = (s: Site, who?: Who) => ({
   ...s,
   // A client never sees the site's API key or webhook secrets.
   api_key: who?.role === 'client' ? '' : s.api_key,
+  share_token: who?.role === 'client' ? null : (s.share_token ?? null),
   dodo_webhook_secret: s.dodo_webhook_secret ? '••••••••' : null,
   stripe_webhook_secret: s.stripe_webhook_secret ? '••••••••' : null,
 });
@@ -673,6 +695,15 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
   return c.json({ api_key: key });
 });
 
+// Enciende o apaga el enlace público del panel. Apagar olvida el token: un enlace compartido antes deja de servir.
+app.post('/api/sites/:id/share', requireAdmin, async (c) => {
+  const b = await c.req.json<{ enabled?: boolean }>().catch(() => ({}) as { enabled?: boolean });
+  const site = c.get('site');
+  const token = b.enabled ? (site.share_token ?? newShareToken()) : null;
+  await c.env.DB.prepare('UPDATE sites SET share_token = ? WHERE id = ?').bind(token, site.id).run();
+  return c.json({ share_token: token });
+});
+
 // Solo el admin borra un sitio: un cliente no puede tirar sus datos por error.
 app.delete('/api/sites/:id', requireAdmin, async (c) => {
   const id = c.get('site').id;
@@ -756,7 +787,20 @@ app.get('/api/sites/:id/seo', async (c) => {
 app.get('/api/sites/:id/seo/top', async (c) => {
   const site = c.get('site');
   const dim = c.req.query('dim') === 'page' ? 'page' : 'query';
-  return c.json(await gscTop(c.env, site, resolveRange(c.req.query(), site.timezone, site.created_at), dim));
+  return c.json(await gscTop(c.env, site, resolveRange(c.req.query(), site.timezone, site.created_at), dim, { agrupar: c.req.query('agrupar') !== '0' }));
+});
+
+app.get('/api/sites/:id/seo/redirects', async (c) => c.json(await listaRedirects(c.env.DB, c.get('site').id)));
+app.post('/api/sites/:id/seo/redirects', requireAdmin, async (c) => {
+  try {
+    return c.json(await guardarDesdeCuerpo(c.env, c.get('site'), await c.req.json().catch(() => ({})), 'Gabriel'), 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.delete('/api/sites/:id/seo/redirects', requireAdmin, async (c) => {
+  const site = c.get('site');
+  return (await borrarRedirect(c.env.DB, site.id, c.req.query('desde') ?? '', site.domain)) ? c.json({ ok: true }) : c.json({ error: 'No existe ese redirect' }, 404);
 });
 
 app.get('/api/sites/:id/seo/posiciones', async (c) => c.json({ ...(await posiciones(c.env, c.get('site'))), gasto: await gastoDelMes(c.env) }));
@@ -890,8 +934,32 @@ app.get('/api/sites/:id/funnels/:fid/stats', async (c) => {
 
 app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 
+// La home: el dashboard si ya entraste; si no, la página pública de Timón (public/inicio/).
+// El login vive en /entrar/ (cualquier ruta del dashboard sin sesión muestra el login).
+app.get('/', async (c) => {
+  const res = (await whoIsLoggedIn(c))
+    ? await c.env.ASSETS.fetch(c.req.raw)
+    : await c.env.ASSETS.fetch(new Request(new URL('/inicio/', c.req.url), { headers: c.req.raw.headers }));
+  const out = new Response(res.body, res);
+  out.headers.set('Cache-Control', 'private, no-cache');
+  out.headers.set('Vary', 'Cookie');
+  return out;
+});
+
 // Everything else is the dashboard (static files).
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+
+// Los errores inesperados responden en JSON para que el panel diga qué pasó. El común en el plan gratis es el
+// límite diario de lecturas de D1: toda consulta falla hasta que se reinicia a las 00:00 UTC (18:00 en CDMX).
+// Idea portada de surendrapandar/minilytics (MIT), commit 47de5fb.
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  console.error(err);
+  if (/daily row (read|write) limit/i.test(err.message)) {
+    return c.json({ error: 'La base de datos llegó al límite diario gratis de Cloudflare. Se reinicia a las 00:00 UTC (18:00 en CDMX) o con el plan Workers Paid.' }, 503);
+  }
+  return c.json({ error: 'Algo salió mal. Intenta de nuevo en un momento.' }, 500);
+});
 
 export default {
   fetch: app.fetch,

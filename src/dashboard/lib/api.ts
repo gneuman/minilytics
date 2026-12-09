@@ -36,6 +36,8 @@ export interface Site {
   seo_activo?: number | boolean;
   /** Client who owns the site (sees it read-only); null = yours. */
   client_id?: string | null;
+  /** Token del panel público de solo lectura (/share/<token>); null = no se comparte. */
+  share_token?: string | null;
   created_at: number;
   visitors24h?: number;
   online?: number;
@@ -214,6 +216,20 @@ export interface SeoTopRow {
   prevClicks: number;
   prevImpressions: number;
   prevPosition: number | null;
+  /** Old URLs that 301 to this page (pages only): what each one added and since when. */
+  hijos?: { key: string; dia: string | null; via: string[]; clicks: number; impressions: number; position: number; prevClicks: number; prevImpressions: number }[];
+  /** This URL alone, without its old URLs. */
+  propia?: { clicks: number; impressions: number; prevClicks: number; prevImpressions: number };
+}
+
+export interface SeoRedirect {
+  desde: string;
+  hacia: string;
+  dia: string;
+  fuente: string | null;
+  quien: string | null;
+  destino: string;
+  cadena: string[] | null;
 }
 
 export interface Pieza {

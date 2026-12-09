@@ -2,6 +2,8 @@ import { navigate } from '../App';
 import { api, type Site } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import { useEsAdmin } from '../lib/yo';
+import { formatLocale } from '../lib/format';
+import { useT, type TFn } from '../lib/i18n';
 
 type Tipo = 'linea_base' | 'plan' | 'medicion' | 'semanal' | 'plan_mes' | 'calendario' | 'salud' | 'competencia';
 interface Fila {
@@ -34,7 +36,6 @@ interface Art {
   tiene_contenido?: boolean;
 }
 
-const NOMBRE: Record<Tipo, string> = { linea_base: 'Línea base', plan: 'Plan SEO', medicion: 'Medición', semanal: 'Semanal', plan_mes: 'Plan del mes', calendario: 'Calendario', salud: 'Salud del sitio', competencia: 'Competencia' };
 const COLOR: Record<Tipo, string> = {
   linea_base: 'bg-stone-100 text-stone-700',
   plan: 'bg-emerald-50 text-emerald-700',
@@ -45,8 +46,9 @@ const COLOR: Record<Tipo, string> = {
   salud: 'bg-rose-50 text-rose-700',
   competencia: 'bg-indigo-50 text-indigo-700',
 };
-const fecha = (f: string) => new Date(f + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
-const n = (v: unknown) => (typeof v === 'number' ? v.toLocaleString('es-MX') : String(v ?? ''));
+// Dates and numbers follow the viewer's language (the I18nProvider keeps formatLocale in sync).
+const fecha = (f: string) => new Date(f + 'T12:00:00').toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+const n = (v: unknown) => (typeof v === 'number' ? v.toLocaleString(formatLocale()) : String(v ?? ''));
 
 /**
  * SEO → Reportes: the baseline, the plan and each measurement of a site, each with its date, so the
@@ -59,6 +61,7 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
   const { data: lista } = useApi<Fila[]>(`/api/sites/${siteId}/seo/reportes`);
   const { data: rep, error } = useApi<Reporte>(reporteId ? `/api/sites/${siteId}/seo/reportes/${reporteId}` : null);
   const esAdmin = useEsAdmin();
+  const t = useT();
   const { data: estados, setData: setEstados } = useApi<Art[]>(
     reporteId && rep?.tipo === 'plan' ? `/api/sites/${siteId}/seo/reportes/${reporteId}/articulos` : null,
   );
@@ -75,7 +78,7 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
   }
 
   async function borrar() {
-    if (!rep || !window.confirm(`¿Borrar «${rep.titulo}»? No se puede deshacer.`)) return;
+    if (!rep || !window.confirm(t('rep.confirmDelete', { titulo: rep.titulo }))) return;
     await api(`/api/sites/${siteId}/seo/reportes/${rep.id}`, { method: 'DELETE' });
     navigate(`/site/${siteId}/seo/reportes`);
   }
@@ -84,31 +87,31 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:py-12">
       {reporteId && (
         <button className="btn" onClick={() => navigate(`/site/${siteId}/seo/reportes`)}>
-          ← Reportes
+          ← {t('rep.backReports')}
         </button>
       )}
 
       {!reporteId && (
         <>
           <div>
-            <h1 className="text-2xl font-semibold">Reportes{site ? <span className="font-normal text-stone-400"> · {site.name}</span> : null}</h1>
+            <h1 className="text-2xl font-semibold">{t('rep.title')}{site ? <span className="font-normal text-stone-400"> · {site.name}</span> : null}</h1>
             <p className="mt-1 text-sm text-stone-500">
-              El reporte de cada semana, el plan y el calendario de cada mes (los arman los Flujos), y la estrategia SEO: línea base, plan de artículos y mediciones.
+              {t('rep.intro')}
             </p>
           </div>
           <div className="card divide-y divide-stone-100">
             {lista?.map((r) => (
               <button key={r.id} className="flex w-full items-center gap-3 px-5 py-4 text-left hover:bg-stone-50" onClick={() => navigate(`/site/${siteId}/seo/reportes/${r.id}`)}>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COLOR[r.tipo]}`}>{NOMBRE[r.tipo]}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COLOR[r.tipo]}`}>{t(`rep.type.${r.tipo}`)}</span>
                 <span className="min-w-0 flex-1 truncate font-medium">{r.titulo}</span>
                 <span className="shrink-0 text-sm tabular-nums text-stone-500">{fecha(r.fecha)}</span>
               </button>
             ))}
             {lista && !lista.length && (
               <div className="space-y-3 p-8 text-center text-sm text-stone-500">
-                <p>Todavía no hay reportes. El más rápido es el reporte semanal: sale de tus propios números y no cuesta nada.</p>
+                <p>{t('rep.empty')}</p>
                 <button className="btn-dark" onClick={() => navigate(`/site/${siteId}/flujos`)}>
-                  Ir a Flujos
+                  {t('rep.goFlows')}
                 </button>
               </div>
             )}
@@ -122,22 +125,22 @@ export function ReportesSeo({ siteId, reporteId }: { siteId: string; reporteId?:
         <article className="space-y-8">
           <header className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-sm text-stone-500">
-              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COLOR[rep.tipo]}`}>{NOMBRE[rep.tipo]}</span>
-              <span>Datos al {fecha(rep.fecha)}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COLOR[rep.tipo]}`}>{t(`rep.type.${rep.tipo}`)}</span>
+              <span>{t('rep.dataAsOf', { fecha: fecha(rep.fecha) })}</span>
             </div>
             <h1 className="text-2xl font-semibold sm:text-3xl" style={{ textWrap: 'balance' }}>
               {rep.titulo}
             </h1>
             {rep.resumen && <p className="max-w-2xl text-[15px] leading-relaxed text-stone-600">{rep.resumen}</p>}
           </header>
-          {rep.tipo === 'plan' && estados && <ResumenArticulos estados={estados} />}
+          {rep.tipo === 'plan' && !!estados?.length && <ResumenArticulos estados={estados} t={t} />}
           {rep.bloques.map((b, i) => (
-            <BloqueVista key={i} b={b} estados={estados} esAdmin={esAdmin} marcar={marcar} />
+            <BloqueVista key={i} b={b} estados={estados} esAdmin={esAdmin} marcar={marcar} t={t} />
           ))}
-          {rep.fuentes && <footer className="border-t border-stone-100 pt-4 text-xs text-stone-500">Fuentes: {rep.fuentes}</footer>}
+          {rep.fuentes && <footer className="border-t border-stone-100 pt-4 text-xs text-stone-500">{t('rep.sources')} {rep.fuentes}</footer>}
           {esAdmin && (
             <button className="text-xs text-red-600 underline" onClick={borrar}>
-              Borrar este reporte
+              {t('rep.delete')}
             </button>
           )}
         </article>
@@ -159,7 +162,7 @@ const Pie = ({ b }: { b: Bloque }) => (b.pie ? <p className="text-xs text-stone-
 
 const TONO: Record<string, string> = { bien: 'text-emerald-700', mal: 'text-amber-700', nota: 'text-stone-500', alerta: 'text-amber-700' };
 
-function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art[] | null; esAdmin?: boolean; marcar?: (n: number, c: Record<string, unknown>) => void }) {
+function BloqueVista({ b, estados, esAdmin, marcar, t }: { b: Bloque; estados?: Art[] | null; esAdmin?: boolean; marcar?: (n: number, c: Record<string, unknown>) => void; t: TFn }) {
   switch (b.tipo) {
     case 'texto':
       return (
@@ -250,7 +253,7 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
                   <div className="font-medium">{it.titulo}</div>
                   {it.texto && <p className="mt-0.5 text-sm text-stone-600">{it.texto}</p>}
                 </div>
-                {it.estado && <Estado e={it.estado} />}
+                {it.estado && <Estado e={it.estado} t={t} />}
               </li>
             ))}
           </ol>
@@ -265,27 +268,27 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
               <div key={i} className="card space-y-2 p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-semibold">{it.nombre}</div>
-                  {it.estado && <Estado e={it.estado} />}
+                  {it.estado && <Estado e={it.estado} t={t} />}
                 </div>
                 {it.problema && <p className="text-sm text-stone-600">{it.problema}</p>}
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                   {it.busqueda && (
                     <>
-                      <dt className="text-stone-500">Búsqueda</dt>
+                      <dt className="text-stone-500">{t('rep.search')}</dt>
                       <dd>
-                        «{it.busqueda}»{it.volumen != null && <span className="text-stone-500"> · {n(it.volumen)} al mes</span>}
+                        «{it.busqueda}»{it.volumen != null && <span className="text-stone-500"> · {t('rep.perMonth', { n: n(it.volumen) })}</span>}
                       </dd>
                     </>
                   )}
                   {it.url && (
                     <>
-                      <dt className="text-stone-500">Página</dt>
+                      <dt className="text-stone-500">{t('rep.page')}</dt>
                       <dd className="truncate font-mono text-xs leading-5">{it.url}</dd>
                     </>
                   )}
                   {it.captura && (
                     <>
-                      <dt className="text-stone-500">Captura</dt>
+                      <dt className="text-stone-500">{t('rep.capture')}</dt>
                       <dd>{it.captura}</dd>
                     </>
                   )}
@@ -299,7 +302,7 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
     case 'articulos': {
       const conClics = b.items.some((it: any) => it.clicsMax != null || it.clicsEsperados != null);
       const suma = (k: string) => b.items.reduce((t: number, it: any) => t + (typeof it[k] === 'number' ? it[k] : 0), 0);
-      const pct = (x: unknown) => (typeof x === 'number' ? ` (${(x * 100).toLocaleString('es-MX', { maximumFractionDigits: 2 })}%)` : '');
+      const pct = (x: unknown) => (typeof x === 'number' ? ` (${(x * 100).toLocaleString(formatLocale(), { maximumFractionDigits: 2 })}%)` : '');
       return (
         <section className="space-y-3">
           <Encabezado b={b} />
@@ -308,15 +311,15 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
               <thead>
                 <tr className="border-b border-stone-100 text-left text-xs uppercase tracking-wide text-stone-500">
                   <th className="px-3 py-2.5 font-medium">#</th>
-                  {estados && <th className="px-3 py-2.5 font-medium">Estado</th>}
-                  <th className="px-3 py-2.5 font-medium">Artículo</th>
-                  <th className="px-3 py-2.5 font-medium">Ángulo</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Búsquedas al mes</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Dificultad</th>
-                  {conClics && <th className="px-3 py-2.5 text-right font-medium">Clics al mes si queda top 3{pct(b.ctrMax)}</th>}
-                  {conClics && <th className="px-3 py-2.5 text-right font-medium">Clics al mes con tu CTR{pct(b.ctrEsperado)}</th>}
-                  <th className="px-3 py-2.5 font-medium">Lleva a</th>
-                  <th className="px-3 py-2.5 font-medium">Cuándo</th>
+                  {estados && <th className="px-3 py-2.5 font-medium">{t('rep.col.status')}</th>}
+                  <th className="px-3 py-2.5 font-medium">{t('rep.col.article')}</th>
+                  <th className="px-3 py-2.5 font-medium">{t('rep.col.angle')}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t('rep.col.searches')}</th>
+                  <th className="px-3 py-2.5 text-right font-medium">{t('rep.col.difficulty')}</th>
+                  {conClics && <th className="px-3 py-2.5 text-right font-medium">{t('rep.col.clicksTop3')}{pct(b.ctrMax)}</th>}
+                  {conClics && <th className="px-3 py-2.5 text-right font-medium">{t('rep.col.clicksCtr')}{pct(b.ctrEsperado)}</th>}
+                  <th className="px-3 py-2.5 font-medium">{t('rep.col.leadsTo')}</th>
+                  <th className="px-3 py-2.5 font-medium">{t('rep.col.when')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -325,7 +328,7 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
                     <td className="px-3 py-2.5 tabular-nums text-stone-400">{it.n}</td>
                     {estados && (
                       <td className="px-3 py-2.5">
-                        <EstadoArticulo a={estados.find((x) => x.n === it.n)} esAdmin={!!esAdmin} marcar={marcar} />
+                        <EstadoArticulo a={estados.find((x) => x.n === it.n)} esAdmin={!!esAdmin} marcar={marcar} t={t} />
                       </td>
                     )}
                     <td className="min-w-[16rem] px-3 py-2.5">
@@ -335,7 +338,7 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
                       </div>
                       {it.busqueda && (
                         <div className="text-xs text-stone-500">
-                          «{it.busqueda}»{it.iaArriba && ' · Google responde con IA arriba'}
+                          «{it.busqueda}»{it.iaArriba && ` · ${t('rep.aiOnTop')}`}
                         </div>
                       )}
                     </td>
@@ -353,7 +356,7 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
                 <tfoot>
                   <tr className="border-t border-stone-200 font-semibold">
                     <td className="px-3 py-2.5" colSpan={estados ? 4 : 3}>
-                      Si se hacen los {b.items.length}
+                      {t('rep.ifAll', { n: b.items.length })}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{n(suma('volumen'))}</td>
                     <td />
@@ -373,7 +376,7 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
       return (
         <section className="space-y-2 rounded-xl bg-emerald-50/70 p-5">
           <div className="text-xs font-medium uppercase tracking-wide text-emerald-800">
-            Objetivo SMART · {b.estado === 'aprobado' ? 'aprobado' : 'borrador por aprobar'}
+            {t('rep.goal')} · {b.estado === 'aprobado' ? t('rep.goal.approved') : t('rep.goal.draft')}
           </div>
           {b.titulo && <h2 className="text-lg font-semibold">{b.titulo}</h2>}
           <ul className="list-disc space-y-1 pl-5 text-sm text-stone-700">
@@ -388,30 +391,33 @@ function BloqueVista({ b, estados, esAdmin, marcar }: { b: Bloque; estados?: Art
   }
 }
 
-function Estado({ e }: { e: string }) {
-  const m: Record<string, [string, string]> = {
-    hecho: ['Hecho', 'bg-emerald-50 text-emerald-700'],
-    espera: ['Espera tu sí', 'bg-amber-50 text-amber-700'],
-    despues: ['Después', 'bg-stone-100 text-stone-600'],
-    existe: ['Ya existe', 'bg-stone-100 text-stone-600'],
-    mejorar: ['Mejorar', 'bg-amber-50 text-amber-700'],
-    nueva: ['Nueva', 'bg-emerald-50 text-emerald-700'],
-  };
-  const [t, c] = m[e] ?? [e, 'bg-stone-100 text-stone-600'];
-  return <span className={`h-fit shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{t}</span>;
+const ESTADO_COLOR: Record<string, string> = {
+  hecho: 'bg-emerald-50 text-emerald-700',
+  espera: 'bg-amber-50 text-amber-700',
+  despues: 'bg-stone-100 text-stone-600',
+  existe: 'bg-stone-100 text-stone-600',
+  mejorar: 'bg-amber-50 text-amber-700',
+  nueva: 'bg-emerald-50 text-emerald-700',
+};
+
+function Estado({ e, t }: { e: string; t: TFn }) {
+  const c = ESTADO_COLOR[e] ?? 'bg-stone-100 text-stone-600';
+  const texto = ESTADO_COLOR[e] ? t(`rep.state.${e}`) : e;
+  return <span className={`h-fit shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{texto}</span>;
 }
 
-const ESTADO_ART: Record<EstadoArt, [string, string]> = {
-  por_escribir: ['Por escribir', 'bg-stone-100 text-stone-600'],
-  borrador: ['Por aprobar', 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'],
-  cambios: ['Cambios pedidos', 'bg-orange-50 text-orange-700'],
-  aprobado: ['Aprobado', 'bg-sky-50 text-sky-700'],
-  publicado: ['Publicado', 'bg-emerald-50 text-emerald-700'],
-  descartado: ['Descartado', 'bg-stone-100 text-stone-400 line-through'],
+/** Color of each article state; its name is the i18n key rep.art.<state>. */
+const ESTADO_ART: Record<EstadoArt, string> = {
+  por_escribir: 'bg-stone-100 text-stone-600',
+  borrador: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
+  cambios: 'bg-orange-50 text-orange-700',
+  aprobado: 'bg-sky-50 text-sky-700',
+  publicado: 'bg-emerald-50 text-emerald-700',
+  descartado: 'bg-stone-100 text-stone-400 line-through',
 };
 
 /** How the plan is going, on top of the report: what waits for Gabriel first. */
-function ResumenArticulos({ estados }: { estados: Art[] }) {
+function ResumenArticulos({ estados, t }: { estados: Art[]; t: TFn }) {
   const cuenta = (e: EstadoArt) => estados.filter((a) => a.estado === e).length;
   const porAprobar = estados.filter((a) => a.estado === 'borrador' || a.estado === 'cambios');
   return (
@@ -419,7 +425,7 @@ function ResumenArticulos({ estados }: { estados: Art[] }) {
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {(['borrador', 'cambios', 'aprobado', 'publicado', 'por_escribir'] as EstadoArt[]).map((e) => (
           <div key={e}>
-            <span className="text-2xl font-semibold tabular-nums">{cuenta(e)}</span> <span className="text-stone-500">{ESTADO_ART[e][0].toLowerCase()}</span>
+            <span className="text-2xl font-semibold tabular-nums">{cuenta(e)}</span> <span className="text-stone-500">{t(`rep.art.${e}`).toLowerCase()}</span>
           </div>
         ))}
       </div>
@@ -430,13 +436,13 @@ function ResumenArticulos({ estados }: { estados: Art[] }) {
               <span className="font-medium">#{a.n} {a.titulo}</span>
               {' · '}
               <LigaBorrador a={a} className="text-[#c2603f] underline">
-                leer el borrador
+                {t('rep.readTheDraft')}
               </LigaBorrador>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-stone-500">Nada espera tu sí. El agente deja aquí cada artículo como «por aprobar», con la liga para leerlo, y solo publica lo que apruebas.</p>
+        <p className="text-sm text-stone-500">{t('rep.nothingWaiting')}</p>
       )}
     </section>
   );
@@ -461,46 +467,46 @@ function LigaBorrador({ a, children, className }: { a: Art; children: React.Reac
   return null;
 }
 
-function EstadoArticulo({ a, esAdmin, marcar }: { a?: Art; esAdmin: boolean; marcar?: (n: number, c: Record<string, unknown>) => void }) {
+function EstadoArticulo({ a, esAdmin, marcar, t }: { a?: Art; esAdmin: boolean; marcar?: (n: number, c: Record<string, unknown>) => void; t: TFn }) {
   if (!a) return null;
-  const [t, c] = ESTADO_ART[a.estado];
+  const c = ESTADO_ART[a.estado];
   const publicar = () => {
-    const url = window.prompt('¿En qué URL quedó publicado?', a.url ?? 'https://');
+    const url = window.prompt(t('rep.whichUrl'), a.url ?? 'https://');
     if (url) marcar?.(a.n, { estado: 'publicado', url });
   };
   return (
     <div className="flex min-w-[8.5rem] flex-col items-start gap-1">
-      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{t}</span>
+      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{t(`rep.art.${a.estado}`)}</span>
       {a.estado !== 'publicado' && (
         <LigaBorrador a={a} className="text-xs text-[#c2603f] underline">
-          Leer borrador
+          {t('rep.readDraft')}
         </LigaBorrador>
       )}
       {a.url && a.estado === 'publicado' && (
         <a className="text-xs text-emerald-700 underline" href={a.url} target="_blank" rel="noreferrer">
-          Ver publicado
+          {t('rep.viewPublished')}
         </a>
       )}
       {esAdmin && marcar && (
         <div className="flex flex-wrap gap-x-2 text-xs">
           {a.estado === 'borrador' && (
             <button className="font-medium text-emerald-700 hover:underline" onClick={() => marcar(a.n, { estado: 'aprobado' })}>
-              Aprobar
+              {t('rep.approve')}
             </button>
           )}
           {a.estado !== 'publicado' && a.estado !== 'descartado' && (
             <button className="text-stone-500 hover:underline" onClick={() => marcar(a.n, { estado: 'descartado' })}>
-              Descartar
+              {t('rep.discard')}
             </button>
           )}
           {a.estado !== 'publicado' && a.estado !== 'descartado' && (
             <button className="text-stone-500 hover:underline" onClick={publicar}>
-              Ya lo subí
+              {t('rep.uploaded')}
             </button>
           )}
           {(a.estado === 'descartado' || a.estado === 'aprobado') && (
             <button className="text-stone-500 hover:underline" onClick={() => marcar(a.n, { estado: a.doc_url || a.tiene_contenido ? 'borrador' : 'por_escribir' })}>
-              Regresar
+              {t('rep.undo')}
             </button>
           )}
         </div>

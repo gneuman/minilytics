@@ -31,26 +31,26 @@ export function MenuSuperior({ path }: { path: string }) {
   const esperan = pendientes?.filter((p) => p.estado === 'borrador').length ?? 0;
 
   const generales = [
-    { a: '/', texto: 'Sitios', activo: path === '/' },
+    { a: '/', texto: t('nav.sites'), activo: path === '/' },
     ...(esAdmin
       ? [
-          { a: '/agentes', texto: 'Agentes', activo: path.startsWith('/agentes') },
-          { a: '/clientes', texto: 'Clientes', activo: path.startsWith('/clientes') },
+          { a: '/agentes', texto: t('nav.agents'), activo: path.startsWith('/agentes') },
+          { a: '/clientes', texto: t('nav.clients'), activo: path.startsWith('/clientes') },
         ]
       : []),
   ];
   const delSitio = siteId
     ? [
-        { a: `/site/${siteId}`, texto: 'Resumen', activo: resto === '' || resto === '/' },
-        { a: `/site/${siteId}/flujos`, texto: 'Flujos', activo: resto.startsWith('/flujos') },
-        { a: `/site/${siteId}/seo/reportes`, texto: 'Reportes', activo: resto.startsWith('/seo/reportes') },
-        { a: `/site/${siteId}/ia`, texto: 'Visibilidad en IA', activo: resto.startsWith('/ia') },
-        { a: `/site/${siteId}/404`, texto: 'Páginas 404', activo: resto.startsWith('/404') },
+        { a: `/site/${siteId}`, texto: t('nav.overview'), activo: resto === '' || resto === '/' },
+        { a: `/site/${siteId}/flujos`, texto: t('nav.flows'), activo: resto.startsWith('/flujos') },
+        { a: `/site/${siteId}/seo/reportes`, texto: t('nav.reports'), activo: resto.startsWith('/seo/reportes') },
+        { a: `/site/${siteId}/ia`, texto: t('nav.aiVisibility'), activo: resto.startsWith('/ia') },
+        { a: `/site/${siteId}/404`, texto: t('nav.404'), activo: resto.startsWith('/404') },
         ...(esAdmin
           ? [
-              { a: `/site/${siteId}/por-aprobar`, texto: 'Por aprobar', activo: resto.startsWith('/por-aprobar'), cuenta: esperan },
-              { a: `/site/${siteId}/atribuir`, texto: 'Atribución', activo: resto.startsWith('/atribuir') },
-              { a: `/site/${siteId}/settings`, texto: 'Ajustes', activo: resto.startsWith('/settings') },
+              { a: `/site/${siteId}/por-aprobar`, texto: t('nav.toApprove'), activo: resto.startsWith('/por-aprobar'), cuenta: esperan },
+              { a: `/site/${siteId}/atribuir`, texto: t('nav.attribution'), activo: resto.startsWith('/atribuir') },
+              { a: `/site/${siteId}/settings`, texto: t('nav.settings'), activo: resto.startsWith('/settings') },
             ]
           : []),
       ]
@@ -97,7 +97,7 @@ export function MenuSuperior({ path }: { path: string }) {
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
-                  {s.client_id ? ' · cliente' : ''}
+                  {s.client_id ? ` · ${t('nav.client')}` : ''}
                 </option>
               ))}
             </select>
