@@ -200,8 +200,8 @@ writes. Nothing that spends credits is exposed.
 **Prompts.** The Timón skill, in four parts that never mix, its routines and its EEAT checklist: `timon` (the entry
 point: reads `seo_next` and routes each job), `timon_tecnico` (Google can read the page), `timon_desarrollo` (the
 site is ordered so each page wins its search), `timon_creacion` (every new page goes through the course's 8 steps,
-with EEAT), `timon_autoridad` (the team's knowledge into proof, content and outside mentions), `timon_rutinas`
-(daily, weekly, monthly) and `timon_eeat`. Each
+with EEAT), `timon_autoridad` (the team's knowledge into proof, content and outside mentions), `timon_marca` (brand kit and
+DESIGN.md once per business, each page's design), `timon_rutinas` (daily, weekly, monthly) and `timon_eeat`. Each
 takes an optional `tarea` argument. The source is `skills/timon/*.md`; after editing, run
 `node scripts/skills/armar.mjs` (a test fails if `src/worker/timon-skills.gen.ts` is stale).
 

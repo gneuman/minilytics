@@ -58,6 +58,7 @@ con los mismos títulos para que cualquier agente la lea igual:
 ## Autores         quién escribe o revisa, su credencial y su página de autor
 ## Páginas que venden  las URLs de conversión
 ## Metas           qué cuenta como venta y el número
+## Marca           dónde está el kit de marca y el DESIGN.md, colores y fuentes en una línea (timon_marca)
 ## Pendientes      lo que falta conseguir (permisos, pruebas) y quién lo da
 ```
 
@@ -79,10 +80,28 @@ propio de esa página. Lo nuevo vuelve a la meta.
 | 5. Búsqueda | Palabra principal y preguntas | Una por página | Una por artículo, sin chocar con otra URL | Una búsqueda por URL | — |
 | 6. Texto | La pieza | Dos aperturas, la persona elige | Respuesta directa arriba, H2 en preguntas | Ver abajo | Autor, pruebas y fuentes |
 | 7. Voz | Sin tono de IA ni de folleto | Igual | Igual | — | Suena a una persona del país |
-| 8. Revisión | Lista técnica y de EEAT aprobadas | Más boceto, estilo y diseño antes de publicar | Portada, enlaces al pilar y a 2 del silo | `timon_tecnico`, paso 3 | La tabla de abajo |
+| 8. Revisión | Lista técnica y de EEAT aprobadas | Más el diseño de la página con `timon_marca` (boceto, diseño, visuales, celular) | Portada, enlaces al pilar y a 2 del silo | `timon_tecnico`, paso 3 | La tabla de abajo |
 
 En un artículo del blog, los pasos 1, 2 y 4 suelen tomar minutos porque salen
 de la meta; el trabajo está en 3, 5 y 6.
+
+### De dónde salen los 8 pasos
+
+Son los 15 pasos del curso de landings de LATAM, ordenados para un sistema que
+trabaja muchas páginas del mismo negocio:
+
+| Curso | En Timón |
+|---|---|
+| 0. Inicio | La meta del negocio, una vez |
+| 1. Oferta, 2. Cliente, 3. Competencia, 4. Pruebas | Pasos 1 a 4: en la meta una vez; por página solo lo propio |
+| 5. Historia | En la meta (`## Historia y voz`) |
+| 6. Tarjeta | Fuera (lo lleva otra persona del equipo) |
+| 7. Búsqueda | Paso 5 |
+| 8. Texto | Paso 6 |
+| Voz (ayudante) | Paso 7 |
+| 9. Boceto, 10. Estilo, 11. Diseño, 12. Visuales, 13. Pulir | `timon_marca`: el estilo y el kit una vez; boceto, diseño, visuales y pulir por cada landing |
+| 14. Revisión | Paso 8, con `timon_tecnico` y `timon_eeat` |
+| 15. Medir | Minilytics ya mide: el script en el sitio y el registro en Cambios a 28 días |
 
 El volumen de búsqueda gasta créditos: si no hay en Search Console, se
 propone con su costo y espera el sí. Sin volumen, la palabra sale de las
