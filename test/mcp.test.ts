@@ -20,7 +20,7 @@ describe('protocolo MCP', () => {
     const unknown: any = await rpc('initialize', { protocolVersion: '1999-01-01' });
     expect(unknown.result.protocolVersion).toBe('2025-06-18');
   });
-  it('lista herramientas de solo lectura (menos correr la auditoría, que cobra), sin parámetro de sitio', async () => {
+  it('lista herramientas de solo lectura (salvo correr la auditoría, que cobra, y la meta del negocio), sin parámetro de sitio', async () => {
     const r: any = await rpc('tools/list');
     const names = r.result.tools.map((t: any) => t.name);
     expect(names).toContain('get_overview');
@@ -29,7 +29,9 @@ describe('protocolo MCP', () => {
     for (const t of r.result.tools) {
       expect(t.inputSchema.type).toBe('object');
       expect(t.inputSchema.properties.site).toBeUndefined();
-      expect(t.annotations.readOnlyHint).toBe(t.name !== 'run_site_audit');
+      // Escriben solo la auditoría (gasta créditos, por eso destructiveHint) y la meta de Timón (versión nueva, nunca borra).
+      expect(t.annotations.readOnlyHint).toBe(!['run_site_audit', 'seo_save_context'].includes(t.name));
+      expect(t.annotations.destructiveHint).toBe(t.name === 'run_site_audit');
     }
   });
   it('no contesta notificaciones y rechaza métodos o herramientas desconocidos', async () => {
