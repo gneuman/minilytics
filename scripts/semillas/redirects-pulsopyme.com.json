@@ -1,0 +1,642 @@
+{
+ "dominio": "pulsopyme.com",
+ "fuente": "gneuman/pulsopyme@d168779:public/_redirects",
+ "nota": "dia = primer commit de la rama principal en que la URL vieja aparece como 301 en el archivo (git log --first-parent).",
+ "redirects": [
+  {
+   "desde": "/Categoria/ia-inteligencia-artificial",
+   "hacia": "/Categoria/tecnologia/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/teletrabajo",
+   "hacia": "/Categoria/tecnologia/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/alianza-estrategica",
+   "hacia": "/Categoria/finanzas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/desarrollo-economico",
+   "hacia": "/Categoria/finanzas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/economia",
+   "hacia": "/Categoria/finanzas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/educacion-financiera",
+   "hacia": "/Categoria/finanzas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/mercadotecnia",
+   "hacia": "/Categoria/ventas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/mistery-shopper",
+   "hacia": "/Categoria/ventas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/administracion",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/administracion-de-operaciones",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/aseguramiento-de-la-calidad-productividad",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/auditoria-express",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/cadena-de-suministro",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/calidad",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/capacitacion",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/capacitacion-profesional",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/capacitacion-y-literatura",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/comunicacion-y-recursos-humanos",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/consultoria",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/gestion",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/logistica",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/operaciones-y-proyectos",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/planeacion",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/productividad",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/productividad-y-competitividad",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/trabajo-en-equipo",
+   "hacia": "/Categoria/operacion-y-productividad/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/blog",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/concepto-innovador",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/consejos",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/direccion",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/emprendimiento-mujer-emprendedora",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/estrategia",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/general",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/haciendo-negocios",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/herramientas",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/hombre-emprendedor",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/innovacion",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/innovacion-en-las-empresas",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/liderazgo",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/mujer-emprendedora",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/negocios",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/pareja-emprendedora",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/planeacion-estrategica",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/pulso-directivo",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/pyme-tips",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/pymes",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/startup",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/caso-de-exito-en-espana-y-europa",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/caso-de-futuro-exito",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/casos-de-exito",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/casos-de-no-exito",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/casos-de-no-exito-planetario",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/comunicados-de-prensa",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/ecologia",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/empresa-mexicana",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/futuros-casos-de-exito",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/multiples-casos",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/publi-reportaje",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/reconocimientos",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/responsabilidad-social",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/sustentabilidad",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/sustentable",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/testimonial",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/triste-caso-de-no-exito",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/tristes-casos-mortales-de-no-exito",
+   "hacia": "/Categoria/caso-de-exito/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/destino-de-lujo",
+   "hacia": "/Categoria/estilo-de-vida/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/eco-turismo",
+   "hacia": "/Categoria/estilo-de-vida/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/evento-gastronomico",
+   "hacia": "/Categoria/estilo-de-vida/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/gastronomia",
+   "hacia": "/Categoria/estilo-de-vida/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/hoteleria-de-lujo",
+   "hacia": "/Categoria/estilo-de-vida/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/placeres",
+   "hacia": "/Categoria/estilo-de-vida/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/turismo",
+   "hacia": "/Categoria/estilo-de-vida/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/adicciones",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/anecdotica",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/ciencia-ficcion",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/covid",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/deporte-internacional",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/educacion",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/educacion-montessori",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/ensayo-literario",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/esquezofrenia",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/esquezofrenia-galopante",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/familia",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/fandemia",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/inquietudes-varias",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/internacional",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/internacional-importantecovid-19",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/international-editorial",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/investigacion",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/pandemia",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/politica",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/reflexion",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/sociedad",
+   "hacia": "/Categoria/editorial/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/feed/",
+   "hacia": "/rss.xml",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/feed",
+   "hacia": "/rss.xml",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/comments/feed/",
+   "hacia": "/rss.xml",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/sitemap_index.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/page-sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/news-sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/be-pin-posts/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/clients/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/user-blogs/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/search-users/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/submit-new-blog-post/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/forgot-password/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/my-profile/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/login/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/all-groups/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/default-user-group/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/registration/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/services/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/pricing/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/contact-2/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/single-page/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/courses-list/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/tos/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/blog/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/panel-emprendimiento-b2l-conspiracion-intrapreneur/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/actualiza/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/registro/",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/alianzas-estrategicas-pulsopyme/",
+   "hacia": "/alianzas-estrategicas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/alianzas-estrategica",
+   "hacia": "/alianzas-estrategicas/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/registro-autor",
+   "hacia": "/escribe-para-pulso-pyme/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/blog",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/medio-ambiente",
+   "hacia": "/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/academia-pyme",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  },
+  {
+   "desde": "/Categoria/capital-intelectual",
+   "hacia": "/Categoria/emprendimiento/",
+   "dia": "2026-12-05"
+  }
+ ]
+}

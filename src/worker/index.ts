@@ -30,6 +30,7 @@ import { resolveRange } from './lib/time';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
 import { catalogo, correr } from './flujos';
 import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
+import { guardarDesdeCuerpo, listaRedirects, borrarRedirect, seoBorrarRedirect, seoGuardarRedirects, seoRedirects } from './redirects';
 import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
 
 const app = new Hono<AppEnv>();
@@ -196,6 +197,10 @@ app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
 app.get('/api/v1/seo/siguiente', seoSiguiente);
 app.get('/api/v1/seo/contexto', seoContexto);
 app.put('/api/v1/seo/contexto', seoGuardarContexto);
+// 301s: the old URL adds up inside the new one (pages, resumen, oportunidades). See src/worker/redirects.ts.
+app.get('/api/v1/seo/redirects', seoRedirects);
+app.post('/api/v1/seo/redirects', seoGuardarRedirects);
+app.delete('/api/v1/seo/redirects', seoBorrarRedirect);
 // Guardián de 404 (GRO-1099): n8n barre una vez al día y solo avisa lo que cruza el umbral. See src/worker/guardian404.ts.
 app.use('/api/v1/guardian404/*', keyOAgente);
 app.get('/api/v1/guardian404/lista', g404Lista);
@@ -758,7 +763,20 @@ app.get('/api/sites/:id/seo', async (c) => {
 app.get('/api/sites/:id/seo/top', async (c) => {
   const site = c.get('site');
   const dim = c.req.query('dim') === 'page' ? 'page' : 'query';
-  return c.json(await gscTop(c.env, site, resolveRange(c.req.query(), site.timezone, site.created_at), dim));
+  return c.json(await gscTop(c.env, site, resolveRange(c.req.query(), site.timezone, site.created_at), dim, { agrupar: c.req.query('agrupar') !== '0' }));
+});
+
+app.get('/api/sites/:id/seo/redirects', async (c) => c.json(await listaRedirects(c.env.DB, c.get('site').id)));
+app.post('/api/sites/:id/seo/redirects', requireAdmin, async (c) => {
+  try {
+    return c.json(await guardarDesdeCuerpo(c.env, c.get('site'), await c.req.json().catch(() => ({})), 'Gabriel'), 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 400);
+  }
+});
+app.delete('/api/sites/:id/seo/redirects', requireAdmin, async (c) => {
+  const site = c.get('site');
+  return (await borrarRedirect(c.env.DB, site.id, c.req.query('desde') ?? '', site.domain)) ? c.json({ ok: true }) : c.json({ error: 'No existe ese redirect' }, 404);
 });
 
 app.get('/api/sites/:id/seo/posiciones', async (c) => c.json({ ...(await posiciones(c.env, c.get('site'))), gasto: await gastoDelMes(c.env) }));

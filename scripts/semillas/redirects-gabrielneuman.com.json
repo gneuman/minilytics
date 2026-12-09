@@ -1,0 +1,3437 @@
+{
+ "dominio": "gabrielneuman.com",
+ "fuente": "gneuman/gnb-website@a320f00:public/_redirects",
+ "nota": "dia = primer commit de la rama principal en que la URL vieja aparece como 301 en el archivo (git log --first-parent).",
+ "redirects": [
+  {
+   "desde": "/10-pasos-mejorar-seo-blog/",
+   "hacia": "/accion-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/10-pasos-mejorar-seo-blog",
+   "hacia": "/accion-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/10-senales-que-su-idea-de-negocio-va-fallar/",
+   "hacia": "/como-validar-idea-de-negocio/",
+   "dia": "2026-11-25"
+  },
+  {
+   "desde": "/10-senales-que-su-idea-de-negocio-va-fallar",
+   "hacia": "/como-validar-idea-de-negocio/",
+   "dia": "2026-11-25"
+  },
+  {
+   "desde": "/activecampaign-link/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/activecampaign-link",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/activecampaign/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/activecampaign",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/agencias-contenido/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/agencias-contenido",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/agenda-una-llamada/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agenda-una-llamada",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agent-readiness/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agent-readiness",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agente-ia/",
+   "hacia": "/agentes-ia-trabajan-por-ti/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agente-ia",
+   "hacia": "/agentes-ia-trabajan-por-ti/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agentes-ia-ventas-pymes/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/agentes-ia-ventas-pymes",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/agentes/growth-hacker/",
+   "hacia": "/growth-hacker/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agentes/growth-hacker",
+   "hacia": "/growth-hacker/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agentiza/",
+   "hacia": "/estructura-carpetas-skills-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/agentiza",
+   "hacia": "/estructura-carpetas-skills-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/ai-consultant/",
+   "hacia": "/director-ia-consultor-agencia-o-curso/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/ai-consultant",
+   "hacia": "/director-ia-consultor-agencia-o-curso/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/airtable/",
+   "hacia": "/soluciones-creadas-en-airtable/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/airtable",
+   "hacia": "/soluciones-creadas-en-airtable/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/alternativas-hubspot-pymes/",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/alternativas-hubspot-pymes",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/api/feed/rss/",
+   "hacia": "/rss.xml",
+   "dia": "2026-10-04"
+  },
+  {
+   "desde": "/api/feed/rss",
+   "hacia": "/rss.xml",
+   "dia": "2026-10-04"
+  },
+  {
+   "desde": "/api/vcard/",
+   "hacia": "/gabriel-neuman.vcf",
+   "dia": "2026-10-04"
+  },
+  {
+   "desde": "/api/vcard",
+   "hacia": "/gabriel-neuman.vcf",
+   "dia": "2026-10-04"
+  },
+  {
+   "desde": "/apollo/",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/apollo",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/artefactos/auditor-tareas-empresa/",
+   "hacia": "/artefactos/delega-automatiza-elimina/",
+   "dia": "2026-12-01"
+  },
+  {
+   "desde": "/artefactos/auditor-tareas-empresa",
+   "hacia": "/artefactos/delega-automatiza-elimina/",
+   "dia": "2026-12-01"
+  },
+  {
+   "desde": "/artefactos/quien-soy/",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/artefactos/quien-soy",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/asistente-ia/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/asistente-ia",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/attio/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/attio",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/auditoria/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/auditoria",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/automation-partner/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/automation-partner",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/automatiza-tu-negocio/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/automatiza-tu-negocio",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/automatizacion/",
+   "hacia": "/que-es-la-automatizacion/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/automatizacion",
+   "hacia": "/que-es-la-automatizacion/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/automatizar-facturacion-cfdi-n8n/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/automatizar-facturacion-cfdi-n8n",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/automatizar-whatsapp-business-pymes/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/automatizar-whatsapp-business-pymes",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/autor/gneuman/",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/autor/gneuman",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/beehiiv/",
+   "hacia": "/convertkit-vs-mailchimp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/beehiiv",
+   "hacia": "/convertkit-vs-mailchimp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/betterproposals-link/",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/betterproposals-link",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blackblaze/",
+   "hacia": "/backblaze-simplificando-el-backup-en-linea/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blackblaze",
+   "hacia": "/backblaze-simplificando-el-backup-en-linea/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/articulos/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/articulos",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/casos-de-uso/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/casos-de-uso",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/growth-tactics/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/growth-tactics",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/growthtacticspodcast/",
+   "hacia": "/blog/categoria/podcast/",
+   "dia": "2026-10-07"
+  },
+  {
+   "desde": "/blog/categoria/growthtacticspodcast",
+   "hacia": "/blog/categoria/podcast/",
+   "dia": "2026-10-07"
+  },
+  {
+   "desde": "/blog/categoria/guias/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/guias",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/herramientas/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/herramientas",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/marketing-digital/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/marketing-digital",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/newsletter/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/newsletter",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/nocode/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/nocode",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/pensamientos/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/pensamientos",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/retos/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/retos",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categoria/tutoriales/",
+   "hacia": "/blog/",
+   "dia": "2026-10-07"
+  },
+  {
+   "desde": "/blog/categoria/tutoriales",
+   "hacia": "/blog/",
+   "dia": "2026-10-07"
+  },
+  {
+   "desde": "/blog/categoria/ventas/",
+   "hacia": "/blog/categoria/ventas-y-clientes/",
+   "dia": "2026-10-07"
+  },
+  {
+   "desde": "/blog/categoria/ventas",
+   "hacia": "/blog/categoria/ventas-y-clientes/",
+   "dia": "2026-10-07"
+  },
+  {
+   "desde": "/blog/categorias/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/categorias",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/donde-subir-app-vibecoding-guia-completa/",
+   "hacia": "/donde-subir-app-vibecoding-guia-completa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/donde-subir-app-vibecoding-guia-completa",
+   "hacia": "/donde-subir-app-vibecoding-guia-completa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/emprendedor-profesional/",
+   "hacia": "/emprendedor-profesional/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/emprendedor-profesional",
+   "hacia": "/emprendedor-profesional/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/guia-operaciones-equipos-humanos-agentes-ia/",
+   "hacia": "/guia-operaciones-equipos-humanos-agentes-ia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/guia-operaciones-equipos-humanos-agentes-ia",
+   "hacia": "/guia-operaciones-equipos-humanos-agentes-ia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/mvp/",
+   "hacia": "/mvp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/mvp",
+   "hacia": "/mvp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/optimizando-mis-operaciones-financiera/",
+   "hacia": "/optimizando-mis-operaciones-financiera/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/optimizando-mis-operaciones-financiera",
+   "hacia": "/optimizando-mis-operaciones-financiera/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/trigger-dev-orquestar-agentes-ia/",
+   "hacia": "/trigger-dev-orquestar-agentes-ia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/blog/trigger-dev-orquestar-agentes-ia",
+   "hacia": "/trigger-dev-orquestar-agentes-ia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/bluehost-link/",
+   "hacia": "/bluehost-vs-wpengine/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/bluehost-link",
+   "hacia": "/bluehost-vs-wpengine/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/canva/",
+   "hacia": "/canva-vs-adobe-express/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/canva",
+   "hacia": "/canva-vs-adobe-express/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/casos/colectivo23/",
+   "hacia": "/casos/",
+   "dia": "2026-11-18"
+  },
+  {
+   "desde": "/casos/colectivo23",
+   "hacia": "/casos/",
+   "dia": "2026-11-18"
+  },
+  {
+   "desde": "/casos/exposure-dm/",
+   "hacia": "/casos/",
+   "dia": "2026-11-18"
+  },
+  {
+   "desde": "/casos/exposure-dm",
+   "hacia": "/casos/",
+   "dia": "2026-11-18"
+  },
+  {
+   "desde": "/casos/impactavc/",
+   "hacia": "/casos/",
+   "dia": "2026-11-18"
+  },
+  {
+   "desde": "/casos/impactavc",
+   "hacia": "/casos/",
+   "dia": "2026-11-18"
+  },
+  {
+   "desde": "/casos/loga-house/",
+   "hacia": "/casos/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/casos/loga-house",
+   "hacia": "/casos/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/category-sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/charlas/",
+   "hacia": "/me-invitas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/charlas",
+   "hacia": "/me-invitas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/claude-code-for-sales/",
+   "hacia": "/claude-code-para-ventas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/claude-code-for-sales",
+   "hacia": "/claude-code-para-ventas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/claude-cowork/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/claude-cowork",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/claudia/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/claudia",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/clickfunnels/",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/clickfunnels",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cobranza-automatizada/",
+   "hacia": "/mejores-formas-automatizar-cobranza-2026/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cobranza-automatizada",
+   "hacia": "/mejores-formas-automatizar-cobranza-2026/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cohort-ia-operativa/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cohort-ia-operativa",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cohort-ia-que-incluye/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-09"
+  },
+  {
+   "desde": "/cohort-ia-que-incluye",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-09"
+  },
+  {
+   "desde": "/como-automatizar-procesos/",
+   "hacia": "/como-automatizar-tu-negocio/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/como-automatizar-procesos",
+   "hacia": "/como-automatizar-tu-negocio/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/como-automatizar-tu-negocio/",
+   "hacia": "/automatizar-negocio/",
+   "dia": "2026-11-22"
+  },
+  {
+   "desde": "/como-automatizar-tu-negocio",
+   "hacia": "/automatizar-negocio/",
+   "dia": "2026-11-22"
+  },
+  {
+   "desde": "/como-empezar-pagina-web-wordpress/",
+   "hacia": "/diario/2026-03-15-adios-wordpress-hola-markdown/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/como-empezar-pagina-web-wordpress",
+   "hacia": "/diario/2026-03-15-adios-wordpress-hola-markdown/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consejos-aumentar-trafico-pagina-web-utilizando-seo/",
+   "hacia": "/accion-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/consejos-aumentar-trafico-pagina-web-utilizando-seo",
+   "hacia": "/accion-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/consultor-de-procesos/",
+   "hacia": "/consultoria-de-procesos-para-empresas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consultor-de-procesos",
+   "hacia": "/consultoria-de-procesos-para-empresas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consultor-digital/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consultor-digital",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consultor-ia-cobranza-costo/",
+   "hacia": "/cuanto-cuesta-automatizar-cobranza-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/consultor-ia-cobranza-costo",
+   "hacia": "/cuanto-cuesta-automatizar-cobranza-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/consultor-ia-empresas/",
+   "hacia": "/consultor-de-ia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consultor-ia-empresas",
+   "hacia": "/consultor-de-ia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consultor-ia-remoto-pymes/",
+   "hacia": "/consultor-de-ia/",
+   "dia": "2026-11-11"
+  },
+  {
+   "desde": "/consultor-ia-remoto-pymes",
+   "hacia": "/consultor-de-ia/",
+   "dia": "2026-11-11"
+  },
+  {
+   "desde": "/consultor-make-mexico/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/consultor-make-mexico",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/consultoria-nocode/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/consultoria-nocode",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/consultoria/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/consultoria",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/convertkit/",
+   "hacia": "/convertkit-vs-mailchimp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/convertkit",
+   "hacia": "/convertkit-vs-mailchimp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/copper/",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/copper",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/costo-implementacion-n8n/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/costo-implementacion-n8n",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cotizacion/onboarding-clientes/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cotizacion/onboarding-clientes",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cotizador-de-seguros-automatizado/",
+   "hacia": "/sistema-cotizaciones-automatizado/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cotizador-de-seguros-automatizado",
+   "hacia": "/sistema-cotizaciones-automatizado/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cowork/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cowork",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cowork/wiki/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cowork/wiki",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cowork/wiki/acceso/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cowork/wiki/acceso",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/crm-para-inmobiliarias-mexico/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/crm-para-inmobiliarias-mexico",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/crm-para-pymes/",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/crm-para-pymes",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/crm-para-seguros-mexico/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/crm-para-seguros-mexico",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/crowd-work/",
+   "hacia": "/crowd-worker-todologo-ya-no-existe/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/crowd-work",
+   "hacia": "/crowd-worker-todologo-ya-no-existe/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/cuanto-cuesta/",
+   "hacia": "/cuanto-cuesta-automatizar-proceso/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cuanto-cuesta",
+   "hacia": "/cuanto-cuesta-automatizar-proceso/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/cursos/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/cursos",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/dashboard-de-ventas/",
+   "hacia": "/cuanto-cuesta-dashboard-ventas-pyme/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/dashboard-de-ventas",
+   "hacia": "/cuanto-cuesta-dashboard-ventas-pyme/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/dashboards-medida-pymes-precio/",
+   "hacia": "/cuanto-cuesta-dashboard-ventas-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/dashboards-medida-pymes-precio",
+   "hacia": "/cuanto-cuesta-dashboard-ventas-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/de-idea-a-plan/",
+   "hacia": "/prd-skill-gnb/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/de-idea-a-plan",
+   "hacia": "/prd-skill-gnb/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/desarrollar-plan-de-ventas-proyecto/plan-de-ventas/",
+   "hacia": "/plan-de-ventas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/desarrollar-plan-de-ventas-proyecto/plan-de-ventas",
+   "hacia": "/plan-de-ventas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/diagnostico-express/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/diagnostico-express",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/diagnostico-gtm/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/diagnostico-gtm",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/diario/finanzas-automatizadas-pymes-mexico-semana-0/",
+   "hacia": "/diario/2026-05-19-finanzas-automatizadas-pymes-mexico-semana-0/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/diario/finanzas-automatizadas-pymes-mexico-semana-0",
+   "hacia": "/diario/2026-05-19-finanzas-automatizadas-pymes-mexico-semana-0/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/diario/skill-optimizar-codigo-loop-maa/",
+   "hacia": "/diario/2026-05-22-skill-optimizar-codigo-loop-maa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/diario/skill-optimizar-codigo-loop-maa",
+   "hacia": "/diario/2026-05-22-skill-optimizar-codigo-loop-maa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/docuseal/",
+   "hacia": "/docuseal-firma-electronica-cobrar-clientes/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/docuseal",
+   "hacia": "/docuseal-firma-electronica-cobrar-clientes/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/educacion/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/educacion",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/el-poder-del-nocode/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/el-poder-del-nocode",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/email-marketing-automation/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/email-marketing-automation",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/empresa-socialmente-responsable-/",
+   "hacia": "/empresa-socialmente-responsable-caracteristicas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/empresa-socialmente-responsable-",
+   "hacia": "/empresa-socialmente-responsable-caracteristicas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/equipo/",
+   "hacia": "/primer-equipo-agentes-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/equipo",
+   "hacia": "/primer-equipo-agentes-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/equipo/growth-hacker/",
+   "hacia": "/growth-hacker/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/equipo/growth-hacker",
+   "hacia": "/growth-hacker/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/estrategia-de-contenido/",
+   "hacia": "/generar-trafico-sin-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/estrategia-de-contenido",
+   "hacia": "/generar-trafico-sin-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/estrategia-gtm/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/estrategia-gtm",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/eventos/",
+   "hacia": "/me-invitas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/eventos",
+   "hacia": "/me-invitas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/eventos/ia-para-duenos-de-negocio-cdmx/",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/eventos/ia-para-duenos-de-negocio-cdmx",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/exa/%60a/",
+   "hacia": "/exa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/exa/%60a",
+   "hacia": "/exa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/experimentos/prospeccion-high-intent-gojiberry/",
+   "hacia": "/herramientas-internas-ia-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/experimentos/prospeccion-high-intent-gojiberry",
+   "hacia": "/herramientas-internas-ia-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/findthatlead/",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/findthatlead",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/forward-deployed-engineer/",
+   "hacia": "/fractional-ai-director/",
+   "dia": "2026-11-01"
+  },
+  {
+   "desde": "/forward-deployed-engineer",
+   "hacia": "/fractional-ai-director/",
+   "dia": "2026-11-01"
+  },
+  {
+   "desde": "/fractional-automation/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/fractional-automation",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/funcionan-fondeo-startup-estados-unidos/",
+   "hacia": "/levantar-capital-startup-mexico/",
+   "dia": "2026-11-25"
+  },
+  {
+   "desde": "/funcionan-fondeo-startup-estados-unidos",
+   "hacia": "/levantar-capital-startup-mexico/",
+   "dia": "2026-11-25"
+  },
+  {
+   "desde": "/gabriel-neuman-bonder/",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-11-22"
+  },
+  {
+   "desde": "/gabriel-neuman-bonder",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-11-22"
+  },
+  {
+   "desde": "/gabriel-vs-agencia/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/gabriel-vs-agencia",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/gabriel-vs-developer-in-house/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/gabriel-vs-developer-in-house",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/gnb-labs/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/gnb-labs",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/gohighlevel/",
+   "hacia": "/gohighlevel-vs-clickfunnels/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/gohighlevel",
+   "hacia": "/gohighlevel-vs-clickfunnels/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/google-sheets/",
+   "hacia": "/chatea-excel-vs-tablas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/google-sheets",
+   "hacia": "/chatea-excel-vs-tablas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/growth-hacking/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/growth-hacking",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/growth-tactics-podcast/",
+   "hacia": "/podcast/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/growth-tactics-podcast",
+   "hacia": "/podcast/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/growthtacticspodcast/",
+   "hacia": "/podcast/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/growthtacticspodcast",
+   "hacia": "/podcast/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/hackathon-oportunidadesempresa/",
+   "hacia": "/hackaton-ia/",
+   "dia": "2026-11-25"
+  },
+  {
+   "desde": "/hackathon-oportunidadesempresa",
+   "hacia": "/hackaton-ia/",
+   "dia": "2026-11-25"
+  },
+  {
+   "desde": "/herramientas/automatizacion/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/automatizacion",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/claude-code/",
+   "hacia": "/claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/claude-code",
+   "hacia": "/claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/crm/",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/crm",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/diseno/",
+   "hacia": "/canva-vs-adobe-express/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/diseno",
+   "hacia": "/canva-vs-adobe-express/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/email-marketing/",
+   "hacia": "/convertkit-vs-mailchimp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/email-marketing",
+   "hacia": "/convertkit-vs-mailchimp/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/funnels/",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/funnels",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/hosting/",
+   "hacia": "/bluehost-vs-wpengine/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/hosting",
+   "hacia": "/bluehost-vs-wpengine/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/lead-gen/",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/lead-gen",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/make/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/make",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/n8n/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/n8n",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/productividad/",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/productividad",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/registro-airtable/",
+   "hacia": "/soluciones-creadas-en-airtable/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/registro-airtable",
+   "hacia": "/soluciones-creadas-en-airtable/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/sales/",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/sales",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/trigger-dev/",
+   "hacia": "/trigger-dev/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/trigger-dev",
+   "hacia": "/trigger-dev/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/ventas/",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/ventas",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/zapier/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/herramientas/zapier",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/home/",
+   "hacia": "/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/home",
+   "hacia": "/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/hubspot/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/hubspot",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/ia-in-company/",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/ia-in-company",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/ia-para-pymes/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/ia-para-pymes",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/implementador-zapier-mexico/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/implementador-zapier-mexico",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/ingeniero-de-despliegue-ia/",
+   "hacia": "/director-de-ia-fraccional/",
+   "dia": "2026-11-01"
+  },
+  {
+   "desde": "/ingeniero-de-despliegue-ia",
+   "hacia": "/director-de-ia-fraccional/",
+   "dia": "2026-11-01"
+  },
+  {
+   "desde": "/integracion-de-sistemas/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/integracion-de-sistemas",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/kit-ai/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/kit-ai",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/laboratorio/claudia/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/laboratorio/claudia",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/laboratorio/mycashless/",
+   "hacia": "/enrico-becerra/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/laboratorio/mycashless",
+   "hacia": "/enrico-becerra/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/layout-3/blog/",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/layout-3/blog",
+   "hacia": "/blog/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/leadpages/",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/leadpages",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lemlist/",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lemlist",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/01-el-problema/",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/01-el-problema",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/02-la-trampa/",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/02-la-trampa",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/changelog/",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/changelog",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/contribuir/",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/contribuir",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/indice/",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/libro/indice",
+   "hacia": "/libro/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/linkedin-seo/",
+   "hacia": "/accion-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/linkedin-seo",
+   "hacia": "/accion-seo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/llamadas/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/llamadas",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/llm.txt",
+   "hacia": "/llms.txt",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lo-que-no-se-mide-se-puede-controlar-transforma-negocios/",
+   "hacia": "/lo-que-se-mide-se-puede-controlar/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lo-que-no-se-mide-se-puede-controlar-transforma-negocios",
+   "hacia": "/lo-que-se-mide-se-puede-controlar/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lo-que-no-se-mide-se-puede-controlar/",
+   "hacia": "/lo-que-se-mide-se-puede-controlar/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lo-que-no-se-mide-se-puede-controlar",
+   "hacia": "/lo-que-se-mide-se-puede-controlar/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lo-que-se-mide-se-controlar-lo-de-kpis-2026/",
+   "hacia": "/lo-que-se-mide-se-puede-controlar/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/lo-que-se-mide-se-controlar-lo-de-kpis-2026",
+   "hacia": "/lo-que-se-mide-se-puede-controlar/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/make/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/make",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/manifiesto-sustentable/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/manifiesto-sustentable",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/marketing-correo-electronico-futuro-del-seo/",
+   "hacia": "/activecampaign-automatizando-correo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/marketing-correo-electronico-futuro-del-seo",
+   "hacia": "/activecampaign-automatizando-correo/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/metodologia/",
+   "hacia": "/segundo-cerebro-con-ia-tres-carpetas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/metodologia",
+   "hacia": "/segundo-cerebro-con-ia-tres-carpetas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/metricas-marketing-medir/",
+   "hacia": "/datos-y-metricas-para-crecer/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/metricas-marketing-medir",
+   "hacia": "/datos-y-metricas-para-crecer/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/mi-primer-empleado-ai-precio/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-09"
+  },
+  {
+   "desde": "/mi-primer-empleado-ai-precio",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-09"
+  },
+  {
+   "desde": "/mi-primer-empleado-ai/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/mi-primer-empleado-ai",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelo-que-solo-decide-jev-triage-backlog/",
+   "hacia": "/jev-modelo-de-ia-que-solo-decide/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelo-que-solo-decide-jev-triage-backlog",
+   "hacia": "/jev-modelo-de-ia-que-solo-decide/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/claude-opus-4-8/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/claude-opus-4-8",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/claude-sonnet-5/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/claude-sonnet-5",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/codestral/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/codestral",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/command-a/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/command-a",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/deepseek-r1/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/deepseek-r1",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/deepseek-v3/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/deepseek-v3",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/gemini-3-flash/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/gemini-3-flash",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/glm-4-6/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/glm-4-6",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/glm-4-7-flash/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/glm-4-7-flash",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/gpt-5-mini/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/gpt-5-mini",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/groq-velocidad/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/groq-velocidad",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/kimi-k2/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/kimi-k2",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/llama-4-maverick/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/llama-4-maverick",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/llama-4-scout/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/llama-4-scout",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/mistral-medium/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/mistral-medium",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/phi-4/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/phi-4",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/qwen3-coder/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/qwen3-coder",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/qwen3-max/",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/modelos-ia-gratuitos/qwen3-max",
+   "hacia": "/modelos-ia-gratuitos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/monday-workspace/",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/monday-workspace",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/monday/",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/monday",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/n8n-vs-make/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/n8n-vs-make",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/n8n/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/n8n",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/no-code-specialist/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/no-code-specialist",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/nocode-startups-lanzadas-sin-escribir-codigo/_wp_link_placeholder/",
+   "hacia": "/nocode-startups-lanzadas-sin-escribir-codigo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/nocode-startups-lanzadas-sin-escribir-codigo/_wp_link_placeholder",
+   "hacia": "/nocode-startups-lanzadas-sin-escribir-codigo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/noticias/",
+   "hacia": "/newsletter/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/noticias",
+   "hacia": "/newsletter/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/noticias/2026-04-19-claude-opus-47-1m-contexto-mismo-precio/",
+   "hacia": "/opus-4-7-cambios-en-mis-prompts/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/noticias/2026-04-19-claude-opus-47-1m-contexto-mismo-precio",
+   "hacia": "/opus-4-7-cambios-en-mis-prompts/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/noticias/claude-opus-47-1m-contexto-mismo-precio/",
+   "hacia": "/opus-4-7-cambios-en-mis-prompts/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/noticias/claude-opus-47-1m-contexto-mismo-precio",
+   "hacia": "/opus-4-7-cambios-en-mis-prompts/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/on-page-seo/",
+   "hacia": "/consejos-aumentar-trafico-pagina-web-utilizando-seo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/on-page-seo",
+   "hacia": "/consejos-aumentar-trafico-pagina-web-utilizando-seo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/optimizacion-de-procesos/",
+   "hacia": "/consultoria-de-procesos-para-empresas/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/optimizacion-de-procesos",
+   "hacia": "/consultoria-de-procesos-para-empresas/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/optimizepress-aff/",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/optimizepress-aff",
+   "hacia": "/clickfunnels-vs-leadpages-vs-optimizepress/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/page-sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/para-empresas/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/para-empresas",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/para/consultores/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/para/consultores",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/para/pymes/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/para/pymes",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/phantombuster/",
+   "hacia": "/herramientas-internas-ia-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/phantombuster",
+   "hacia": "/herramientas-internas-ia-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/pipedrive/",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/pipedrive",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/plan-de-distribucion-de-contenido/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/plan-de-distribucion-de-contenido",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/plan-de-ia/ejemplos/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/plan-de-ia/ejemplos",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/playbook-cowork/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/playbook-cowork",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/playbooks/arquitectura-de-crecimiento/",
+   "hacia": "/growth-hacker/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/playbooks/arquitectura-de-crecimiento",
+   "hacia": "/growth-hacker/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/playbooks/lista-icp-apollo-sales-navigator/",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/playbooks/lista-icp-apollo-sales-navigator",
+   "hacia": "/apollo-vs-lemlist-vs-findthatlead-prospeccion-b2b/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast-en-piloto-automatico/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/podcast-en-piloto-automatico",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/",
+   "hacia": "/podcast/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast",
+   "hacia": "/podcast/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/clentes-satisfechos-te-ayudan-a-crecer-con-ariel-etbul/",
+   "hacia": "/ariel-etbul/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/clentes-satisfechos-te-ayudan-a-crecer-con-ariel-etbul",
+   "hacia": "/ariel-etbul/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/crece-colaborando-con-tus-clientes/",
+   "hacia": "/colaborando-clientes/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/crece-colaborando-con-tus-clientes",
+   "hacia": "/colaborando-clientes/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/cultiva-vinculos-con-tus-clientes/",
+   "hacia": "/cultiva-vinculos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/cultiva-vinculos-con-tus-clientes",
+   "hacia": "/cultiva-vinculos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/debes-de-entender-tu-mercado/",
+   "hacia": "/alberto-padilla-luengas-debes-de-entender-tu-mercado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/debes-de-entender-tu-mercado",
+   "hacia": "/alberto-padilla-luengas-debes-de-entender-tu-mercado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/diversifica-en-tus-productos-y-clientes/",
+   "hacia": "/aida-mercado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/diversifica-en-tus-productos-y-clientes",
+   "hacia": "/aida-mercado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/educa-a-las-personas-y-ayudalos-a-resolver-un-problema/",
+   "hacia": "/educa-y-ayudalos-a-resolver-problemas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/educa-a-las-personas-y-ayudalos-a-resolver-un-problema",
+   "hacia": "/educa-y-ayudalos-a-resolver-problemas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/el-poder-esta-en-la-disciplina-y-el-entrenamiento/",
+   "hacia": "/edgar-taylor/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/el-poder-esta-en-la-disciplina-y-el-entrenamiento",
+   "hacia": "/edgar-taylor/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/es-importante-invertir-con-la-razon-y-no-con-el-corazon/",
+   "hacia": "/mario-nissan-es-importante-invertir-con-la-razon-y-no-con-el-corazon/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/es-importante-invertir-con-la-razon-y-no-con-el-corazon",
+   "hacia": "/mario-nissan-es-importante-invertir-con-la-razon-y-no-con-el-corazon/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/especializate-y-haz-crecer-tu-negocio/",
+   "hacia": "/edy-sosa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/especializate-y-haz-crecer-tu-negocio",
+   "hacia": "/edy-sosa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/genera-demanda-para-que-tu-marketplace-sobreviva/",
+   "hacia": "/santiago-carranca/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/genera-demanda-para-que-tu-marketplace-sobreviva",
+   "hacia": "/santiago-carranca/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/haz-que-tu-marca-persona-sea-el-motor-de-tu-negocio/",
+   "hacia": "/octavio-regalado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/haz-que-tu-marca-persona-sea-el-motor-de-tu-negocio",
+   "hacia": "/octavio-regalado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/implementa-estrategias-online-y-offline-para-crecer-con-juan-jose-dominguez/",
+   "hacia": "/juan-jose-dominguez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/implementa-estrategias-online-y-offline-para-crecer-con-juan-jose-dominguez",
+   "hacia": "/juan-jose-dominguez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/involucrate-en-todo-tu-negocio-con-diego-ocejo-del-villar/",
+   "hacia": "/diego-ocejo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/involucrate-en-todo-tu-negocio-con-diego-ocejo-del-villar",
+   "hacia": "/diego-ocejo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/jesus-hoyos-trae-nueva-tecnologia-e-integralo-al-mercado/",
+   "hacia": "/jesus-hoyos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/jesus-hoyos-trae-nueva-tecnologia-e-integralo-al-mercado",
+   "hacia": "/jesus-hoyos/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/judith-gonzalez-ham-trabaja-en-su-fisico-y-en-el-campo-electromagnetico/",
+   "hacia": "/judith-gonzalez-ham/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/judith-gonzalez-ham-trabaja-en-su-fisico-y-en-el-campo-electromagnetico",
+   "hacia": "/judith-gonzalez-ham/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/la-constancia-es-la-clave-episodio-100-de-growth-tactics/",
+   "hacia": "/constancia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/la-constancia-es-la-clave-episodio-100-de-growth-tactics",
+   "hacia": "/constancia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/la-investigacion-es-parte-primordial-del-crecimiento/",
+   "hacia": "/investigacion-crecimiento/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/la-investigacion-es-parte-primordial-del-crecimiento",
+   "hacia": "/investigacion-crecimiento/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/marcus-dantus-nos-da-su-consejo-para-hacer-crecer-tu-negocio/",
+   "hacia": "/marcus-dantus/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/marcus-dantus-nos-da-su-consejo-para-hacer-crecer-tu-negocio",
+   "hacia": "/marcus-dantus/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/maria-del-mar-gargari-ten-un-mensaje-muy-claro-de-a-quien-y-que-ofreces/",
+   "hacia": "/maria-del-mar-gargari/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/maria-del-mar-gargari-ten-un-mensaje-muy-claro-de-a-quien-y-que-ofreces",
+   "hacia": "/maria-del-mar-gargari/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/masterclass-la-forma-de-crecer/",
+   "hacia": "/jose-sevilla/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/masterclass-la-forma-de-crecer",
+   "hacia": "/jose-sevilla/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/mira-mas-alla-del-emprendimiento/",
+   "hacia": "/ismael-briasco-mira-mas-alla-del-emprendimiento/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/mira-mas-alla-del-emprendimiento",
+   "hacia": "/ismael-briasco-mira-mas-alla-del-emprendimiento/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/pica-piedra-para-generar-tu-pipeline/",
+   "hacia": "/gonzalo-soto-flores/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/pica-piedra-para-generar-tu-pipeline",
+   "hacia": "/gonzalo-soto-flores/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/posicionate-basado-en-el-trabajo-con-alberto-marin-fernandez/",
+   "hacia": "/alberto-marin-fernandez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/posicionate-basado-en-el-trabajo-con-alberto-marin-fernandez",
+   "hacia": "/alberto-marin-fernandez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/publica-textos-que-enamoren-a-la-gente/",
+   "hacia": "/publica-textos-que-enamoren/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/publica-textos-que-enamoren-a-la-gente",
+   "hacia": "/publica-textos-que-enamoren/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/regala-una-muestra-de-tu-trabajo/",
+   "hacia": "/alvaro-ferreira/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/regala-una-muestra-de-tu-trabajo",
+   "hacia": "/alvaro-ferreira/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/robert-macbeth-crea-una-red-de-afiliados-para-vender-tus-servicios/",
+   "hacia": "/robert-macbeth/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/robert-macbeth-crea-una-red-de-afiliados-para-vender-tus-servicios",
+   "hacia": "/robert-macbeth/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/rodeate-de-socios-con-vision-de-crecimiento-con-jonathan-dominguez-fabian/",
+   "hacia": "/jonathan-dominguez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/rodeate-de-socios-con-vision-de-crecimiento-con-jonathan-dominguez-fabian",
+   "hacia": "/jonathan-dominguez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/sal-de-tu-zona-de-confort-y-vas-a-crecer/",
+   "hacia": "/luca-albertinazzi/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/sal-de-tu-zona-de-confort-y-vas-a-crecer",
+   "hacia": "/luca-albertinazzi/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/segmento-muy-bien-a-tu-cliente-para-hacer-crecer-beepquest/",
+   "hacia": "/andres-alvarez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/segmento-muy-bien-a-tu-cliente-para-hacer-crecer-beepquest",
+   "hacia": "/andres-alvarez/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/sofia-gamboa-de-la-parra-matente-actualizado/",
+   "hacia": "/sofia-gamboa-de-la-parra-matente-actualizado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/sofia-gamboa-de-la-parra-matente-actualizado",
+   "hacia": "/sofia-gamboa-de-la-parra-matente-actualizado/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/ten-un-equipo-extraordinario-para-crecer-con-rony-zagursky/",
+   "hacia": "/rony-zagursky/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/ten-un-equipo-extraordinario-para-crecer-con-rony-zagursky",
+   "hacia": "/rony-zagursky/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/usando-tecnologia-para-hacer-crecer-localhub-con-emilio-montes-de-oca/",
+   "hacia": "/emilio-montes-de-oca/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/usando-tecnologia-para-hacer-crecer-localhub-con-emilio-montes-de-oca",
+   "hacia": "/emilio-montes-de-oca/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/valida-el-modelo-de-negocio-como-el-producto/",
+   "hacia": "/valida-el-modelo-de-negocio-como-el-producto/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/podcast/growthtacticspodcast/valida-el-modelo-de-negocio-como-el-producto",
+   "hacia": "/valida-el-modelo-de-negocio-como-el-producto/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/politicas-valores-/",
+   "hacia": "/mision-de-tu-empresa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/politicas-valores-",
+   "hacia": "/mision-de-tu-empresa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/politicas-valores-y-principios-de-p-g/",
+   "hacia": "/mision-de-tu-empresa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/politicas-valores-y-principios-de-p-g",
+   "hacia": "/mision-de-tu-empresa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/post-sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/pre-call/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-11-04"
+  },
+  {
+   "desde": "/pre-call",
+   "hacia": "/diagnostico/",
+   "dia": "2026-11-04"
+  },
+  {
+   "desde": "/pre-call/gracias/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-11-04"
+  },
+  {
+   "desde": "/pre-call/gracias",
+   "hacia": "/diagnostico/",
+   "dia": "2026-11-04"
+  },
+  {
+   "desde": "/precio-cobranza-inteligente/",
+   "hacia": "/cuanto-cuesta-automatizar-cobranza-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/precio-cobranza-inteligente",
+   "hacia": "/cuanto-cuesta-automatizar-cobranza-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/precio-dashboard-medida/",
+   "hacia": "/cuanto-cuesta-dashboard-ventas-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/precio-dashboard-medida",
+   "hacia": "/cuanto-cuesta-dashboard-ventas-pyme/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/procesos-crecimiento/",
+   "hacia": "/documentar-procesos-negocio/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/procesos-crecimiento",
+   "hacia": "/documentar-procesos-negocio/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/programa/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/programa",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/programa/4-cuadrantes/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/programa/4-cuadrantes",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/programa/excel-a-sistema/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/programa/excel-a-sistema",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/programa/founder-claude-code/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/programa/founder-claude-code",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/proposify/",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/proposify",
+   "hacia": "/proposify-vs-betterproposals/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/prospeccion-b2b-ia-precio/",
+   "hacia": "/precio-prospeccion-b2b/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/prospeccion-b2b-ia-precio",
+   "hacia": "/precio-prospeccion-b2b/",
+   "dia": "2026-11-09"
+  },
+  {
+   "desde": "/prospeccion-b2b/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/prospeccion-b2b",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/prospectos-el-linkedin/",
+   "hacia": "/simples-consejos-seguidores-linkedin/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/prospectos-el-linkedin",
+   "hacia": "/simples-consejos-seguidores-linkedin/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/proyectos-rentables/",
+   "hacia": "/proyectos-extras-rentables/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/proyectos-rentables",
+   "hacia": "/proyectos-extras-rentables/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/puzzle/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/puzzle",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/quick-win/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/quick-win",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/quien-es/",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/quien-es",
+   "hacia": "/gabriel-neuman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/claude-md-review/",
+   "hacia": "/12-reglas-claude-md/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/claude-md-review",
+   "hacia": "/12-reglas-claude-md/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/mcp-master-list/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/mcp-master-list",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/playbook-claude-cowork/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/playbook-claude-cowork",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/playbook-cowork-gnb/",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/playbook-cowork-gnb",
+   "hacia": "/como-instalar-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/podcast-toolkit/",
+   "hacia": "/sistema-repurposing-podcast-guesting/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/podcast-toolkit",
+   "hacia": "/sistema-repurposing-podcast-guesting/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/segundo-cerebro-starter-kit/",
+   "hacia": "/segundo-cerebro-con-ia-tres-carpetas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/recursos/segundo-cerebro-starter-kit",
+   "hacia": "/segundo-cerebro-con-ia-tres-carpetas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/registro-airtable/",
+   "hacia": "/soluciones-creadas-en-airtable/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/registro-airtable",
+   "hacia": "/soluciones-creadas-en-airtable/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/caveman/",
+   "hacia": "/caveman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/caveman",
+   "hacia": "/caveman/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/rtk/",
+   "hacia": "/rtk/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/rtk",
+   "hacia": "/rtk/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/understand-anything/",
+   "hacia": "/understand-anything/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/understand-anything",
+   "hacia": "/understand-anything/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/understand/",
+   "hacia": "/understand-anything/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repos/understand",
+   "hacia": "/understand-anything/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repurpose/",
+   "hacia": "/mejores-formas-reutilizar-contenido-2026/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/repurpose",
+   "hacia": "/mejores-formas-reutilizar-contenido-2026/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio/formulario-que-califica/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio/formulario-que-califica",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio/primer-prompt-util/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio/primer-prompt-util",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio/recordatorios-de-pago/",
+   "hacia": "/mejores-formas-automatizar-cobranza-2026/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/automatiza-tu-negocio/recordatorios-de-pago",
+   "hacia": "/mejores-formas-automatizar-cobranza-2026/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/equipo-ia/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/equipo-ia",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/ia-operaciones-negocio/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/ia-operaciones-negocio",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/ia-operaciones-negocio/10-must-have-claude-code-skills/",
+   "hacia": "/diario/2026-02-24-10-claude-code-skills-para-fundadores/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/retos/ia-operaciones-negocio/10-must-have-claude-code-skills",
+   "hacia": "/diario/2026-02-24-10-claude-code-skills-para-fundadores/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/reutiliza-tu-contenido/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/reutiliza-tu-contenido",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/saas/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/saas",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/salesforce/",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/salesforce",
+   "hacia": "/pipedrive-vs-hubspot/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/seo-podria-morir-menos-dos-anos/",
+   "hacia": "/seo-5-herramientas-gratuitas/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/seo-podria-morir-menos-dos-anos",
+   "hacia": "/seo-5-herramientas-gratuitas/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/servicios/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/servicios",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/bundles/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/bundles",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/chatea-con-tu-excel/",
+   "hacia": "/chatea-con-tu-excel-precio/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/chatea-con-tu-excel",
+   "hacia": "/chatea-con-tu-excel-precio/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/cobranza-inteligente/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/cobranza-inteligente",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/cotizaciones-automatizadas/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/cotizaciones-automatizadas",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/dashboards-operativos/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/dashboards-operativos",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/director-ingresos-fractional/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/sistemas/director-ingresos-fractional",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/sistemas/ingeniero-de-crecimiento/",
+   "hacia": "/ingeniero-de-crecimiento-marketing-engineer/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/sistemas/ingeniero-de-crecimiento",
+   "hacia": "/ingeniero-de-crecimiento-marketing-engineer/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/sistemas/plugin/",
+   "hacia": "/skill-stack/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/plugin",
+   "hacia": "/skill-stack/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/prospeccion-b2b/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/prospeccion-b2b",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/radar-semanal/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/radar-semanal",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/reclutamiento-con-ia/",
+   "hacia": "/software-de-reclutamiento-con-ia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/reclutamiento-con-ia",
+   "hacia": "/software-de-reclutamiento-con-ia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/repurpose-contenido/",
+   "hacia": "/reutiliza-contenido-ia-precio/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/repurpose-contenido",
+   "hacia": "/reutiliza-contenido-ia-precio/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/segundo-cerebro/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/segundo-cerebro",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/skill-stack/",
+   "hacia": "/skill-stack/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/skill-stack",
+   "hacia": "/skill-stack/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/validacion-datos/",
+   "hacia": "/validacion-datos-ia-precio/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sistemas/validacion-datos",
+   "hacia": "/validacion-datos-ia-precio/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/sitemap_index.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-10-24"
+  },
+  {
+   "desde": "/video-sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-10-24"
+  },
+  {
+   "desde": "/skills-pack/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/skills-pack",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/skills/",
+   "hacia": "/que-es-un-skill-de-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/skills",
+   "hacia": "/que-es-un-skill-de-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/skills/agentiza/",
+   "hacia": "/estructura-carpetas-skills-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/skills/agentiza",
+   "hacia": "/estructura-carpetas-skills-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/skills/carrusel-gnb/",
+   "hacia": "/que-es-un-skill-de-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/skills/carrusel-gnb",
+   "hacia": "/que-es-un-skill-de-claude-code/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/skills/wiki-init/",
+   "hacia": "/diario/2026-04-14-wiki-karpathy-en-gnbsite/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/skills/wiki-init",
+   "hacia": "/diario/2026-04-14-wiki-karpathy-en-gnbsite/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/software-factory/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/software-factory",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/soluciones-ia/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/soluciones-ia",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/stack/",
+   "hacia": "/herramientas-para-generar-sistemas-digitales/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/stack",
+   "hacia": "/herramientas-para-generar-sistemas-digitales/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/startup-lanzadas-sin-escribir-codigo/",
+   "hacia": "/nocode-startups-lanzadas-sin-escribir-codigo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/startup-lanzadas-sin-escribir-codigo",
+   "hacia": "/nocode-startups-lanzadas-sin-escribir-codigo/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/tag-sitemap.xml",
+   "hacia": "/sitemap-index.xml",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/talleres/de-usuario-a-operador-ia/",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/talleres/de-usuario-a-operador-ia",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/todoist/",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/todoist",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/trabaja-conmigo/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/trabaja-conmigo",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/trabajo-juntos/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/trabajo-juntos",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/trabajo/",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/trabajo",
+   "hacia": "/diagnostico/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/transformacion-digital-pymes/",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/transformacion-digital-pymes",
+   "hacia": "/agencia/",
+   "dia": "2026-10-31"
+  },
+  {
+   "desde": "/trello-ref/",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/trello-ref",
+   "hacia": "/monday-vs-trello-vs-todoist/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/tres-formas-faciles-crowd-worker-pueden-ayudar/",
+   "hacia": "/crowd-worker-todologo-ya-no-existe/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/tres-formas-faciles-crowd-worker-pueden-ayudar",
+   "hacia": "/crowd-worker-todologo-ya-no-existe/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/utmtracking/",
+   "hacia": "/utm-optimizar-estrategia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/utmtracking",
+   "hacia": "/utm-optimizar-estrategia/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/validar-su-idea-de-negocio-economicamente/",
+   "hacia": "/como-validar-idea-de-negocio/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/validar-su-idea-de-negocio-economicamente",
+   "hacia": "/como-validar-idea-de-negocio/",
+   "dia": "2026-11-13"
+  },
+  {
+   "desde": "/vercel/",
+   "hacia": "/donde-subir-app-vibecoding-guia-completa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/vercel",
+   "hacia": "/donde-subir-app-vibecoding-guia-completa/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/videos/marca-personal-ia-automatizacion/",
+   "hacia": "/marca-personal-para-founders/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/videos/marca-personal-ia-automatizacion",
+   "hacia": "/marca-personal-para-founders/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/videos/masterclass-n8n-introduccion/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/videos/masterclass-n8n-introduccion",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/videos/metodo-para-obsidian-segundo-cerebro/",
+   "hacia": "/segundo-cerebro-con-ia-tres-carpetas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/videos/metodo-para-obsidian-segundo-cerebro",
+   "hacia": "/segundo-cerebro-con-ia-tres-carpetas/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/workshops/",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/workshops",
+   "hacia": "/talleres/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/wpengine-aff/",
+   "hacia": "/bluehost-vs-wpengine/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/wpengine-aff",
+   "hacia": "/bluehost-vs-wpengine/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/zapier/",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/zapier",
+   "hacia": "/make-vs-zapier-vs-n8n/",
+   "dia": "2026-10-03"
+  },
+  {
+   "desde": "/curso/",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-09"
+  },
+  {
+   "desde": "/curso",
+   "hacia": "/comunidad/",
+   "dia": "2026-10-09"
+  },
+  {
+   "desde": "/kickoff/",
+   "hacia": "/hackaton-ia/",
+   "dia": "2026-10-14"
+  },
+  {
+   "desde": "/kickoff",
+   "hacia": "/hackaton-ia/",
+   "dia": "2026-10-14"
+  },
+  {
+   "desde": "/artefactos/clona-tu-voz/",
+   "hacia": "/repos/voicestudio/",
+   "dia": "2026-10-27"
+  },
+  {
+   "desde": "/artefactos/clona-tu-voz",
+   "hacia": "/repos/voicestudio/",
+   "dia": "2026-10-27"
+  },
+  {
+   "desde": "/artefactos/cuaderno-ceo-agentico/cuaderno-del-ceo-agentico.pdf",
+   "hacia": "/artefactos/cuaderno-ceo-agentico/",
+   "dia": "2026-10-27"
+  },
+  {
+   "desde": "/wp-content/uploads/2018/07/Prototipo-Digital.jpg",
+   "hacia": "/prototipo-proyecto-digital/",
+   "dia": "2026-11-02"
+  },
+  {
+   "desde": "/podcast/el-ceo-agentico/invitacion/",
+   "hacia": "/asi-lo-hago-yo/",
+   "dia": "2026-11-17"
+  },
+  {
+   "desde": "/podcast/el-ceo-agentico/invitacion",
+   "hacia": "/asi-lo-hago-yo/",
+   "dia": "2026-11-17"
+  }
+ ]
+}

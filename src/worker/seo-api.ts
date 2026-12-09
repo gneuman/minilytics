@@ -27,7 +27,7 @@ export async function seoResumen(c: Context<AppEnv>) {
   const [resumen, busquedas, paginas, pos] = await Promise.all([
     seoSummary(c.env, site, range),
     gscTop(c.env, site, range, 'query'),
-    gscTop(c.env, site, range, 'page'),
+    gscTop(c.env, site, range, 'page', { agrupar: c.req.query('agrupar') !== '0' }),
     posiciones(c.env, site),
   ]);
   return c.json({
@@ -38,6 +38,8 @@ export async function seoResumen(c: Context<AppEnv>) {
       series: c.req.query('series') === '1' ? resumen.gsc.series : undefined,
       busquedas: busquedas.rows.slice(0, Number(c.req.query('limite')) || 50),
       paginas: paginas.rows.slice(0, Number(c.req.query('limite')) || 50),
+      // With 301s, each page carries its old URLs in `hijos` (clicks/impressions they added and since when).
+      redirects: paginas.redirects ?? 0,
       error: resumen.gsc.error ?? busquedas.error ?? null,
     },
     domainRating: { ...resumen.dr, history: undefined, historial: resumen.dr.history, fuente: 'Domain Rating by Ahrefs' },
