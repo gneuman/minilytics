@@ -4,6 +4,8 @@ import { currencyDecimals } from './payments';
 import { breakdown, customers, funnel, overview, parseFilters, realtime, visitorProfile, visitors, type Ctx, type FunnelStep } from './stats';
 import { PERIODS, resolveRange, tzOffset } from './lib/time';
 import { BOT_GROUPS, BotFilterError, botSummary } from './bots';
+import { SEO_TOOLS, SEO_TOOL_NAMES, SeoToolError, callSeoTool, type Api } from './mcp-seo';
+import { TIMON_PROMPTS } from './timon-skills.gen';
 
 /**
  * Minilytics como servidor MCP (Streamable HTTP, sin estado, respuestas JSON) en POST /mcp: un asistente de IA lee
@@ -26,7 +28,9 @@ const INSTRUCTIONS = `Minilytics is the site owner's web analytics with revenue 
 - Filters (optional object) narrow everything to matching visits, e.g. {"source":"Google"}, {"country":"MX"}, {"utm_campaign":"launch"}, {"page":"/precios"}, {"goal":"signup"}. Use "" to match an empty value.
 - Prefer short periods and small limits; for "which X made money" use get_breakdown and sort by revenue.
 - get_overview's series also lists, per bucket, the changes logged on the site (cambios), so traffic spikes can be explained.
-- Crawler traffic (Googlebot, GPTBot, ClaudeBot, ChatGPT-User...) is separate from human visitors: use get_bot_traffic. It is only recorded when the site's server reports it; 0 usually means that isn't set up (site settings → Bot analytics in the dashboard).`;
+- Crawler traffic (Googlebot, GPTBot, ClaudeBot, ChatGPT-User...) is separate from human visitors: use get_bot_traffic. It is only recorded when the site's server reports it; 0 usually means that isn't set up (site settings → Bot analytics in the dashboard).
+
+SEO (Timón): for any SEO work, call seo_next first and follow the "timon" prompt. Work is split in three parts that never mix: timon_tecnico (Google can read the page), timon_desarrollo (the site is ordered so each page wins its search) and timon_creacion (new content with EEAT). Every decision answers two questions: which search does this page win, and does it show experience, expertise, authority and trust. All seo_* tools are free and read-only. Anything that spends credits, publishes, redirects or deletes needs a person's yes. Never invent figures, clients, testimonials or authors. Write in the site's language (Spanish for these sites).`;
 
 // ---------- tool definitions (JSON Schema)
 
@@ -385,7 +389,24 @@ export function rateLimited(key: string, now = Date.now()): boolean {
   return c.n > MAX_CALLS;
 }
 
-export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey: string): Promise<object | null> {
+/** Los prompts de Timón (skills/timon/*.md): la puerta, las tres partes y la lista de EEAT. */
+export const PROMPTS = TIMON_PROMPTS.map((p) => ({
+  name: p.name,
+  title: p.title,
+  description: p.description,
+  arguments: [{ name: 'tarea', description: 'Optional: what the person asked for (a URL, a search, an article).', required: false }],
+}));
+
+export function getPrompt(name: string, args: Record<string, unknown> = {}) {
+  const p = TIMON_PROMPTS.find((x) => x.name === name);
+  if (!p) return null;
+  const tarea = typeof args.tarea === 'string' && args.tarea.trim() ? `\n\n## Lo que pide la persona\n\n${args.tarea.trim().slice(0, 2000)}` : '';
+  return { description: p.description, messages: [{ role: 'user', content: { type: 'text', text: p.text + tarea } }] };
+}
+
+export const ALL_TOOLS = [...TOOLS, ...SEO_TOOLS];
+
+export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey: string, api?: Api): Promise<object | null> {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return rpcError(msg?.id, -32600, 'Invalid JSON-RPC request');
   }
@@ -398,7 +419,7 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
       const asked = typeof p.protocolVersion === 'string' ? p.protocolVersion : LATEST;
       return rpcResult(msg.id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : LATEST,
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: { name: 'minilytics', title: `Minilytics · ${site.domain}`, version: SERVER_VERSION },
         instructions: INSTRUCTIONS,
       });
@@ -406,25 +427,35 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
     case 'ping':
       return rpcResult(msg.id, {});
     case 'tools/list':
-      return rpcResult(msg.id, { tools: TOOLS });
+      return rpcResult(msg.id, { tools: ALL_TOOLS });
     case 'resources/list':
       return rpcResult(msg.id, { resources: [] });
     case 'resources/templates/list':
       return rpcResult(msg.id, { resourceTemplates: [] });
     case 'prompts/list':
-      return rpcResult(msg.id, { prompts: [] });
+      return rpcResult(msg.id, { prompts: PROMPTS });
+    case 'prompts/get': {
+      const got = getPrompt(String(p.name ?? ''), p.arguments && typeof p.arguments === 'object' ? p.arguments : {});
+      return got ? rpcResult(msg.id, got) : rpcError(msg.id, -32602, `Unknown prompt: ${String(p.name ?? '')}`);
+    }
     case 'tools/call': {
       const name = String(p.name ?? '');
-      if (!TOOLS.some((t) => t.name === name)) return rpcError(msg.id, -32602, `Unknown tool: ${name}`);
+      if (!ALL_TOOLS.some((t) => t.name === name)) return rpcError(msg.id, -32602, `Unknown tool: ${name}`);
       if (rateLimited(limitKey)) {
         return rpcResult(msg.id, { isError: true, content: [{ type: 'text', text: 'Rate limit reached (150 calls per 5 minutes). Wait a few minutes and try again.' }] });
       }
       try {
-        const data = await callTool(env, site, name, p.arguments && typeof p.arguments === 'object' ? p.arguments : {});
+        const args = p.arguments && typeof p.arguments === 'object' ? p.arguments : {};
+        let data: unknown;
+        if (SEO_TOOL_NAMES.has(name)) {
+          if (!api) throw new ToolError('SEO tools are not available on this connection.');
+          data = await callSeoTool(api, name, args);
+        } else data = await callTool(env, site, name, args);
         return rpcResult(msg.id, { content: [{ type: 'text', text: JSON.stringify(data) }] });
       } catch (e) {
-        const text = e instanceof ToolError ? e.message : `Minilytics error: ${(e as Error).message}`;
-        if (!(e instanceof ToolError)) console.error('mcp tool failed', name, e);
+        const known = e instanceof ToolError || e instanceof SeoToolError;
+        const text = known ? (e as Error).message : `Minilytics error: ${(e as Error).message}`;
+        if (!known) console.error('mcp tool failed', name, e);
         return rpcResult(msg.id, { isError: true, content: [{ type: 'text', text }] });
       }
     }
@@ -433,8 +464,26 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
   }
 }
 
+/**
+ * Las herramientas de SEO llaman por dentro a /api/v1/seo/* con la misma llave (y x-sitio, si es la de agentes):
+ * la API decide qué sitio es, igual que en una llamada de afuera.
+ */
+export function apiInterna(c: Context<AppEnv>, fetchApp: (req: Request) => Response | Promise<Response>): Api {
+  return async (path) => {
+    const headers = new Headers();
+    for (const h of ['authorization', 'x-sitio']) {
+      const v = c.req.header(h);
+      if (v) headers.set(h, v);
+    }
+    headers.set('x-quien', 'mcp');
+    const res = await fetchApp(new Request(new URL(path, c.req.url), { headers }));
+    const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    return { status: res.status, body };
+  };
+}
+
 /** POST /mcp. requireApiKey ya dejó el sitio de la llave en c.get('site'). */
-export async function mcpPost(c: Context<AppEnv>) {
+export async function mcpPost(c: Context<AppEnv>, api?: Api) {
   const site = c.get('site');
   let body: unknown;
   try {
@@ -445,7 +494,7 @@ export async function mcpPost(c: Context<AppEnv>) {
   const batch = Array.isArray(body);
   const msgs = (batch ? body : [body]) as RpcRequest[];
   if (!msgs.length || msgs.length > 20) return c.json(rpcError(null, -32600, 'Send 1 to 20 messages'), 400);
-  const out = (await Promise.all(msgs.map((m) => handleRpc(c.env, site, m, site.id)))).filter((r): r is object => r !== null);
+  const out = (await Promise.all(msgs.map((m) => handleRpc(c.env, site, m, site.id, api)))).filter((r): r is object => r !== null);
   if (!out.length) return c.body(null, 202);
   return c.json(batch ? out : out[0]);
 }

@@ -191,6 +191,19 @@ curl -X POST https://analitica.gnb.mx/mcp \
 
 Ported from surendrapandar/minilytics (MIT) without its OAuth layer: here the identity is the site key.
 
+**SEO (Timón).** Nine more read-only, free tools that answer exactly what the matching `/api/v1/seo/*` GET answers
+(the MCP calls it inside with the same key): `seo_next` (start here), `seo_context`, `seo_summary`,
+`seo_opportunities`, `seo_indexing`, `seo_changes`, `seo_positions`, `seo_redirects`, `seo_plan`. Nothing that
+spends credits or writes is exposed.
+
+**Prompts.** The Timón skill, in three parts that never mix, plus its EEAT checklist: `timon` (the entry point:
+reads `seo_next` and routes each job), `timon_tecnico` (Google can read the page), `timon_desarrollo` (the site is
+ordered so each page wins its search), `timon_creacion` (new content, course method + EEAT) and `timon_eeat`. Each
+takes an optional `tarea` argument. The source is `skills/timon/*.md`; after editing, run
+`node scripts/skills/armar.mjs` (a test fails if `src/worker/timon-skills.gen.ts` is stale).
+
+`/mcp` is in `run_worker_first` (wrangler.jsonc): without it the static assets answer `POST /mcp` with 405.
+
 ## Ingest endpoints
 
 ### `POST /api/v1/events` — external metrics
