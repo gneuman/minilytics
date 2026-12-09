@@ -60,6 +60,14 @@ export function App() {
   // A referrer's private page needs no login.
   const ref = /^\/r\/([\w-]+)\/?$/.exec(path);
   if (ref) return <Referidor token={ref[1]} />;
+  // Un panel público de solo lectura tampoco: se ve como cliente (sin nada de administrador).
+  const share = /^\/share\/([a-z0-9]+)\/?$/.exec(path);
+  if (share)
+    return (
+      <YoContext.Provider value={{ role: 'client', name: null }}>
+        <Dashboard shareToken={share[1]} />
+      </YoContext.Provider>
+    );
   if (auth === null) return null;
   if (!auth) return <Login onLogin={cargar} />;
   return (

@@ -5,6 +5,10 @@ export interface Dash {
   site: Site;
   q: Query;
   reloadKey: number;
+  /** Prefijo de la API de este panel: /api/sites/<id>, o /api/share/<token> en un enlace público. */
+  base: string;
+  /** Panel público de solo lectura: sin identidades, sin editar y sin las secciones privadas. */
+  shared: boolean;
   decimals: number;
   money: (minor: number, compact?: boolean) => string;
   addFilter: (key: string, value: string) => void;

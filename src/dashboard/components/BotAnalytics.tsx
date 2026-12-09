@@ -18,7 +18,7 @@ interface BotData {
   pages: { path: string; requests: number }[];
   pageTraffic: { bucket: string; path: string; requests: number }[];
   pageBots: (BotRow & { hostname: string; path: string })[];
-  recent: { ts: number; bot: string; category: string; hostname: string; path: string }[];
+  recent: { ts: number; bot: string; category: string; hostname: string; path: string; requests: number }[];
 }
 const GROUP_KEYS: Group[] = ['answers', 'indexing', 'training', 'other'];
 function CategoryIcon({ type }: { type: Group | 'robot' }) {
@@ -41,13 +41,18 @@ function provider(bot: string): string {
   if (/Perplexity/.test(bot)) return 'Perplexity';
   if (/Google/.test(bot)) return 'Google';
   if (/Bing/.test(bot)) return 'Bing';
-  if (/DuckDuck/.test(bot)) return 'DuckDuckGo';
+  if (/DuckDuck|DuckAssist/.test(bot)) return 'DuckDuckGo';
+  if (/Meta-|FacebookBot/.test(bot)) return 'Meta';
+  if (/Applebot/.test(bot)) return 'Apple';
+  if (/Amazonbot/.test(bot)) return 'Amazon';
+  if (/MistralAI/.test(bot)) return 'Mistral';
+  if (bot === 'CCBot') return 'Common Crawl';
   return bot;
 }
 
 export function BotAnalytics() {
   const t = useT();
-  const { site, q, reloadKey } = useDash();
+  const { site, base, q, reloadKey } = useDash();
   const [active, setActive] = useState<Group>('answers');
   // null means all; [] deliberately means none.
   const [selectedBots, setSelectedBots] = useState<string[] | null>(null);
@@ -72,7 +77,7 @@ export function BotAnalytics() {
     controls.current?.querySelector<HTMLInputElement>('[role="dialog"] input')?.focus();
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
   }, [menu]);
-  const url = `/api/sites/${site.id}/bots?${qs({ ...q, filters: {} })}`;
+  const url = `${base}/bots?${qs({ ...q, filters: {} })}`;
   const { data: all, error: baseError } = useApi<BotData>(url, reloadKey);
   const options = useMemo(() => {
     if (!all) return null;
@@ -185,7 +190,7 @@ export function BotAnalytics() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 px-5 py-3 text-xs text-stone-400"><p>{t('bots.footer', { tz: site.timezone })}</p><button className="font-medium text-stone-500 hover:text-ink" aria-expanded={showRecent} onClick={() => setShowRecent(!showRecent)}>{showRecent ? t('bots.hideRecent') : t('bots.showRecent')} {showRecent ? '↑' : '↓'}</button></div>
         {content.rows.length > 10 && <p className="px-5 pb-3 text-xs text-stone-400">{t('bots.topN', { view: viewLabel(view) })}</p>}
-        {showRecent && <div className="overflow-auto border-t border-stone-100 px-5 pb-4"><table className="w-full text-left text-sm"><thead><tr className="text-stone-400"><th scope="col" className="py-3">{t('bots.col.time', { tz: site.timezone })}</th><th scope="col">{t('bots.col.crawler')}</th><th scope="col">{t('bots.col.page')}</th></tr></thead><tbody>{data.recent.map((r, i) => <tr key={i} className="border-t border-stone-100"><td className="whitespace-nowrap py-3 pr-4">{new Date(r.ts).toLocaleString(undefined, { timeZone: site.timezone })}</td><td className="pr-4">{r.bot}</td><td className="break-all">{r.hostname}{r.path}</td></tr>)}</tbody></table><p className="text-xs text-stone-400">{t('bots.recentNote')}</p></div>}
+        {showRecent && <div className="overflow-auto border-t border-stone-100 px-5 pb-4"><table className="w-full text-left text-sm"><thead><tr className="text-stone-400"><th scope="col" className="py-3">{t('bots.col.time', { tz: site.timezone })}</th><th scope="col">{t('bots.col.crawler')}</th><th scope="col">{t('bots.col.page')}</th><th scope="col" className="text-right">{t('bots.col.requests')}</th></tr></thead><tbody>{data.recent.map((r, i) => <tr key={i} className="border-t border-stone-100"><td className="whitespace-nowrap py-3 pr-4">{new Date(r.ts).toLocaleString(undefined, { timeZone: site.timezone })}</td><td className="pr-4">{r.bot}</td><td className="break-all pr-4">{r.hostname}{r.path}</td><td className="text-right tabular-nums">{fmtNumber(r.requests)}</td></tr>)}</tbody></table><p className="text-xs text-stone-400">{t('bots.recentNote')}</p></div>}
       </>}
   </section>;
 }

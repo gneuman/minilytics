@@ -1,3 +1,4 @@
+import { HTTPException } from 'hono/http-exception';
 import { Hono, type Context, type Next } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -13,7 +14,9 @@ import { limpiarIntentos, registrarIntento } from './lib/login-limite';
 import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, realtime, visitorProfile, visitors, type FunnelStep } from './stats';
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
-import { collectBot, botStats } from './bots';
+import { collectBot, botStats, MAX_BODY as BOTS_MAX_BODY } from './bots';
+import { newShareToken, shareRoutes } from './share';
+import { mcpOther, mcpPost } from './mcp';
 import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
@@ -88,6 +91,11 @@ app.get('/api/v1/read/breakdown', async (c) => {
   }
 });
 app.get('/api/v1/read/ai', handleAiApi);
+
+// MCP de solo lectura para asistentes de IA (ver mcp.ts): un sitio por llave, como /api/v1/read.
+app.use('/mcp', keyOAgente);
+app.post('/mcp', mcpPost);
+app.on(['GET', 'DELETE'], '/mcp', mcpOther);
 // SEO: the single source for agents (Simón, Grok, n8n, the prospect file). See docs/API.md.
 app.use('/api/v1/seo/*', keyOAgente);
 app.get('/api/v1/seo/resumen', seoResumen);
@@ -253,9 +261,12 @@ app.get('/api/v1/read/visitors', async (c) => c.json(await visitors(makeCtx(c)))
 app.get('/api/v1/read/visitors/:vid', async (c) =>
   c.json(await visitorProfile(c.env.DB, c.get('site'), c.req.param('vid'))),
 );
-app.post('/api/v1/bots', bodyLimit({ maxSize: 4096, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
+app.post('/api/v1/bots', bodyLimit({ maxSize: BOTS_MAX_BODY, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
 
 // The referrer's own page (/r/<token>): their link and their results. Public by its token.
+// Paneles públicos de solo lectura, sin login (ver share.ts).
+app.route('/api/share', shareRoutes);
+
 app.get('/api/public/referidor/:token', async (c) => {
   const r = await paginaReferidor(c.env.DB, c.req.param('token'));
   return r ? c.json(r) : c.json({ error: 'not found' }, 404);
@@ -389,6 +400,7 @@ const publicSite = (s: Site, who?: Who) => ({
   ...s,
   // A client never sees the site's API key or webhook secrets.
   api_key: who?.role === 'client' ? '' : s.api_key,
+  share_token: who?.role === 'client' ? null : (s.share_token ?? null),
   dodo_webhook_secret: s.dodo_webhook_secret ? '••••••••' : null,
   stripe_webhook_secret: s.stripe_webhook_secret ? '••••••••' : null,
 });
@@ -682,11 +694,20 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
   return c.json({ api_key: key });
 });
 
+// Enciende o apaga el enlace público del panel. Apagar olvida el token: un enlace compartido antes deja de servir.
+app.post('/api/sites/:id/share', requireAdmin, async (c) => {
+  const b = await c.req.json<{ enabled?: boolean }>().catch(() => ({}) as { enabled?: boolean });
+  const site = c.get('site');
+  const token = b.enabled ? (site.share_token ?? newShareToken()) : null;
+  await c.env.DB.prepare('UPDATE sites SET share_token = ? WHERE id = ?').bind(token, site.id).run();
+  return c.json({ share_token: token });
+});
+
 app.delete('/api/sites/:id', async (c) => {
   const id = c.get('site').id;
   await c.env.DB.batch(
     // Todo lo guardado del sitio, para que borrarlo elimine de verdad los datos de sus visitantes.
-    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas'].map((t) =>
+    ['events', 'sessions', 'visitors', 'payments', 'payment_claims', 'funnels', 'bot_requests', 'bot_hits', 'gsc_daily', 'domain_ratings', 'payment_attribution', 'payment_questions', 'client_attribution', 'rankings', 'referrers', 'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE site_id = ?`).bind(id),
     ).concat(c.env.DB.prepare('DELETE FROM sites WHERE id = ?').bind(id)),
   );
@@ -924,6 +945,18 @@ app.get('/', async (c) => {
 
 // Everything else is the dashboard (static files).
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
+
+// Los errores inesperados responden en JSON para que el panel diga qué pasó. El común en el plan gratis es el
+// límite diario de lecturas de D1: toda consulta falla hasta que se reinicia a las 00:00 UTC (18:00 en CDMX).
+// Idea portada de surendrapandar/minilytics (MIT), commit 47de5fb.
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return err.getResponse();
+  console.error(err);
+  if (/daily row (read|write) limit/i.test(err.message)) {
+    return c.json({ error: 'La base de datos llegó al límite diario gratis de Cloudflare. Se reinicia a las 00:00 UTC (18:00 en CDMX) o con el plan Workers Paid.' }, 503);
+  }
+  return c.json({ error: 'Algo salió mal. Intenta de nuevo en un momento.' }, 500);
+});
 
 export default {
   fetch: app.fetch,
