@@ -52,7 +52,7 @@ function provider(bot: string): string {
 
 export function BotAnalytics() {
   const t = useT();
-  const { site, q, reloadKey } = useDash();
+  const { site, base, q, reloadKey } = useDash();
   const [active, setActive] = useState<Group>('answers');
   // null means all; [] deliberately means none.
   const [selectedBots, setSelectedBots] = useState<string[] | null>(null);
@@ -77,7 +77,7 @@ export function BotAnalytics() {
     controls.current?.querySelector<HTMLInputElement>('[role="dialog"] input')?.focus();
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
   }, [menu]);
-  const url = `/api/sites/${site.id}/bots?${qs({ ...q, filters: {} })}`;
+  const url = `${base}/bots?${qs({ ...q, filters: {} })}`;
   const { data: all, error: baseError } = useApi<BotData>(url, reloadKey);
   const options = useMemo(() => {
     if (!all) return null;

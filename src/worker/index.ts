@@ -15,6 +15,7 @@ import { breakdown, cambios, cleanFunnel, customers, funnel, makeCtx, overview, 
 import { handleSummaryApi } from './summary';
 import { handleAiApi } from './ai';
 import { collectBot, botStats, MAX_BODY as BOTS_MAX_BODY } from './bots';
+import { newShareToken, shareRoutes } from './share';
 import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
@@ -252,6 +253,9 @@ app.get('/api/v1/read/visitors/:vid', async (c) =>
 app.post('/api/v1/bots', bodyLimit({ maxSize: BOTS_MAX_BODY, onError: c => c.json({ error: 'Payload too large' }, 413) }), collectBot);
 
 // The referrer's own page (/r/<token>): their link and their results. Public by its token.
+// Paneles públicos de solo lectura, sin login (ver share.ts).
+app.route('/api/share', shareRoutes);
+
 app.get('/api/public/referidor/:token', async (c) => {
   const r = await paginaReferidor(c.env.DB, c.req.param('token'));
   return r ? c.json(r) : c.json({ error: 'not found' }, 404);
@@ -385,6 +389,7 @@ const publicSite = (s: Site, who?: Who) => ({
   ...s,
   // A client never sees the site's API key or webhook secrets.
   api_key: who?.role === 'client' ? '' : s.api_key,
+  share_token: who?.role === 'client' ? null : (s.share_token ?? null),
   dodo_webhook_secret: s.dodo_webhook_secret ? '••••••••' : null,
   stripe_webhook_secret: s.stripe_webhook_secret ? '••••••••' : null,
 });
@@ -676,6 +681,15 @@ app.post('/api/sites/:id/rotate-key', async (c) => {
   const key = 'ml_' + randomId(16);
   await c.env.DB.prepare('UPDATE sites SET api_key = ? WHERE id = ?').bind(key, c.get('site').id).run();
   return c.json({ api_key: key });
+});
+
+// Enciende o apaga el enlace público del panel. Apagar olvida el token: un enlace compartido antes deja de servir.
+app.post('/api/sites/:id/share', requireAdmin, async (c) => {
+  const b = await c.req.json<{ enabled?: boolean }>().catch(() => ({}) as { enabled?: boolean });
+  const site = c.get('site');
+  const token = b.enabled ? (site.share_token ?? newShareToken()) : null;
+  await c.env.DB.prepare('UPDATE sites SET share_token = ? WHERE id = ?').bind(token, site.id).run();
+  return c.json({ share_token: token });
 });
 
 app.delete('/api/sites/:id', async (c) => {

@@ -28,6 +28,37 @@ function Section({ title, desc, children }: { title: string; desc?: ReactNode; c
   );
 }
 
+/** El enlace público de solo lectura del panel. Apagarlo lo revoca; encenderlo otra vez da uno nuevo. */
+function ShareSection({ site, onChange }: { site: Site; onChange: (token: string | null) => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const url = site.share_token ? `${window.location.origin}/share/${site.share_token}/` : '';
+  const toggle = async () => {
+    if (site.share_token && !confirm(t('settings.share.offConfirm'))) return;
+    setBusy(true);
+    try {
+      const r = await api<{ share_token: string | null }>(`/api/sites/${site.id}/share`, { method: 'POST', json: { enabled: !site.share_token } });
+      onChange(r.share_token);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title={t('settings.share.title')} desc={t('settings.share.desc')}>
+      <label className="flex items-center gap-3 text-sm">
+        <input type="checkbox" className="h-4 w-4" checked={!!site.share_token} disabled={busy} onChange={toggle} />
+        {site.share_token ? t('settings.share.on') : t('settings.share.off')}
+      </label>
+      {url && (
+        <div className="mt-3">
+          <Code>{url}</Code>
+          <p className="mt-2 text-xs text-stone-500">{t('settings.share.note')}</p>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 function Code({ children }: { children: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
@@ -353,6 +384,8 @@ curl -X POST ${origin}/api/v1/goals \\
           {error || saved}
         </div>
       )}
+
+      <ShareSection site={site} onChange={(share_token) => setSite({ ...site, share_token })} />
 
       <Section title={t('settings.danger.title')}>
         <button

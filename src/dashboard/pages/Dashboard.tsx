@@ -41,10 +41,15 @@ const FILTER_LABELS: Record<string, { tKey: string; dim: string }> = {
   goal: { tKey: 'dashboard.filter.goal', dim: 'goal' },
 };
 
-export function Dashboard({ siteId }: { siteId: string }) {
+/**
+ * El panel de un sitio. Con `shareToken` es el panel público de solo lectura (/share/<token>): sin login, sin
+ * identidades, sin editar y sin las secciones privadas (SEO, cambios, atribución, ajustes).
+ */
+export function Dashboard({ siteId, shareToken }: { siteId?: string; shareToken?: string }) {
   const t = useT();
-  const [q, update] = useQueryState(siteId);
-  const esAdmin = useEsAdmin();
+  const shared = !!shareToken;
+  const [q, update] = useQueryState(siteId ?? `share-${shareToken}`);
+  const esAdmin = useEsAdmin() && !shared;
   const [reloadKey, setReloadKey] = useState(0);
   const [visitor, setVisitor] = useState<string | null>(null);
   // undefined = closed, null = every sale of the period, string = one chart bucket.
@@ -61,9 +66,11 @@ export function Dashboard({ siteId }: { siteId: string }) {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, []);
-  const { data: sites } = useApi<Site[]>('/api/sites');
-  const site = sites?.find((s) => s.id === siteId);
-  const { data: overview, loading } = useApi<Overview>(site ? `/api/sites/${siteId}/overview?${qs(q)}` : null, reloadKey);
+  const base = shared ? `/api/share/${shareToken}` : `/api/sites/${siteId}`;
+  const { data: sites } = useApi<Site[]>(shared ? null : '/api/sites');
+  const { data: sharedSite, error: shareError } = useApi<Site>(shared ? `${base}/site` : null);
+  const site = shared ? (sharedSite ?? undefined) : sites?.find((s) => s.id === siteId);
+  const { data: overview, loading } = useApi<Overview>(site ? `${base}/overview?${qs(q)}` : null, reloadKey);
 
   const addFilter = useCallback((key: string, value: string) => update({ filters: { ...q.filters, [key]: value } }), [q.filters, update]);
   const removeFilter = (key: string) => {
@@ -76,14 +83,18 @@ export function Dashboard({ siteId }: { siteId: string }) {
     const decimals = overview?.decimals ?? 2;
     return {
       site,
+      base,
+      shared,
       q,
       reloadKey,
       decimals,
       money: (minor, compact) => fmtMoney(minor, site.currency, decimals, compact),
       addFilter,
-      openVisitor: setVisitor,
+      openVisitor: shared ? () => {} : setVisitor,
     };
-  }, [site, q, reloadKey, overview?.decimals, addFilter]);
+  }, [site, base, shared, q, reloadKey, overview?.decimals, addFilter]);
+
+  if (shared && shareError) return <div className="p-10 text-center text-stone-500">{t('share.notFound')}</div>;
 
   if (sites && !site) {
     return (
@@ -127,13 +138,17 @@ export function Dashboard({ siteId }: { siteId: string }) {
           {esAdmin && <AtribucionPanel onVerVentas={() => setVentasDe(null)} />}
         </div>
 
-        <div className="mt-5">
-          <SeoPanel />
-        </div>
+        {!shared && (
+          <>
+            <div className="mt-5">
+              <SeoPanel />
+            </div>
 
-        <div className="mt-5">
-          <CambiosPanel />
-        </div>
+            <div className="mt-5">
+              <CambiosPanel />
+            </div>
+          </>
+        )}
 
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <Panel
@@ -175,6 +190,7 @@ export function Dashboard({ siteId }: { siteId: string }) {
         <BotAnalytics key={site.id} />
 
         <p className="mt-8 text-center text-xs text-stone-400">
+          {shared && <>{t('share.readOnly')} · </>}
           {t('dashboard.timesIn', { tz: site.timezone })} · {t('dashboard.revenueIn', { currency: site.currency })}
           {esAdmin && (
             <>
