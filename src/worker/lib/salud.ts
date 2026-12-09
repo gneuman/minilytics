@@ -3,6 +3,8 @@
  * Idea tomada de OpenSEO (every-app/open-seo, MIT): rastreo propio gratis + Lighthouse y backlinks
  * de DataForSEO. Aquí solo vive la lógica pura: leer el sitemap y el HTML, encontrar los problemas y
  * armar el reporte. Pedir las páginas y llamar a DataForSEO es de ../salud.ts.
+ * Los 27 chequeos siguen la lista de problemas de conqueror-seo (Shipper-dot-now, AGPL-3.0): de ahí solo
+ * se tomó la idea de qué revisar; el código y los textos están escritos aquí desde cero.
  */
 import type { ReporteEntrada } from '../reportes';
 
@@ -12,6 +14,15 @@ export const MAX_PAGINAS = 20;
 export const MAX_VELOCIDAD = 3;
 
 // ---------- sitemap y HTML
+
+const ruta = (u: string) => {
+  try {
+    const x = new URL(u);
+    return x.pathname + x.search || '/';
+  } catch {
+    return u;
+  }
+};
 
 const decodificar = (s: string) =>
   s
@@ -71,6 +82,21 @@ export interface Lectura {
   h1: number;
   noindex: boolean;
   canonical: string | null;
+  /** Every distinct canonical declared in the HTML (more than one is a conflict). */
+  canonicales: string[];
+  /** Words of visible text, without menus, header, footer, scripts or styles. */
+  palabras: number;
+  /** Fingerprint of that text, to find pages with the same content. */
+  huella: string;
+  imagenes: number;
+  /** <img> without an alt attribute (alt="" is fine: decorative image). */
+  imagenesSinAlt: number;
+  /** All http(s) links of the page, inside or outside the site. */
+  enlaces: number;
+  /** Links to the same site, resolved and without #fragment or ?query. */
+  internos: string[];
+  /** First jump in the heading levels, like 'H2 → H4', or null. */
+  saltoEncabezado: string | null;
 }
 
 const meta = (html: string, nombre: string) => {
@@ -84,28 +110,156 @@ const meta = (html: string, nombre: string) => {
   return null;
 };
 
-/** What a crawler reads from a page's HTML: title, description, how many H1, noindex and canonical. */
-export function leerPagina(html: string): Lectura {
+/** Visible text: no head, scripts, styles, menus, header or footer (they repeat on every page). */
+export function textoVisible(html: string): string {
+  return decodificar(
+    html
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(head|script|style|noscript|svg|template|nav|header|footer)[\s>][\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' '),
+  );
+}
+
+/** FNV-1a, 32 bits: enough to tell if two texts are the same, without crypto. */
+function huellaDe(texto: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16);
+}
+
+const mismoHost = (a: string, b: string) => {
+  try {
+    return new URL(a).hostname.replace(/^www\./, '').toLowerCase() === new URL(b).hostname.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return false;
+  }
+};
+
+/** What a crawler reads from a page's HTML. `base` is the page's URL, to resolve links and canonicals. */
+export function leerPagina(html: string, base?: string): Lectura {
   const t = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const titulo = t ? decodificar(t[1]) || null : null;
   const d = meta(html, 'description');
   const robots = meta(html, 'robots') ?? '';
-  const can = html.match(/<link\s[^>]*rel\s*=\s*["']canonical["'][^>]*>/i)?.[0].match(/href\s*=\s*["']([^"']+)["']/i)?.[1] ?? null;
-  return { titulo, descripcion: d || null, h1: (html.match(/<h1[\s>]/gi) ?? []).length, noindex: /noindex/i.test(robots), canonical: can };
+  const resolver = (u: string) => {
+    try {
+      return base ? new URL(decodificar(u), base).toString() : decodificar(u);
+    } catch {
+      return decodificar(u);
+    }
+  };
+  const canonicales = [
+    ...new Set(
+      [...html.matchAll(/<link\s[^>]*rel\s*=\s*["']canonical["'][^>]*>/gi)]
+        .map((m) => m[0].match(/href\s*=\s*["']([^"']+)["']/i)?.[1])
+        .filter((h): h is string => !!h)
+        .map(resolver),
+    ),
+  ];
+  const texto = textoVisible(html);
+  const imgs = [...html.matchAll(/<img\s[^>]*>/gi)].map((m) => m[0]);
+  const todos = base ? enlacesInternos(html, base) : [];
+  // Heading levels in order; a jump down of more than one level (H2 → H4) breaks the outline.
+  let saltoEncabezado: string | null = null;
+  let previo = 0;
+  for (const m of html.matchAll(/<h([1-6])[\s>]/gi)) {
+    const n = Number(m[1]);
+    if (previo && n > previo + 1 && !saltoEncabezado) saltoEncabezado = `H${previo} → H${n}`;
+    previo = n;
+  }
+  return {
+    titulo,
+    descripcion: d || null,
+    h1: (html.match(/<h1[\s>]/gi) ?? []).length,
+    noindex: /noindex/i.test(robots),
+    canonical: canonicales[0] ?? null,
+    canonicales,
+    palabras: texto ? texto.split(' ').filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0,
+    huella: huellaDe(texto.toLowerCase()),
+    imagenes: imgs.length,
+    imagenesSinAlt: imgs.filter((i) => !/\salt\s*=/i.test(i)).length,
+    enlaces: todos.length,
+    internos: base ? todos.filter((u) => mismoHost(u, base)) : [],
+    saltoEncabezado,
+  };
+}
+
+/** The canonical of an HTTP `Link` header, or null. */
+export function canonicalDeCabecera(link: string | null, base: string): string | null {
+  if (!link) return null;
+  for (const parte of link.split(/,(?=\s*<)/)) {
+    const m = parte.match(/<([^>]+)>\s*;(.*)$/);
+    if (m && /rel\s*=\s*"?canonical"?/i.test(m[2])) {
+      try {
+        return new URL(m[1].trim(), base).toString();
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
 }
 
 // ---------- problemas
 
 export interface PaginaRevisada {
   url: string;
-  /** HTTP status; 0 = it didn't answer. */
+  /** HTTP status; 0 = it didn't answer. With a redirect, the status of the first answer. */
   estado: number;
-  /** Where a 3xx sends to. */
+  /** Where a 3xx sends to (first hop). */
   destino?: string | null;
+  /** Every hop after the first answer, in order, when the redirect was followed. */
+  saltos?: string[];
+  /** Status of the last hop followed (0 = it didn't answer). */
+  estadoFinal?: number;
+  /** The redirects come back to a URL already visited. */
+  bucle?: boolean;
+  /** Milliseconds until the server answered. */
+  ms?: number;
+  /** Canonical in the HTTP `Link` header. */
+  canonicalHttp?: string | null;
+  /** noindex in the `X-Robots-Tag` header. */
+  noindexHttp?: boolean;
   lectura?: Lectura | null;
 }
 
-export type TipoProblema = 'rota' | 'no_responde' | 'redirige' | 'sin_titulo' | 'titulo_largo' | 'titulo_repetido' | 'sin_descripcion' | 'sin_h1' | 'varios_h1' | 'noindex';
+/** An internal link target that wasn't crawled but was checked: only its status matters. */
+export interface DestinoRevisado {
+  url: string;
+  estado: number;
+}
+
+export type TipoProblema =
+  | 'rota'
+  | 'error_servidor'
+  | 'no_responde'
+  | 'bloqueada'
+  | 'bucle_redirecciones'
+  | 'enlace_roto'
+  | 'noindex'
+  | 'sin_titulo'
+  | 'canonical_conflicto'
+  | 'contenido_repetido'
+  | 'titulo_repetido'
+  | 'descripcion_repetida'
+  | 'sin_h1'
+  | 'cadena_redirecciones'
+  | 'poco_texto'
+  | 'sin_descripcion'
+  | 'sin_enlaces'
+  | 'imagenes_sin_alt'
+  | 'titulo_largo'
+  | 'titulo_corto'
+  | 'descripcion_larga'
+  | 'descripcion_corta'
+  | 'varios_h1'
+  | 'encabezados_saltados'
+  | 'lenta'
+  | 'canonical_otra'
+  | 'redirige';
 
 export interface Problema {
   tipo: TipoProblema;
@@ -116,44 +270,142 @@ export interface Problema {
 /** Each kind of problem: how bad it is and what to do, in plain words. The order is the priority. */
 export const PROBLEMAS: Record<TipoProblema, { grave: boolean; que: string; arreglo: string }> = {
   rota: { grave: true, que: 'Página rota', arreglo: 'Arréglala o redirígela a la página que la reemplaza' },
+  error_servidor: { grave: true, que: 'Error del servidor', arreglo: 'Revisa el servidor o el código de esa página: hoy no carga para nadie' },
   no_responde: { grave: true, que: 'No respondió', arreglo: 'Revisa que el servidor esté arriba y no tarde más de 10 s' },
+  bloqueada: { grave: true, que: 'Bloqueó al rastreador', arreglo: 'Revisa el firewall o la protección contra bots: si Google tampoco entra, la página no sale' },
+  bucle_redirecciones: { grave: true, que: 'Redirección en círculo', arreglo: 'Corrige las reglas de redirección: la página nunca termina de cargar' },
+  enlace_roto: { grave: true, que: 'Enlace a una página rota', arreglo: 'Cambia el enlace a una página que sí exista, o redirige la rota' },
   noindex: { grave: true, que: 'Google tiene prohibido mostrarla', arreglo: 'Quita el noindex si quieres que salga en Google' },
   sin_titulo: { grave: true, que: 'Sin título', arreglo: 'Ponle un título con la búsqueda que quieres ganar' },
+  canonical_conflicto: { grave: false, que: 'Canonical contradictorio', arreglo: 'Declara una sola dirección canónica, que responda 200 y sea indexable' },
+  contenido_repetido: { grave: false, que: 'Contenido repetido', arreglo: 'Junta las páginas en una, o escribe cada una para su propia búsqueda' },
   titulo_repetido: { grave: false, que: 'Título repetido', arreglo: 'Dale a cada página un título distinto' },
+  descripcion_repetida: { grave: false, que: 'Descripción repetida', arreglo: 'Escribe una descripción distinta para cada página' },
   sin_h1: { grave: false, que: 'Sin H1', arreglo: 'Pon un encabezado principal que diga de qué trata' },
+  cadena_redirecciones: { grave: false, que: 'Cadena de redirecciones', arreglo: 'Haz que la primera dirección lleve directo a la final, en un solo salto' },
+  poco_texto: { grave: false, que: 'Poco texto', arreglo: 'Amplíala con contenido útil, júntala con otra o márcala noindex' },
   sin_descripcion: { grave: false, que: 'Sin descripción', arreglo: 'Escribe la frase que sale debajo del título en Google' },
+  sin_enlaces: { grave: false, que: 'Sin enlaces', arreglo: 'Enlaza a páginas relacionadas para que Google y la gente sigan navegando' },
+  imagenes_sin_alt: { grave: false, que: 'Imágenes sin texto alternativo', arreglo: 'Describe cada imagen en su alt (alt="" solo si es decorativa)' },
   titulo_largo: { grave: false, que: 'Título muy largo', arreglo: 'Córtalo a menos de 60 caracteres para que Google no lo corte' },
+  titulo_corto: { grave: false, que: 'Título muy corto', arreglo: 'Alárgalo a una frase que diga qué ofrece la página' },
+  descripcion_larga: { grave: false, que: 'Descripción muy larga', arreglo: 'Déjala en 160 caracteres o menos para que Google no la corte' },
+  descripcion_corta: { grave: false, que: 'Descripción muy corta', arreglo: 'Alárgala a 120-160 caracteres con lo que gana quien hace clic' },
   varios_h1: { grave: false, que: 'Más de un H1', arreglo: 'Deja un solo encabezado principal' },
+  encabezados_saltados: { grave: false, que: 'Encabezados que saltan niveles', arreglo: 'Baja un nivel a la vez: H1, luego H2, luego H3' },
+  lenta: { grave: false, que: 'El servidor tarda en responder', arreglo: 'Usa caché o páginas estáticas para que responda en menos de 1.5 s' },
+  canonical_otra: { grave: false, que: 'Apunta su canonical a otra página', arreglo: 'Si esta página debe salir en Google, pon su canonical a sí misma' },
   redirige: { grave: false, que: 'Redirige', arreglo: 'Cambia los enlaces y el sitemap a la dirección final' },
 };
 
-export const LARGO_TITULO = 60;
+/** How many kinds of problem the crawl checks. */
+export const CHEQUEOS = Object.keys(PROBLEMAS).length;
 
-export function encontrarProblemas(paginas: PaginaRevisada[]): Problema[] {
+export const LARGO_TITULO = 60;
+export const CORTO_TITULO = 15;
+export const LARGO_DESCRIPCION = 160;
+export const CORTO_DESCRIPCION = 70;
+/** Fewer visible words than this is a thin page. */
+export const POCAS_PALABRAS = 200;
+/** Two pages with the same text only count when there is text to compare. */
+export const PALABRAS_PARA_COMPARAR = 50;
+export const RESPUESTA_LENTA_MS = 1500;
+
+/** Same address for comparing: without #fragment and with or without the final slash. */
+const clave = (u: string) => u.replace(/#.*$/, '').replace(/\/$/, '');
+
+export function encontrarProblemas(paginas: PaginaRevisada[], destinos: DestinoRevisado[] = []): Problema[] {
   const out: Problema[] = [];
   const titulos = new Map<string, string[]>();
+  const descripciones = new Map<string, string[]>();
+  const huellas = new Map<string, string[]>();
+  const estados = new Map<string, number>();
+  for (const p of paginas) estados.set(clave(p.url), p.estado);
+  for (const d of destinos) if (!estados.has(clave(d.url))) estados.set(clave(d.url), d.estado);
+  const indexable = new Map<string, boolean>(paginas.map((p) => [clave(p.url), !(p.lectura?.noindex || p.noindexHttp)]));
+
   for (const p of paginas) {
     if (p.estado === 0) out.push({ tipo: 'no_responde', url: p.url, detalle: 'Sin respuesta' });
+    else if (p.estado === 401 || p.estado === 403 || p.estado === 429) out.push({ tipo: 'bloqueada', url: p.url, detalle: `Responde ${p.estado}` });
+    else if (p.estado >= 500) out.push({ tipo: 'error_servidor', url: p.url, detalle: `Responde ${p.estado}` });
     else if (p.estado >= 400) out.push({ tipo: 'rota', url: p.url, detalle: `Responde ${p.estado}` });
-    else if (p.estado >= 300) out.push({ tipo: 'redirige', url: p.url, detalle: p.destino ? `→ ${p.destino}` : `Responde ${p.estado}` });
+    else if (p.estado >= 300) {
+      const saltos = p.saltos ?? [];
+      const final = saltos.at(-1) ?? p.destino;
+      const termina = p.estadoFinal && p.estadoFinal >= 400 ? `, termina en ${p.estadoFinal}` : '';
+      if (p.bucle) out.push({ tipo: 'bucle_redirecciones', url: p.url, detalle: [p.url, ...saltos].map(ruta).join(' → ') });
+      else if (saltos.length >= 2) out.push({ tipo: 'cadena_redirecciones', url: p.url, detalle: `${saltos.length} saltos hasta ${final ? ruta(final) : '?'}${termina}` });
+      else out.push({ tipo: 'redirige', url: p.url, detalle: (p.destino ? `→ ${p.destino}` : `Responde ${p.estado}`) + termina });
+    }
+    if (p.ms !== undefined && p.estado > 0 && p.ms > RESPUESTA_LENTA_MS) out.push({ tipo: 'lenta', url: p.url, detalle: `${(p.ms / 1000).toFixed(1)} s` });
+
     const l = p.lectura;
     if (!l || p.estado >= 300 || p.estado === 0) continue;
-    if (l.noindex) out.push({ tipo: 'noindex', url: p.url, detalle: 'meta robots noindex' });
+    const noindex = l.noindex || !!p.noindexHttp;
+    if (noindex) out.push({ tipo: 'noindex', url: p.url, detalle: l.noindex ? 'meta robots noindex' : 'cabecera X-Robots-Tag noindex' });
     if (!l.titulo) out.push({ tipo: 'sin_titulo', url: p.url, detalle: '' });
     else {
       if (l.titulo.length > LARGO_TITULO) out.push({ tipo: 'titulo_largo', url: p.url, detalle: `${l.titulo.length} caracteres` });
+      else if (l.titulo.length < CORTO_TITULO) out.push({ tipo: 'titulo_corto', url: p.url, detalle: `"${l.titulo}"` });
       const k = l.titulo.toLowerCase();
       titulos.set(k, [...(titulos.get(k) ?? []), p.url]);
     }
     if (!l.descripcion) out.push({ tipo: 'sin_descripcion', url: p.url, detalle: '' });
+    else {
+      if (l.descripcion.length > LARGO_DESCRIPCION) out.push({ tipo: 'descripcion_larga', url: p.url, detalle: `${l.descripcion.length} caracteres` });
+      else if (l.descripcion.length < CORTO_DESCRIPCION) out.push({ tipo: 'descripcion_corta', url: p.url, detalle: `${l.descripcion.length} caracteres` });
+      const k = l.descripcion.toLowerCase();
+      descripciones.set(k, [...(descripciones.get(k) ?? []), p.url]);
+    }
     if (l.h1 === 0) out.push({ tipo: 'sin_h1', url: p.url, detalle: '' });
     else if (l.h1 > 1) out.push({ tipo: 'varios_h1', url: p.url, detalle: `${l.h1} encabezados H1` });
+    if (l.saltoEncabezado) out.push({ tipo: 'encabezados_saltados', url: p.url, detalle: l.saltoEncabezado });
+    if (l.imagenesSinAlt) out.push({ tipo: 'imagenes_sin_alt', url: p.url, detalle: `${l.imagenesSinAlt} de ${l.imagenes}` });
+
+    // Canonical: one clear signal, pointing to a page that answers 200 and can be indexed.
+    const canonicales = [...new Set([...l.canonicales, ...(p.canonicalHttp ? [p.canonicalHttp] : [])].map(clave))];
+    const propia = clave(p.url);
+    const ajena = canonicales.find((c) => c !== propia);
+    let conflicto: string | null = null;
+    if (canonicales.length > 1) conflicto = `${canonicales.length} canonicales distintos${p.canonicalHttp ? ' (HTML y cabecera)' : ''}`;
+    else if (ajena && estados.has(ajena) && estados.get(ajena) !== 200) conflicto = `apunta a una página que responde ${estados.get(ajena)}`;
+    else if (ajena && indexable.get(ajena) === false) conflicto = 'apunta a una página con noindex';
+    else if (ajena && noindex) conflicto = 'tiene noindex y además canonical a otra página';
+    if (conflicto) out.push({ tipo: 'canonical_conflicto', url: p.url, detalle: conflicto });
+    else if (ajena) out.push({ tipo: 'canonical_otra', url: p.url, detalle: `→ ${ruta(l.canonical ?? p.canonicalHttp ?? ajena)}` });
+
+    // Thin and duplicate content only matter for pages meant to rank.
+    if (!noindex && !ajena) {
+      if (l.palabras < POCAS_PALABRAS) out.push({ tipo: 'poco_texto', url: p.url, detalle: `${l.palabras} palabras` });
+      if (l.palabras >= PALABRAS_PARA_COMPARAR) huellas.set(l.huella, [...(huellas.get(l.huella) ?? []), p.url]);
+    }
+    if (l.enlaces === 0) out.push({ tipo: 'sin_enlaces', url: p.url, detalle: '' });
+
+    // Internal links to pages we know are broken (crawled, or checked apart).
+    // A 401/403/429 is a door closed to our crawler, not a broken page; unknown targets count as fine.
+    const rota = (e: number | undefined) => e !== undefined && e >= 400 && e !== 401 && e !== 403 && e !== 429;
+    const rotos = [...new Set(l.internos.map(clave))].filter((u) => rota(estados.get(u)));
+    if (rotos.length) out.push({ tipo: 'enlace_roto', url: p.url, detalle: rotos.slice(0, 3).map((u) => `${ruta(u)} (${estados.get(u)})`).join(', ') });
   }
-  for (const urls of titulos.values()) {
-    if (urls.length > 1) for (const u of urls) out.push({ tipo: 'titulo_repetido', url: u, detalle: `Igual en ${urls.length} páginas` });
-  }
+  const repetidos = (grupos: Map<string, string[]>, tipo: TipoProblema) => {
+    for (const urls of grupos.values()) if (urls.length > 1) for (const u of urls) out.push({ tipo, url: u, detalle: `Igual en ${urls.length} páginas` });
+  };
+  repetidos(titulos, 'titulo_repetido');
+  repetidos(descripciones, 'descripcion_repetida');
+  repetidos(huellas, 'contenido_repetido');
   const orden = Object.keys(PROBLEMAS) as TipoProblema[];
   return out.sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo));
+}
+
+/** Internal links of the crawled pages that weren't crawled, the most linked first: worth checking. */
+export function destinosPorRevisar(paginas: PaginaRevisada[], max: number): string[] {
+  const vistas = new Set(paginas.flatMap((p) => [p.url, ...(p.saltos ?? [])]).map(clave));
+  const cuenta = new Map<string, number>();
+  for (const p of paginas) for (const u of new Set(p.lectura?.internos ?? [])) if (!vistas.has(clave(u))) cuenta.set(u, (cuenta.get(u) ?? 0) + 1);
+  return [...cuenta.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, Math.max(0, max))
+    .map(([u]) => u);
 }
 
 // ---------- DataForSEO
@@ -210,6 +462,8 @@ export interface DatosSalud {
   /** Where the list of pages came from. */
   origen: 'sitemap' | 'portada';
   paginas: PaginaRevisada[];
+  /** Internal link targets checked apart (not crawled). */
+  destinos?: DestinoRevisado[];
   velocidad: Velocidad[];
   /** Why Lighthouse didn't run (no key, cap, error), or null. */
   velocidadError: string | null;
@@ -220,18 +474,10 @@ export interface DatosSalud {
 }
 
 const fmt = (n: number) => n.toLocaleString('es-MX');
-const ruta = (u: string) => {
-  try {
-    const x = new URL(u);
-    return x.pathname + x.search || '/';
-  } catch {
-    return u;
-  }
-};
 const diferencia = (a: number | null, b: number | null | undefined) => (a === null || b === null || b === undefined ? null : a - b);
 
 export function reporteSalud(d: DatosSalud): ReporteEntrada {
-  const problemas = encontrarProblemas(d.paginas);
+  const problemas = encontrarProblemas(d.paginas, d.destinos ?? []);
   const graves = problemas.filter((p) => PROBLEMAS[p.tipo].grave);
   const sanas = d.paginas.filter((p) => !problemas.some((x) => x.url === p.url)).length;
   const lentas = d.velocidad.filter((v) => v.puntaje !== null && v.puntaje < 50);
@@ -243,7 +489,7 @@ export function reporteSalud(d: DatosSalud): ReporteEntrada {
     titulo: `${d.dominio} en ${d.mesNombre}`,
     items: [
       { etiqueta: 'Páginas revisadas', valor: fmt(d.paginas.length), detalle: d.origen === 'sitemap' ? 'del sitemap' : 'enlazadas desde la portada', tono: 'nota' },
-      { etiqueta: 'Problemas graves', valor: fmt(graves.length), detalle: graves.length ? 'rotas, sin título o fuera de Google' : 'ninguno', tono: graves.length ? 'mal' : 'bien' },
+      { etiqueta: 'Problemas graves', valor: fmt(graves.length), detalle: graves.length ? 'rotas, bloqueadas, sin título o fuera de Google' : 'ninguno', tono: graves.length ? 'mal' : 'bien' },
       { etiqueta: 'Páginas sin problemas', valor: fmt(sanas), detalle: `de ${fmt(d.paginas.length)}`, tono: sanas === d.paginas.length ? 'bien' : 'nota' },
       d.backlinks?.dominios != null
         ? { etiqueta: 'Sitios que te enlazan', valor: fmt(d.backlinks.dominios), detalle: dd === null ? 'primera medición' : `${dd >= 0 ? '+' : ''}${fmt(dd)} vs mes anterior`, tono: dd === null || dd === 0 ? 'nota' : dd > 0 ? 'bien' : 'mal' }
@@ -260,9 +506,10 @@ export function reporteSalud(d: DatosSalud): ReporteEntrada {
       titulo: 'Qué arreglar, de lo más grave a lo menos',
       columnas: ['Problema', 'Páginas', 'Ejemplos', 'Qué hacer'],
       filas: [...porTipo.entries()].map(([t, ps]) => [PROBLEMAS[t].que, ps.length, ps.slice(0, 3).map((p) => ruta(p.url) + (p.detalle ? ` (${p.detalle})` : '')).join(', '), PROBLEMAS[t].arreglo]),
+      pie: `${CHEQUEOS} chequeos sobre las páginas revisadas${d.destinos?.length ? ` y ${fmt(d.destinos.length)} enlaces internos más` : ''}. Solo cuenta lo que se vio en el rastreo: lo que no se revisó no se da por bueno ni por malo.`,
     });
   } else {
-    bloques.push({ tipo: 'texto', titulo: 'Qué arreglar', texto: `Las ${fmt(d.paginas.length)} páginas revisadas responden bien y tienen título, descripción y un H1.`, tono: 'bien' });
+    bloques.push({ tipo: 'texto', titulo: 'Qué arreglar', texto: `Las ${fmt(d.paginas.length)} páginas revisadas pasan los ${CHEQUEOS} chequeos: responden bien, con título, descripción, un H1, canonical claro y texto propio.`, tono: 'bien' });
   }
 
   if (d.velocidad.length) {

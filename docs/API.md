@@ -173,7 +173,7 @@ Everything one visitor did: profile, sessions, events (pages/clicks/goals) and p
 
 ## MCP for AI assistants — `POST /mcp`
 
-A read-only [MCP](https://modelcontextprotocol.io) server (Streamable HTTP, stateless, JSON responses) so Claude, ChatGPT
+An [MCP](https://modelcontextprotocol.io) server, read-only except for one tool that runs a paid audit, (Streamable HTTP, stateless, JSON responses) so Claude, ChatGPT
 or Cursor can read **one site**: the one the key belongs to. Same keys as the read endpoints: the site key
 (`Authorization: Bearer ml_…`), or the agents key (`mla_…`) plus `x-sitio: <site id>`. The site never comes from a
 tool argument.
@@ -181,6 +181,13 @@ tool argument.
 Tools: `get_overview` (KPIs vs the previous period, series with `cambios`; `compare: true` adds `prevVisitors` per
 bucket), `get_breakdown`, `get_realtime`, `list_customers`, `list_visitors`, `get_visitor`, `list_funnels`,
 `get_funnel`, `get_bot_traffic` (crawlers by bot, page and trend; `group`: answers, indexing, training, other).
+Technical SEO audit (`salud_mes`): `get_site_audit` reads the latest one (free); `quote_site_audit` says what a new one
+would cost the owner in credits (the prepaid maximum, DataForSEO cost × the client's multiplier), their balance, whether
+it covers it, whether SEO is on and whether this month's already exists, without spending, and when it can run returns a
+`quote_id` (15 minutes, one use, stored in `seo_cache` and deleted as it's used). `run_site_audit` needs that `quote_id`:
+without it, or if it expired, was used, is another site's, the price went up, SEO is off or the credits fall short,
+nothing runs and nothing is charged. It is marked `destructiveHint` so MCP clients ask the person before calling it.
+This month's existing audit comes back free, without a quote.
 Money is in major units, durations in seconds, dates in ISO. 150 calls per 5 minutes per site.
 
 ```bash
@@ -418,7 +425,7 @@ Nothing runs inside the Worker on a schedule: **n8n** runs them with the agents 
 | `POST /api/v1/flujos/reporte_semanal/correr` | One per period: if this week's (or month's) report already exists, answers it with `yaExistia: true` instead of building another; delete it to redo it. Builds and saves the weekly report: the last full Monday–Sunday Search Console has (it lags ~3 days) against the week before, plus Minilytics visits and revenue, pages that won and lost clicks, changes whose 28-day measurement came in the last 7 days, and one move. Without Search Console it still saves visits and says what's missing. Answers `{id, tipo, titulo, resumen, url}`. |
 | `POST /api/v1/flujos/plan_mes/correr` | The month's plan: up to 8 moves from the opportunities (3 close-to-top, 2 low CTR, 2 decaying, 1 cannibalization, filled with the best leftovers), skipping pages with a change still being measured. **400** without Search Console. |
 | `POST /api/v1/flujos/calendario_mes/correr` | The month from today in days: the weekly report every Wednesday, two moves a week (Tuesday and Thursday), articles of the latest SEO plan on the Friday of their week and the day each change gets measured. Uses the month's saved plan, or a fresh one. |
-| `POST /api/v1/flujos/salud_mes/correr` | Site health (INT-2287, ideas from OpenSEO). Crawls up to 20 pages of the sitemap (or the home page's links) for free: broken pages, redirects, missing or repeated titles and descriptions, H1 and noindex. Measures 3 key pages on a phone with Lighthouse and reads the backlinks summary (DataForSEO, at most ~$0.08 per run, under the month's cap); backlinks are compared with last month's run. A client's site is prepaid (INT-2288): the maximum leaves their credits before any call and what wasn't used comes back (everything, if the run fails). Refused before spending when the site's SEO is off or the credits don't cover the maximum. The report never shows the DataForSEO cost. |
+| `POST /api/v1/flujos/salud_mes/correr` | Site health (INT-2287, ideas from OpenSEO). Crawls up to 20 pages of the sitemap (or the home page's links) for free and runs 27 checks on them (ideas from conqueror-seo's audit list, rewritten): broken, blocked or erroring pages, redirects, redirect chains and loops, internal links to broken pages, noindex (meta or `X-Robots-Tag`), canonical conflicts (several canonicals, HTML vs `Link` header, pointing to a non-200 or noindex page) and canonicals to another page, duplicate content, titles and descriptions (missing, repeated, too long or short), H1 and heading-level jumps, thin content (<200 words), pages with no links, images without alt and slow server response (>1.5 s). Redirect hops and the internal links it didn't crawl share a cap of 15 extra requests. Orphan and deep pages are not checked: they need a full crawl. Measures 3 key pages on a phone with Lighthouse and reads the backlinks summary (DataForSEO, at most ~$0.08 per run, under the month's cap); backlinks are compared with last month's run. A client's site is prepaid (INT-2288): the maximum leaves their credits before any call and what wasn't used comes back (everything, if the run fails). Refused before spending when the site's SEO is off or the credits don't cover the maximum. The report never shows the DataForSEO cost. |
 | `POST /api/v1/flujos/competencia_mes/correr` | Competition (INT-2287, idea from OpenSEO). DataForSEO Labs, Google Mexico in Spanish: the 3 closest organic competitors (platforms like YouTube, social networks and marketplaces left out) and up to 200 searches per domain, by volume. Lists the gaps (a competitor in the top 10, the site outside the top 20, shared ones first), 3 easy ones to start with (difficulty under 30) and where the site already wins. At most ~$0.16 per run, under the month's cap; prepaid like `salud_mes`. The report never shows the cost. |
 
 n8n schedule (Mexico City time): Wednesdays 7:00 `reporte_semanal` (Search Console needs ~3 days to close the week) for every site; the 1st of the month 7:30 `plan_mes`, then `calendario_mes`; the 2nd at 7:00 `salud_mes`, then `competencia_mes`.
