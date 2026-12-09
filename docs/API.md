@@ -183,10 +183,11 @@ bucket), `get_breakdown`, `get_realtime`, `list_customers`, `list_visitors`, `ge
 `get_funnel`, `get_bot_traffic` (crawlers by bot, page and trend; `group`: answers, indexing, training, other).
 Technical SEO audit (`salud_mes`): `get_site_audit` reads the latest one (free); `quote_site_audit` says what a new one
 would cost the owner in credits (the prepaid maximum, DataForSEO cost × the client's multiplier), their balance, whether
-it covers it, whether SEO is on and whether this month's already exists, without spending; `run_site_audit` runs it only
-with `max_price_usd` ≥ the quoted price (the assistant must show the price and get a yes first), prepaid like the
-dashboard: nothing runs or is charged when SEO is off, the credits fall short or the price went up; this month's existing
-audit comes back free.
+it covers it, whether SEO is on and whether this month's already exists, without spending, and when it can run returns a
+`quote_id` (15 minutes, one use, stored in `seo_cache` and deleted as it's used). `run_site_audit` needs that `quote_id`:
+without it, or if it expired, was used, is another site's, the price went up, SEO is off or the credits fall short,
+nothing runs and nothing is charged. It is marked `destructiveHint` so MCP clients ask the person before calling it.
+This month's existing audit comes back free, without a quote.
 Money is in major units, durations in seconds, dates in ISO. 150 calls per 5 minutes per site.
 
 ```bash

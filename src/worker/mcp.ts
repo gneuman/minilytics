@@ -8,6 +8,8 @@ import { precioPara, seoActivo } from './creditos';
 import { correr } from './flujos';
 import { leerReporte, listarReportes } from './reportes';
 import { MAXIMO_SALUD_USD } from './salud';
+import { randomId } from './lib/crypto';
+import { cacheSet } from './seo';
 
 /**
  * Minilytics como servidor MCP (Streamable HTTP, sin estado, respuestas JSON) en POST /mcp: un asistente de IA lee
@@ -30,7 +32,7 @@ const INSTRUCTIONS = `Minilytics is the site owner's web analytics with revenue 
 - Filters (optional object) narrow everything to matching visits, e.g. {"source":"Google"}, {"country":"MX"}, {"utm_campaign":"launch"}, {"page":"/precios"}, {"goal":"signup"}. Use "" to match an empty value.
 - Prefer short periods and small limits; for "which X made money" use get_breakdown and sort by revenue.
 - get_overview's series also lists, per bucket, the changes logged on the site (cambios), so traffic spikes can be explained.
-- Technical SEO audit (site health: 27 checks on up to 20 pages, mobile speed and backlinks): get_site_audit reads the latest one for free. Running a new one can cost the owner's credits, so ALWAYS call quote_site_audit first, tell the user the price and their balance, and only call run_site_audit after they say yes, passing the quoted max_price_usd. One audit per month.
+- Technical SEO audit (site health: 27 checks on up to 20 pages, mobile speed and backlinks): get_site_audit reads the latest one for free. Running a new one can cost the owner's credits, so run_site_audit only works with a quote_id from quote_site_audit (valid 15 minutes, one use): tell the user the price and their balance, and call run_site_audit only after they say yes. One audit per month.
 - Crawler traffic (Googlebot, GPTBot, ClaudeBot, ChatGPT-User...) is separate from human visitors: use get_bot_traffic. It is only recorded when the site's server reports it; 0 usually means that isn't set up (site settings → Bot analytics in the dashboard).`;
 
 // ---------- tool definitions (JSON Schema)
@@ -186,7 +188,7 @@ export const TOOLS = [
     name: 'quote_site_audit',
     title: 'Price of a new technical SEO audit',
     description:
-      'Before running a new technical SEO audit: what it would cost the owner in credits (USD; the maximum is taken up front and what is not used comes back), their current credit balance, whether it covers it, whether SEO is switched on for the site and whether this month\'s audit already exists (then running again costs nothing and just returns it). Free: it spends nothing. Show the price to the user before run_site_audit.',
+      'Before running a new technical SEO audit: what it would cost the owner in credits (USD; the maximum is taken up front and what is not used comes back), their current credit balance, whether it covers it, whether SEO is switched on for the site and whether this month\'s audit already exists (then running again costs nothing and just returns it). Free: it spends nothing. When it can run, it returns a quote_id (valid 15 minutes, one use) that run_site_audit requires: show the price to the user and only use it after they agree.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: readOnly('Price of a new technical SEO audit'),
   },
@@ -194,14 +196,14 @@ export const TOOLS = [
     name: 'run_site_audit',
     title: 'Run a technical SEO audit (uses credits)',
     description:
-      'Runs this month\'s technical SEO audit and returns it. COSTS the owner\'s credits: call quote_site_audit first, show the price, and call this only after the user agrees. max_price_usd must be the max_price_usd that quote_site_audit returned; if the price changed or the credits do not cover it, nothing runs and nothing is charged. If this month\'s audit already exists it is returned without charging.',
+      'Runs this month\'s technical SEO audit and returns it. COSTS the owner\'s credits. It needs the quote_id of a quote_site_audit made in the last 15 minutes for this site, and only after the user agreed to the quoted price: each quote works once. It refuses, without charging, if the quote is missing, expired or used, the price went up or the credits no longer cover it. If this month\'s audit already exists it is returned without a quote and without charging.',
     inputSchema: {
       type: 'object',
-      properties: { max_price_usd: { type: 'number', minimum: 0, description: 'The max_price_usd from quote_site_audit, as the user approved it.' } },
-      required: ['max_price_usd'],
+      properties: { quote_id: { type: 'string', description: 'The quote_id from quote_site_audit, once the user agreed to its price.' } },
       additionalProperties: false,
     },
-    annotations: { title: 'Run a technical SEO audit (uses credits)', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    // destructiveHint: it spends money, so MCP clients ask the person before calling it.
+    annotations: { title: 'Run a technical SEO audit (uses credits)', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   },
 ] as const;
 
@@ -244,6 +246,20 @@ function safeJson(s: string) {
 async function ultimaAuditoria(env: Env, site: Site) {
   const r = (await listarReportes(env, site.id)).find((x) => x.tipo === 'salud');
   return r ? { ...r, esteMes: r.fecha >= `${new Date().toISOString().slice(0, 7)}-01` } : null;
+}
+
+const COTIZACION = 'mcp:cotizacion:';
+export const VIGENCIA_COTIZACION_MS = 15 * 60_000;
+
+/** Takes a quote once: it's deleted as it's read, so two calls can't spend the same yes. */
+async function usarCotizacion(env: Env, id: string): Promise<{ site: string; precio: number } | null> {
+  const r = await env.DB.prepare('DELETE FROM seo_cache WHERE key = ? RETURNING value, fetched_at').bind(COTIZACION + id).first<{ value: string; fetched_at: number }>();
+  if (!r || Date.now() - r.fetched_at > VIGENCIA_COTIZACION_MS) return null;
+  try {
+    return JSON.parse(r.value);
+  } catch {
+    return null;
+  }
 }
 
 /** What a new audit would cost this site's owner and whether it can run, without spending anything. */
@@ -331,15 +347,23 @@ export async function callTool(env: Env, site: Site, name: string, a: Args): Pro
       const r = await leerReporte(env, site.id, ultima.id);
       return { site: base.site, audit: r ? { id: r.id, title: r.titulo, date: r.fecha, summary: r.resumen, sources: r.fuentes, blocks: r.bloques } : null };
     }
-    case 'quote_site_audit':
-      return { site: base.site, ...(await cotizarAuditoria(env, site)) };
+    case 'quote_site_audit': {
+      const q = await cotizarAuditoria(env, site);
+      // Only a quote that can run gets an id; it's what run_site_audit asks for.
+      if (q.already_this_month || !q.seo_on || !q.covered) return { site: base.site, quote_id: null, ...q };
+      const id = randomId(9);
+      await cacheSet(env.DB, COTIZACION + id, { site: site.id, precio: q.max_price_usd });
+      return { site: base.site, quote_id: id, quote_expires_at: new Date(Date.now() + VIGENCIA_COTIZACION_MS).toISOString(), ...q };
+    }
     case 'run_site_audit': {
-      const aprobado = Number(a.max_price_usd);
-      if (!Number.isFinite(aprobado) || aprobado < 0) throw new ToolError('"max_price_usd" is required: call quote_site_audit and pass its max_price_usd once the user agrees.');
       const q = await cotizarAuditoria(env, site);
       if (!q.already_this_month) {
+        const id = str(a.quote_id);
+        if (!id) throw new ToolError('"quote_id" is required: call quote_site_audit, show the price to the user and use its quote_id once they agree. Nothing was charged.');
+        const cot = await usarCotizacion(env, id);
+        if (!cot || cot.site !== site.id) throw new ToolError('That quote does not exist, expired (15 minutes) or was already used. Call quote_site_audit again and confirm the price with the user. Nothing was charged.');
         if (!q.seo_on) throw new ToolError(q.notes);
-        if (q.max_price_usd > aprobado) throw new ToolError(`The price is now up to ${q.max_price_usd} USD, more than the ${aprobado} USD approved. Show the new price to the user and ask again. Nothing was charged.`);
+        if (q.max_price_usd > cot.precio) throw new ToolError(`The price is now up to ${q.max_price_usd} USD, more than the ${cot.precio} USD quoted. Quote again and confirm with the user. Nothing was charged.`);
         if (!q.covered) throw new ToolError(q.notes);
       }
       let hecho: Awaited<ReturnType<typeof correr>>;

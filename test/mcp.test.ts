@@ -145,28 +145,50 @@ describe('auditoría técnica por MCP: precio primero, cobra solo con el sí', (
     expect(llamadas).toHaveLength(0);
   });
 
-  it('no corre sin créditos ni con un precio aprobado menor; con el sí, cobra y devuelve lo que no usó', async () => {
+  it('sin cotización, con una vencida, usada o de otro sitio no corre ni cobra', async () => {
     const e = await preparar();
     const llamadas = sitioFalso();
-    const sinSaldo = await llamar(e, 'run_site_audit', { max_price_usd: 0.4 });
-    expect(sinSaldo.result.isError).toBe(true);
-    expect(sinSaldo.result.content[0].text).toMatch(/Not enough credits/);
     await moverCreditos(e, 'c1', 5, 'Recarga');
-    const barato = await llamar(e, 'run_site_audit', { max_price_usd: 0.1 });
-    expect(barato.result.content[0].text).toMatch(/more than the 0.1 USD approved/);
+    expect((await llamar(e, 'run_site_audit')).result.content[0].text).toMatch(/"quote_id" is required/);
+    expect((await llamar(e, 'run_site_audit', { quote_id: 'inventada' })).result.content[0].text).toMatch(/does not exist, expired/);
+    const q = datos(await llamar(e, 'quote_site_audit'));
+    expect(q.quote_id).toMatch(/\w+/);
+    // Expired: 16 minutes later.
+    await e.DB.prepare('UPDATE seo_cache SET fetched_at = fetched_at - ? WHERE key = ?').bind(16 * 60_000, 'mcp:cotizacion:' + q.quote_id).run();
+    expect((await llamar(e, 'run_site_audit', { quote_id: q.quote_id })).result.content[0].text).toMatch(/expired/);
+    // Another site's quote.
+    await e.DB.prepare("INSERT INTO seo_cache (key, value, fetched_at) VALUES ('mcp:cotizacion:ajena', ?, ?)").bind(JSON.stringify({ site: 'otro', precio: 1 }), Date.now()).run();
+    expect((await llamar(e, 'run_site_audit', { quote_id: 'ajena' })).result.isError).toBe(true);
     expect(llamadas).toHaveLength(0);
     expect(await saldoCreditos(e, 'c1')).toBe(5);
+  });
 
-    const r = datos(await llamar(e, 'run_site_audit', { max_price_usd: 0.4 }));
+  it('sin saldo no da cotización; si el precio sube después de cotizar, no corre', async () => {
+    const e = await preparar();
+    sitioFalso();
+    expect(datos(await llamar(e, 'quote_site_audit'))).toMatchObject({ quote_id: null, covered: false });
+    await moverCreditos(e, 'c1', 5, 'Recarga');
+    const q = datos(await llamar(e, 'quote_site_audit'));
+    await e.DB.prepare("INSERT INTO ajustes (k, v) VALUES ('dfs_multiplicador', '10') ON CONFLICT(k) DO UPDATE SET v = excluded.v").run();
+    expect((await llamar(e, 'run_site_audit', { quote_id: q.quote_id })).result.content[0].text).toMatch(/more than the 0.4 USD quoted/);
+    expect(await saldoCreditos(e, 'c1')).toBe(5);
+  });
+
+  it('con la cotización aceptada cobra una sola vez y devuelve lo que no usó', async () => {
+    const e = await preparar();
+    sitioFalso();
+    await moverCreditos(e, 'c1', 5, 'Recarga');
+    const q = datos(await llamar(e, 'quote_site_audit'));
+    expect(q).toMatchObject({ max_price_usd: 0.4, covered: true });
+    const r = datos(await llamar(e, 'run_site_audit', { quote_id: q.quote_id }));
     expect(r).toMatchObject({ already_existed: false, audit: { title: expect.stringMatching(/^Salud del sitio/) } });
     // 2 Lighthouse (0.005) + backlinks (0.02) = 0.03 × 5 = 0.15
     expect(r.credits_left_usd).toBeCloseTo(4.85, 2);
     expect(datos(await llamar(e, 'get_site_audit')).audit.id).toBe(r.audit.id);
 
-    // The same month: free, returns the one already made.
-    expect(datos(await llamar(e, 'quote_site_audit'))).toMatchObject({ already_this_month: true, max_price_usd: 0, covered: true });
-    const otra = datos(await llamar(e, 'run_site_audit', { max_price_usd: 0 }));
-    expect(otra).toMatchObject({ already_existed: true, audit: { id: r.audit.id } });
+    // The same month: no quote needed, returns the one already made, free.
+    expect(datos(await llamar(e, 'quote_site_audit'))).toMatchObject({ already_this_month: true, max_price_usd: 0, quote_id: null });
+    expect(datos(await llamar(e, 'run_site_audit'))).toMatchObject({ already_existed: true, audit: { id: r.audit.id } });
     expect(await saldoCreditos(e, 'c1')).toBeCloseTo(4.85, 2);
   });
 
@@ -174,7 +196,11 @@ describe('auditoría técnica por MCP: precio primero, cobra solo con el sí', (
     const e = await preparar();
     await e.DB.prepare("UPDATE sites SET seo_activo = 0 WHERE id = 's'").run();
     await moverCreditos(e, 'c1', 5, 'Recarga');
-    const r = await llamar(e, 'run_site_audit', { max_price_usd: 0.4 });
+    expect(datos(await llamar(e, 'quote_site_audit'))).toMatchObject({ seo_on: false, quote_id: null });
+    await e.DB.prepare('UPDATE sites SET seo_activo = 1').run();
+    const q = datos(await llamar(e, 'quote_site_audit'));
+    await e.DB.prepare('UPDATE sites SET seo_activo = 0').run();
+    const r = await llamar(e, 'run_site_audit', { quote_id: q.quote_id });
     expect(r.result.content[0].text).toMatch(/SEO is switched off/);
     expect(await saldoCreditos(e, 'c1')).toBe(5);
   });
