@@ -56,7 +56,7 @@ Una tarea por rutina y por sitio, cada una con su prompt:
 |---|---|---|
 | Diaria | Días hábiles, temprano | `timon` |
 | Semanal | Lunes o martes | `timon_desarrollo` y `timon_tecnico` |
-| Mensual | Primer día hábil del mes | `timon_rutinas` (esta) y `timon_autoridad` |
+| Mensual | Primer día hábil del mes | `timon_rutinas` (esta) y `timon_autoridad`; si el sitio tiene el producto de visibilidad en IA, también `timon_visibilidad` (paso 7) |
 
 Una sola tarea por sitio en cada rutina: dos que tocan las mismas páginas se
 pisan.

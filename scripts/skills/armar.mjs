@@ -10,7 +10,7 @@ const carpeta = join(raiz, 'skills', 'timon');
 const salida = join(raiz, 'src', 'worker', 'timon-skills.gen.ts');
 
 // Orden en que salen en prompts/list: la puerta primero, luego las cuatro partes, las rutinas y la lista de EEAT.
-const ORDEN = ['SKILL.md', 'tecnico.md', 'desarrollo.md', 'creacion.md', 'autoridad.md', 'marca.md', 'rutinas.md', 'eeat.md'];
+const ORDEN = ['SKILL.md', 'tecnico.md', 'desarrollo.md', 'creacion.md', 'autoridad.md', 'marca.md', 'rutinas.md', 'eeat.md', 'visibilidad.md'];
 
 export function leer(archivo) {
   const crudo = readFileSync(join(carpeta, archivo), 'utf8').replace(/\r\n/g, '\n');
