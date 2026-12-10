@@ -432,6 +432,21 @@ n8n schedule (Mexico City time): Wednesdays 7:00 `reporte_semanal` (Search Conso
 
 ---
 
+## AI visibility (`/api/v1/ia`, GRO-1166)
+
+Whether ChatGPT, Claude, Gemini and Perplexity name the site when a buyer asks. Same data as the dashboard's
+«Visibilidad en IA» page. Site key, or the master key plus `x-sitio`.
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/ia` | Saved questions, the latest answer of each assistant (`nombrado`, `citado`, cited domains) and `resumen`. Free. |
+| GET | `/api/v1/ia/respuesta?pregunta=&motor=` | Full text and sources of one answer. Free. |
+| PUT | `/api/v1/ia/preguntas` `{"texto": "one per line"}` | Replaces the list: a question that is left out is deleted **with its history**. The MCP's `ai_add_questions` only adds. Max 50. |
+| POST | `/api/v1/ia/revisar` `{"pregunta": id, "motor": "chat_gpt"\|"claude"\|"gemini"\|"perplexity"}` | Asks one assistant one question. **Spends** the site's prepaid credits (estimate $0.02, cap $0.10 per answer). Asks from Mexico for MXN or Mexican-timezone sites, from the US for the rest. |
+
+In the MCP: `ai_visibility`, `ai_answer`, `ai_traffic`, `ai_add_questions`, `ai_quote` (free estimate),
+`ai_check` (refused without `confirm: true`) and `report_save`. The method is the `timon_visibilidad` prompt.
+
 ## 404 guardian (`/api/v1/guardian404/*`, GRO-1099)
 
 The site's 404 page sends the goal `404` (`minilytics('goal', '404', { referer, redirigida_a })`; the path is the event's own `path`, and short props keep the JSON readable). Every hit is counted;
