@@ -12,6 +12,7 @@ import { randomId } from './lib/crypto';
 import { cacheSet } from './seo';
 import { SEO_TOOLS, SEO_TOOL_NAMES, SeoToolError, callSeoTool, type Api } from './mcp-seo';
 import { TIMON_PROMPTS } from './timon-skills.gen';
+import { AI_TOOLS, AI_TOOL_NAMES, AiToolError, callAiTool } from './mcp-ia';
 
 /**
  * Minilytics como servidor MCP (Streamable HTTP, sin estado, respuestas JSON) en POST /mcp: un asistente de IA lee
@@ -530,7 +531,7 @@ export function getPrompt(name: string, args: Record<string, unknown> = {}) {
   return { description: p.description, messages: [{ role: 'user', content: { type: 'text', text: p.text + tarea } }] };
 }
 
-export const ALL_TOOLS = [...TOOLS, ...SEO_TOOLS];
+export const ALL_TOOLS = [...TOOLS, ...SEO_TOOLS, ...AI_TOOLS];
 
 export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey: string, api?: Api): Promise<object | null> {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
@@ -576,10 +577,13 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
         if (SEO_TOOL_NAMES.has(name)) {
           if (!api) throw new ToolError('SEO tools are not available on this connection.');
           data = await callSeoTool(api, name, args);
+        } else if (AI_TOOL_NAMES.has(name)) {
+          if (!api) throw new ToolError('AI visibility tools are not available on this connection.');
+          data = await callAiTool(api, name, args);
         } else data = await callTool(env, site, name, args);
         return rpcResult(msg.id, { content: [{ type: 'text', text: JSON.stringify(data) }] });
       } catch (e) {
-        const known = e instanceof ToolError || e instanceof SeoToolError;
+        const known = e instanceof ToolError || e instanceof SeoToolError || e instanceof AiToolError;
         const text = known ? (e as Error).message : `Minilytics error: ${(e as Error).message}`;
         if (!known) console.error('mcp tool failed', name, e);
         return rpcResult(msg.id, { isError: true, content: [{ type: 'text', text }] });
