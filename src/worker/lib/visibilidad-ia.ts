@@ -114,10 +114,29 @@ export function leerRespuesta(r: any): { texto: string; fuentes: Fuente[]; model
   for (const m of texto.matchAll(/https?:\/\/[^\s)\]>"']+/g)) fuente({ url: m[0] });
   return {
     texto,
-    fuentes: [...urls.values()].filter((f) => f.dominio),
+    fuentes: limpiarFuentes([...urls.values()].filter((f) => f.dominio)),
     modelo: typeof r?.model_name === 'string' ? r.model_name : null,
     costo: Number(r?.money_spent) || 0,
   };
+}
+
+/**
+ * Gemini sometimes leaves Google's redirect (vertexaisearch.cloud.google.com) with no direct_url, and the
+ * real site only in the title ("cegid.com"). Read 2026-12-11 on gabrielneuman.com: that redirect showed up
+ * as the #1 "competitor". The title wins when it is a domain; otherwise the source is dropped.
+ */
+const REDIRECTOR = /(^|\.)vertexaisearch\.cloud\.google\.com$/;
+export function limpiarFuentes(fuentes: Fuente[]): Fuente[] {
+  const out = new Map<string, Fuente>();
+  for (const f of fuentes) {
+    let x: Fuente | null = f;
+    if (REDIRECTOR.test(f.dominio)) {
+      const t = String(f.titulo ?? '').trim().toLowerCase().replace(/^www\./, '');
+      x = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(t) ? { url: `https://${t}`, dominio: t, titulo: f.titulo } : null;
+    }
+    if (x && !out.has(x.url)) out.set(x.url, x);
+  }
+  return [...out.values()];
 }
 
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -147,6 +166,84 @@ export function nombra(texto: string, marcas: string[]): boolean {
   });
 }
 
+/** Where the first brand match starts in the original text (accents and case ignored), or -1. */
+function primeraMencion(texto: string, marcas: string[]): number {
+  // Normalize char by char so each normalized position maps back to the original one.
+  let norm = '';
+  const idx: number[] = [];
+  for (let i = 0; i < texto.length; i++) {
+    const c = sinAcentos(texto[i]);
+    for (const ch of c) {
+      norm += ch;
+      idx.push(i);
+    }
+  }
+  let mejor = -1;
+  for (const m of marcas) {
+    const e = sinAcentos(m).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+    const r = new RegExp(`(^|[^a-z0-9])(${e})($|[^a-z0-9])`).exec(norm);
+    if (!r) continue;
+    const pos = idx[r.index + r[1].length];
+    if (mejor < 0 || pos < mejor) mejor = pos;
+  }
+  return mejor;
+}
+
+// Kinds of list an answer uses, tried in this order: numbered items, then headings, then top-level bullets.
+const LISTAS = [/^\s{0,3}(?:#{1,4}\s+)?(?:\*\*)?\d+[.)]\s*/, /^\s{0,3}#{2,4}\s+/, /^[-*•]\s+/];
+
+export interface Mencion {
+  /** The text names the brand (a citation alone doesn't count here). */
+  menciona: boolean;
+  /** Its place in the answer's list (1 = first option), or null when it isn't named inside a list. */
+  lugar: number | null;
+  /** The sentence that names the brand: how the assistant describes it. */
+  frase: string | null;
+}
+
+/**
+ * How an answer names the site: whether the text says it, in which place of the answer's list
+ * (numbered items or headings first, else top-level bullets), and the sentence that describes it.
+ * Pure; works on the text saved in ia_respuestas, so it costs nothing to run on old answers.
+ */
+export function analizarMencion(texto: string, marcas: string[]): Mencion {
+  const t = String(texto ?? '');
+  const pos = primeraMencion(t, marcas);
+  if (pos < 0) return { menciona: false, lugar: null, frase: null };
+
+  // The sentence around the first mention, without Markdown marks.
+  const antes = t.slice(0, pos);
+  const inicio = Math.max(antes.lastIndexOf('. '), antes.lastIndexOf('\n'), antes.lastIndexOf('! '), antes.lastIndexOf('? ')) + 1;
+  const resto = t.slice(pos);
+  const fin = resto.search(/(?<=[.!?])\s|\n/);
+  const frase = t
+    .slice(inicio, fin < 0 ? t.length : pos + fin)
+    .replace(/[*_#`>]+/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:\d+[.)]|[-•])\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 240);
+
+  // Place in the list: the entry whose block holds the first mention.
+  const lineas = t.split('\n');
+  const entradasDe = (re: RegExp) => {
+    const out: number[] = [];
+    let off = 0;
+    for (const l of lineas) {
+      if (re.test(l)) out.push(off);
+      off += l.length + 1;
+    }
+    return out;
+  };
+  const entradas = LISTAS.map(entradasDe).find((e) => e.length >= 2) ?? [];
+  let lugar: number | null = null;
+  if (entradas.length >= 2 && pos >= entradas[0]) {
+    lugar = entradas.filter((o) => o <= pos).length;
+  }
+  return { menciona: true, lugar, frase: frase || null };
+}
+
 export function evaluar(texto: string, fuentes: Fuente[], dominio: string, marcas: string[]) {
   const d = dominio.toLowerCase().replace(/^www\./, '');
   const citado = fuentes.some((f) => f.dominio === d || f.dominio.endsWith('.' + d));
@@ -161,6 +258,23 @@ export interface FilaRespuesta {
   citado: number;
   fuentes: string | null;
   creada: number;
+  /** The answer's text, when the query read it (needed to tell a mention from a bare citation). */
+  texto?: string | null;
+}
+
+/**
+ * Each question's standing, like the buyer-question trackers sell it:
+ * ganando = the text names you in at least half of the assistants checked; oportunidad = at least one
+ * names or cites you; falta = none does; sin_revisar = no answer yet.
+ */
+export type Etiqueta = 'ganando' | 'oportunidad' | 'falta' | 'sin_revisar';
+
+export function etiquetar(respuestas: { menciona: boolean; citado: boolean }[]): Etiqueta {
+  if (!respuestas.length) return 'sin_revisar';
+  const m = respuestas.filter((r) => r.menciona).length;
+  if (m > 0 && m * 2 >= respuestas.length) return 'ganando';
+  if (m > 0 || respuestas.some((r) => r.citado)) return 'oportunidad';
+  return 'falta';
 }
 
 export interface Resumen {
@@ -169,7 +283,14 @@ export interface Resumen {
   /** Questions where at least one assistant names you, out of those checked. */
   nombrado: number;
   citado: number;
-  porMotor: { motor: Motor; nombre: string; revisadas: number; nombrado: number; citado: number }[];
+  /** Questions where at least one answer's TEXT names you (not only lists your site as a source). */
+  mencionado: number;
+  etiquetas: Record<Etiqueta, number>;
+  porMotor: { motor: Motor; nombre: string; revisadas: number; nombrado: number; citado: number; mencionado: number }[];
+  /** Your own pages the assistants cite, most cited first. */
+  paginasCitadas: { url: string; veces: number }[];
+  /** Your pages an assistant cited before for a question and no longer cites in its latest answer. */
+  perdidas: { url: string; motor: Motor; pregunta_id: string; ultimaVez: string }[];
   /** The domains assistants cite instead of you, most cited first. */
   competidores: { dominio: string; veces: number; preguntas: number }[];
   /** Per month: share of checked questions that named you (latest answer of each question that month). */
@@ -188,18 +309,27 @@ export function ultimas<T extends FilaRespuesta>(filas: T[]): T[] {
   return [...m.values()];
 }
 
-const fuentesDe = (f: FilaRespuesta): Fuente[] => {
+export const fuentesDe = (f: { fuentes: string | null }): Fuente[] => {
   try {
-    return JSON.parse(f.fuentes ?? '[]') as Fuente[];
+    return limpiarFuentes(JSON.parse(f.fuentes ?? '[]') as Fuente[]);
   } catch {
     return [];
   }
 };
 
-export function resumir(preguntas: string[], filas: FilaRespuesta[], dominio: string): Resumen {
+const esPropio = (dom: string, d: string) => dom === d || dom.endsWith('.' + d);
+
+export function resumir(preguntas: string[], filas: FilaRespuesta[], dominio: string, marcas: string[] = marcasDe(dominio, null)): Resumen {
   const vivas = new Set(preguntas);
   const todas = filas.filter((f) => vivas.has(f.pregunta_id));
   const ult = ultimas(todas);
+  // A mention needs the text; without it (old callers) the saved flag stands in.
+  const menciona = (f: FilaRespuesta) => (typeof f.texto === 'string' ? analizarMencion(f.texto, marcas).menciona : !!f.nombrado);
+  const etiquetas: Record<Etiqueta, number> = { ganando: 0, oportunidad: 0, falta: 0, sin_revisar: 0 };
+  for (const id of preguntas) {
+    const fs = ult.filter((f) => f.pregunta_id === id);
+    etiquetas[etiquetar(fs.map((f) => ({ menciona: menciona(f), citado: !!f.citado || fuentesDe(f).some((x) => esPropio(x.dominio, dominio.toLowerCase().replace(/^www\./, ''))) })))]++;
+  }
   const porPregunta = new Map<string, { nombrado: boolean; citado: boolean }>();
   for (const f of ult) {
     const p = porPregunta.get(f.pregunta_id) ?? { nombrado: false, citado: false };
@@ -230,15 +360,40 @@ export function resumir(preguntas: string[], filas: FilaRespuesta[], dominio: st
       return { mes, revisadas: pp.size, nombrado: [...pp.values()].filter(Boolean).length };
     });
 
+  // Own pages: cited now, and cited before but gone from the latest answer of that (question, engine).
+  const citadas = new Map<string, number>();
+  for (const f of ult) for (const x of fuentesDe(f)) if (esPropio(x.dominio, d)) citadas.set(x.url, (citadas.get(x.url) ?? 0) + 1);
+  const perdidas: Resumen['perdidas'] = [];
+  for (const f of ult) {
+    const ahora = new Set(fuentesDe(f).map((x) => x.url));
+    const antes = new Map<string, string>();
+    for (const g of todas) {
+      if (g.pregunta_id !== f.pregunta_id || g.motor !== f.motor || g.creada >= f.creada) continue;
+      for (const x of fuentesDe(g)) if (esPropio(x.dominio, d) && !ahora.has(x.url) && (antes.get(x.url) ?? '') < g.fecha) antes.set(x.url, g.fecha);
+    }
+    for (const [url, ultimaVez] of antes) perdidas.push({ url, motor: f.motor as Motor, pregunta_id: f.pregunta_id, ultimaVez });
+  }
+
   return {
     preguntas: preguntas.length,
     revisadas: porPregunta.size,
     nombrado: [...porPregunta.values()].filter((p) => p.nombrado).length,
     citado: [...porPregunta.values()].filter((p) => p.citado).length,
+    mencionado: new Set(ult.filter(menciona).map((f) => f.pregunta_id)).size,
+    etiquetas,
     porMotor: MOTORES.map((m) => {
       const fs = ult.filter((f) => f.motor === m.id);
-      return { motor: m.id, nombre: m.nombre, revisadas: fs.length, nombrado: fs.filter((f) => f.nombrado).length, citado: fs.filter((f) => f.citado).length };
+      return {
+        motor: m.id,
+        nombre: m.nombre,
+        revisadas: fs.length,
+        nombrado: fs.filter((f) => f.nombrado).length,
+        citado: fs.filter((f) => f.citado).length,
+        mencionado: fs.filter(menciona).length,
+      };
     }),
+    paginasCitadas: [...citadas.entries()].map(([url, veces]) => ({ url, veces })).sort((a, b) => b.veces - a.veces || a.url.localeCompare(b.url)).slice(0, 15),
+    perdidas: perdidas.sort((a, b) => b.ultimaVez.localeCompare(a.ultimaVez)).slice(0, 30),
     competidores: [...comp.entries()]
       .map(([dominio, c]) => ({ dominio, veces: c.veces, preguntas: c.preguntas.size }))
       .sort((a, b) => b.preguntas - a.preguntas || b.veces - a.veces || a.dominio.localeCompare(b.dominio))

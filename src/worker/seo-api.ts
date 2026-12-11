@@ -10,6 +10,7 @@ import { DfsError, gastoDelMes, multiplicadores, saldo, saldoVisible, serp, volu
 import { resolveRange } from './lib/time';
 import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
 import { posiciones, recogerTodo } from './rankings';
+import { candidatosBlitz } from './lib/blitz';
 import { estimar, investigacionGuardada, investigar, normalizar } from './lib/investigar';
 import { precioPara, prepagar, seoActivo } from './creditos';
 
@@ -190,4 +191,15 @@ export async function seoReporteTodos(c: Context<AppEnv>) {
     });
   }
   return c.json({ dias, sitios: out });
+}
+
+/**
+ * GET /api/v1/seo/blitz — the 3 pages worth a weekly Blitz: positions 5 to 20 in Search Console (30 days by default),
+ * with real impressions, biggest prize first. Free: Search Console only.
+ */
+export async function seoBlitz(c: Context<AppEnv>) {
+  const site = c.get('site');
+  const range = resolveRange({ period: '30d', ...c.req.query() }, site.timezone, site.created_at);
+  const top = await gscTop(c.env, site, range, 'page');
+  return c.json({ periodo: c.req.query('period') ?? '30d', error: top.error ?? null, candidatos: candidatosBlitz(top.rows) });
 }

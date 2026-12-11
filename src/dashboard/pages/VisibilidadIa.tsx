@@ -15,7 +15,18 @@ interface Celda {
   nombrado: boolean;
   citado: boolean;
   fuentes: string[];
+  /** The text names you (not only cites your site), your place in its list, and the sentence about you. */
+  menciona?: boolean;
+  lugar?: number | null;
+  frase?: string | null;
 }
+type Etiqueta = 'ganando' | 'oportunidad' | 'falta' | 'sin_revisar';
+const ETIQUETAS: Record<Etiqueta, { texto: string; clase: string }> = {
+  ganando: { texto: 'Ganando', clase: 'bg-emerald-100 text-emerald-800' },
+  oportunidad: { texto: 'Oportunidad', clase: 'bg-amber-100 text-amber-800' },
+  falta: { texto: 'Falta', clase: 'bg-red-50 text-red-700' },
+  sin_revisar: { texto: 'Sin revisar', clase: 'bg-stone-100 text-stone-500' },
+};
 interface Estado {
   dominio: string;
   gsc: string;
@@ -29,12 +40,16 @@ interface Estado {
     revisadas: number;
     nombrado: number;
     citado: number;
-    porMotor: { motor: MotorId; nombre: string; revisadas: number; nombrado: number; citado: number }[];
+    porMotor: { motor: MotorId; nombre: string; revisadas: number; nombrado: number; citado: number; mencionado?: number }[];
     competidores: { dominio: string; veces: number; preguntas: number }[];
+    mencionado?: number;
+    etiquetas?: Record<Etiqueta, number>;
+    paginasCitadas?: { url: string; veces: number }[];
+    perdidas?: { url: string; motor: MotorId; pregunta_id: string; ultimaVez: string }[];
     tendencia: { mes: string; revisadas: number; nombrado: number }[];
     ultima: string | null;
   };
-  preguntas: { id: string; pregunta: string; respuestas: Partial<Record<MotorId, Celda>> }[];
+  preguntas: { id: string; pregunta: string; etiqueta?: Etiqueta; respuestas: Partial<Record<MotorId, Celda>> }[];
 }
 interface Trafico {
   current: { visitors: number };
@@ -124,8 +139,20 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
                 {r.revisadas === 0
                   ? 'Todavía no se revisa ninguna pregunta.'
                   : `Al menos un asistente te nombra en ${fmtPct(r.nombrado / r.revisadas)} de las preguntas. Citan tu sitio como fuente en ${r.citado}.`}
+                {r.revisadas > 0 && r.mencionado != null && ` Te nombran en el texto (no solo como fuente) en ${r.mencionado}.`}
                 {r.ultima && <span className="text-stone-400"> Última revisión: {fechaCorta(r.ultima)}.</span>}
               </p>
+              {r.etiquetas && r.revisadas > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                  {(Object.keys(ETIQUETAS) as Etiqueta[])
+                    .filter((k) => r.etiquetas![k] > 0)
+                    .map((k) => (
+                      <span key={k} className={`rounded-full px-2 py-0.5 font-medium ${ETIQUETAS[k].clase}`}>
+                        {ETIQUETAS[k].texto}: {r.etiquetas![k]}
+                      </span>
+                    ))}
+                </div>
+              )}
               <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {r.porMotor.map((m) => (
                   <div key={m.motor} className="rounded-xl bg-stone-50 p-3">
@@ -162,6 +189,31 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
                   ))}
                 </ol>
               )}
+              {(r.paginasCitadas?.length ?? 0) > 0 && (
+                <>
+                  <div className="mt-5 text-sm font-medium text-stone-500">Tus páginas que citan</div>
+                  <ol className="mt-2 space-y-1 text-sm">
+                    {r.paginasCitadas!.slice(0, 5).map((p) => (
+                      <li key={p.url} className="flex gap-2">
+                        <span className="min-w-0 flex-1 truncate">{p.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+                        <span className="shrink-0 tabular-nums text-stone-500">{p.veces}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+              {(r.perdidas?.length ?? 0) > 0 && (
+                <>
+                  <div className="mt-5 text-sm font-medium text-red-600">Dejaron de citarte</div>
+                  <ol className="mt-2 space-y-1 text-sm">
+                    {r.perdidas!.slice(0, 5).map((p) => (
+                      <li key={`${p.url}|${p.motor}|${p.pregunta_id}`} className="truncate text-stone-600">
+                        {p.url.replace(/^https?:\/\/(www\.)?/, '')} <span className="text-stone-400">· {p.motor} · última vez {fechaCorta(p.ultimaVez)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
             </div>
           </section>
 
@@ -187,7 +239,12 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
                 <tbody>
                   {data.preguntas.map((p) => (
                     <tr key={p.id} className="border-t border-stone-100">
-                      <td className="px-5 py-2.5">{p.pregunta}</td>
+                      <td className="px-5 py-2.5">
+                        {p.pregunta}
+                        {p.etiqueta && (
+                          <span className={`ml-2 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ETIQUETAS[p.etiqueta].clase}`}>{ETIQUETAS[p.etiqueta].texto}</span>
+                        )}
+                      </td>
                       {data.motores.map((m) => (
                         <td key={m.id} className="px-2 py-2 text-center">
                           <Casilla celda={p.respuestas[m.id]} onClick={() => p.respuestas[m.id] && setAbierta({ pregunta: p.id, motor: m.id })} />
@@ -259,9 +316,12 @@ function Casilla({ celda, onClick }: { celda?: Celda; onClick?: () => void }) {
     : celda.nombrado
       ? 'bg-emerald-100 text-emerald-800'
       : 'bg-stone-100 text-stone-400';
-  const texto = celda.citado ? '★' : celda.nombrado ? '✓' : '✕';
+  const texto = (celda.citado ? '★' : celda.nombrado ? '✓' : '✕') + (celda.lugar ? ` #${celda.lugar}` : '');
+  const titulo = celda.fecha
+    ? [`Revisada el ${fechaCorta(celda.fecha)}`, celda.lugar ? `lugar ${celda.lugar} en su lista` : null, celda.frase ? `«${celda.frase}»` : null].filter(Boolean).join(' · ')
+    : undefined;
   return onClick ? (
-    <button className={`${base} ${estilo} hover:ring-2 hover:ring-stone-300`} onClick={onClick} title={celda.fecha ? `Revisada el ${fechaCorta(celda.fecha)}` : undefined}>
+    <button className={`${base} ${estilo} hover:ring-2 hover:ring-stone-300`} onClick={onClick} title={titulo}>
       {texto}
     </button>
   ) : (

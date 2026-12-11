@@ -498,7 +498,9 @@ function Redirects({ reload, onCambio }: { reload: number; onCambio: () => void 
 interface PosicionesData {
   fecha: string | null;
   anterior: string | null;
-  busquedas: { keyword: string; posicion: number | null; antes?: number | null; url: string | null; top3: { posicion: number; dominio: string; url: string }[] }[];
+  busquedas: { keyword: string; posicion: number | null; antes?: number | null; url: string | null; top3: { posicion: number; dominio: string; url: string }[]; enGsc?: number | null; dudosa?: boolean }[];
+  dudosas?: number;
+  confiable?: boolean;
   gasto: { configurado: boolean; presupuesto: number; gasto: number; llamadas: number; deCache: number };
 }
 
@@ -524,6 +526,13 @@ function Posiciones({ reload }: { reload: number }) {
           </span>
         )}
       </div>
+      {(data.dudosas ?? 0) > 0 && (
+        <p className={`mt-2 rounded-md px-3 py-2 text-xs ${data.confiable === false ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+          {data.confiable === false
+            ? `No confíes en esta revisión: en ${data.dudosas} búsquedas Google le dio a DataForSEO resultados que no cuadran con Search Console (SERP contaminado). Usa la posición de Search Console.`
+            : `${data.dudosas} búsqueda${data.dudosas === 1 ? '' : 's'} no cuadra${data.dudosas === 1 ? '' : 'n'} con Search Console: márcala${data.dudosas === 1 ? '' : 's'} como dudosa${data.dudosas === 1 ? '' : 's'}.`}
+        </p>
+      )}
       {data.busquedas.length > 0 && (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
@@ -531,6 +540,7 @@ function Posiciones({ reload }: { reload: number }) {
               <tr>
                 <th className="py-2 font-medium">{'Búsqueda'}</th>
                 <th className="w-[110px] py-2 text-right font-medium">Posición</th>
+                <th className="w-[110px] py-2 text-right font-medium">Search Console</th>
                 <th className="py-2 pl-4 font-medium">Arriba de ti</th>
               </tr>
             </thead>
@@ -545,6 +555,11 @@ function Posiciones({ reload }: { reload: number }) {
                       </span>
                     </td>
                     <td className="py-1.5 text-right tabular-nums">
+                      {b.dudosa && (
+                        <span className="mr-1 text-amber-600" title="No cuadra con Search Console: puede ser un SERP contaminado">
+                          ⚠
+                        </span>
+                      )}
                       {b.posicion ?? <span className="text-stone-400">+30</span>}
                       {delta !== null && delta !== 0 && (
                         <span className={`ml-1.5 text-xs font-medium ${delta > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
@@ -553,6 +568,7 @@ function Posiciones({ reload }: { reload: number }) {
                         </span>
                       )}
                     </td>
+                    <td className="py-1.5 text-right tabular-nums text-stone-500">{b.enGsc ?? '—'}</td>
                     <td className="truncate py-1.5 pl-4 text-xs text-stone-500" style={{ maxWidth: 360 }}>
                       {b.top3
                         .filter((o) => o.posicion !== b.posicion)
