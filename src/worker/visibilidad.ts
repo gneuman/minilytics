@@ -12,7 +12,10 @@ import {
   MAXIMO_POR_RESPUESTA,
   MODELOS,
   MOTORES,
+  analizarMencion,
   elegirModelo,
+  etiquetar,
+  fuentesDe,
   esMotor,
   evaluar,
   leerRespuesta,
@@ -41,7 +44,7 @@ async function preguntasDe(env: Env, siteId: string) {
 
 async function filasDe(env: Env, siteId: string) {
   const r = await env.DB.prepare(
-    'SELECT pregunta_id, motor, fecha, nombrado, citado, fuentes, creada FROM ia_respuestas WHERE site_id = ? ORDER BY creada',
+    'SELECT pregunta_id, motor, fecha, nombrado, citado, fuentes, creada, texto FROM ia_respuestas WHERE site_id = ? ORDER BY creada',
   )
     .bind(siteId)
     .all<FilaRespuesta>();
@@ -53,10 +56,20 @@ export async function iaEstado(c: Context<AppEnv>) {
   const site = c.get('site');
   const [preguntas, filas, configurado] = await Promise.all([preguntasDe(c.env, site.id), filasDe(c.env, site.id), dfsConfigurado(c.env, ownerDe(site))]);
   const ult = ultimas(filas);
+  const marcas = marcasDe(site.domain, site.name);
+  const d = site.domain.toLowerCase().replace(/^www\./, '');
+  const leer = (f: FilaRespuesta) => {
+    const fuentes = fuentesDe(f);
+    const m = analizarMencion(f.texto ?? '', marcas);
+    const citado = !!f.citado || fuentes.some((x) => x.dominio === d || x.dominio.endsWith('.' + d));
+    return { fecha: f.fecha, nombrado: !!f.nombrado || citado, citado, menciona: m.menciona, lugar: m.lugar, frase: m.frase, fuentes: fuentes.map((x) => x.dominio) };
+  };
+  const semanal = await ajuste(c.env, `ia_semanal_${site.id}`).catch(() => null);
   return c.json({
     dominio: site.domain,
     gsc: site.gsc_property || `sc-domain:${site.domain}`,
-    marcas: marcasDe(site.domain, site.name),
+    marcas,
+    semanal: semanal ? { topeUsd: Number(semanal) } : null,
     motores: MOTORES.map((m) => ({ ...m, modelo: MODELOS[m.id] })),
     configurado,
     estimado: { porRespuesta: ESTIMADO_POR_RESPUESTA, maximoPorRespuesta: MAXIMO_POR_RESPUESTA },
@@ -65,15 +78,12 @@ export async function iaEstado(c: Context<AppEnv>) {
       preguntas.map((p) => p.id),
       filas,
       site.domain,
+      marcas,
     ),
-    preguntas: preguntas.map((p) => ({
-      ...p,
-      respuestas: Object.fromEntries(
-        ult
-          .filter((f) => f.pregunta_id === p.id)
-          .map((f) => [f.motor, { fecha: f.fecha, nombrado: !!f.nombrado, citado: !!f.citado, fuentes: (JSON.parse(f.fuentes ?? '[]') as Fuente[]).map((x) => x.dominio) }]),
-      ),
-    })),
+    preguntas: preguntas.map((p) => {
+      const rs = ult.filter((f) => f.pregunta_id === p.id).map((f) => [f.motor, leer(f)] as const);
+      return { ...p, etiqueta: etiquetar(rs.map(([, r]) => r)), respuestas: Object.fromEntries(rs) };
+    }),
   });
 }
 
@@ -101,11 +111,45 @@ export async function iaGuardarPreguntas(c: Context<AppEnv>) {
   return c.json({ ok: true, preguntas: nuevas.length });
 }
 
+/** The client's credits don't cover the most an answer may cost: the page shows it as a 402. */
+export class SinCreditos extends Error {}
+
 /**
- * POST /api/sites/:id/ia/revisar { pregunta, motor }: asks one assistant one question (one paid
- * DataForSEO call, capped by the month's budget) and keeps the answer. The page calls it once per
- * pair so it can show progress and stop any time.
+ * Asks one assistant one question (one paid DataForSEO call, capped by the month's budget, prepaid from
+ * the client's credits) and keeps the answer. Used by the page, one pair at a time, and by the weekly run.
  */
+export async function revisarUna(env: Env, site: Site, p: { id: string; pregunta: string }, motor: Motor) {
+  const fecha = new Date().toISOString().slice(0, 10);
+  // Prepaid: the maximum leaves the client's credits before asking; what isn't used comes back.
+  let pago: Awaited<ReturnType<typeof prepagar>>;
+  try {
+    pago = await prepagar(env, site, MAXIMO_POR_RESPUESTA, `Visibilidad en IA (${motor})`, `ia:${p.id}:${motor}:${fecha}`);
+  } catch (err) {
+    throw new SinCreditos((err as Error).message);
+  }
+  try {
+    const modelo = await modeloDe(env, motor, ownerDe(site));
+    const r = await enVivo(env, `ai_optimization/${motor}/llm_responses/live`, tarea(motor, p.pregunta, paisDe(site), modelo), {
+      quien: 'visibilidad-ia',
+      owner: ownerDe(site),
+      maximoUsd: MAXIMO_POR_RESPUESTA,
+    });
+    const leida = leerRespuesta(r.resultado);
+    const e = evaluar(leida.texto, leida.fuentes, site.domain, marcasDe(site.domain, site.name));
+    await env.DB.prepare(
+      'INSERT INTO ia_respuestas (id, site_id, pregunta_id, motor, modelo, fecha, nombrado, citado, texto, fuentes, costo, creada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    )
+      .bind(randomId(12), site.id, p.id, motor, leida.modelo ?? modelo.model_name, fecha, e.nombrado ? 1 : 0, e.citado ? 1 : 0, leida.texto.slice(0, 8000), JSON.stringify(leida.fuentes.slice(0, 30)), r.costo, Date.now())
+      .run();
+    await pago.cerrar(r.costo);
+    return { pregunta: p.id, motor, fecha, ...e, fuentes: leida.fuentes.map((f) => f.dominio), costo: r.costo };
+  } catch (err) {
+    await pago.cerrar(0);
+    throw err;
+  }
+}
+
+/** POST /api/sites/:id/ia/revisar { pregunta, motor }: the page calls it once per pair so it can show progress and stop any time. */
 export async function iaRevisar(c: Context<AppEnv>) {
   const site = c.get('site');
   const b = await c.req.json<{ pregunta?: string; motor?: string }>().catch(() => ({}) as { pregunta?: string; motor?: string });
@@ -113,36 +157,57 @@ export async function iaRevisar(c: Context<AppEnv>) {
   if (!esMotor(motor)) return c.json({ error: 'Asistente desconocido' }, 400);
   const p = await c.env.DB.prepare('SELECT id, pregunta FROM ia_preguntas WHERE site_id = ? AND id = ?').bind(site.id, String(b.pregunta ?? '')).first<{ id: string; pregunta: string }>();
   if (!p) return c.json({ error: 'No existe esa pregunta' }, 404);
-
-  const fecha = new Date().toISOString().slice(0, 10);
-  let pago: Awaited<ReturnType<typeof prepagar>>;
   try {
-    // Prepaid: the maximum leaves the client's credits before asking; what isn't used comes back.
-    pago = await prepagar(c.env, site, MAXIMO_POR_RESPUESTA, `Visibilidad en IA (${motor})`, `ia:${p.id}:${motor}:${fecha}`);
+    return c.json(await revisarUna(c.env, site, p, motor));
   } catch (err) {
-    return c.json({ error: (err as Error).message }, 402);
-  }
-  try {
-    const modelo = await modeloDe(c.env, motor, ownerDe(site));
-    const r = await enVivo(c.env, `ai_optimization/${motor}/llm_responses/live`, tarea(motor, p.pregunta, paisDe(site), modelo), {
-      quien: 'visibilidad-ia',
-      owner: ownerDe(site),
-      maximoUsd: MAXIMO_POR_RESPUESTA,
-    });
-    const leida = leerRespuesta(r.resultado);
-    const e = evaluar(leida.texto, leida.fuentes, site.domain, marcasDe(site.domain, site.name));
-    await c.env.DB.prepare(
-      'INSERT INTO ia_respuestas (id, site_id, pregunta_id, motor, modelo, fecha, nombrado, citado, texto, fuentes, costo, creada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    )
-      .bind(randomId(12), site.id, p.id, motor, leida.modelo ?? modelo.model_name, fecha, e.nombrado ? 1 : 0, e.citado ? 1 : 0, leida.texto.slice(0, 8000), JSON.stringify(leida.fuentes.slice(0, 30)), r.costo, Date.now())
-      .run();
-    await pago.cerrar(r.costo);
-    return c.json({ pregunta: p.id, motor, fecha, ...e, fuentes: leida.fuentes.map((f) => f.dominio), costo: r.costo });
-  } catch (err) {
-    await pago.cerrar(0);
     if (err instanceof DfsError) return c.json({ error: err.message }, (err as any).status ?? 502);
+    if (err instanceof SinCreditos) return c.json({ error: err.message }, 402);
     throw err;
   }
+}
+
+/**
+ * The weekly run, OFF unless an admin sets a weekly cap for the site (ajuste ia_semanal_<site id>, USD).
+ * Mondays it re-asks every (question, assistant) pair whose latest answer is 6+ days old, oldest first,
+ * and stops before the estimate passes the cap. Nothing is spent for a site without a cap.
+ */
+export function pendientesSemana(preguntas: { id: string }[], ult: { pregunta_id: string; motor: string; creada: number }[], ahora: number, topeUsd: number) {
+  const ultima = new Map(ult.map((f) => [`${f.pregunta_id}|${f.motor}`, f.creada]));
+  const pares = preguntas
+    .flatMap((p) => MOTORES.map((m) => ({ pregunta: p.id, motor: m.id as Motor, creada: ultima.get(`${p.id}|${m.id}`) ?? 0 })))
+    .filter((x) => ahora - x.creada >= 6 * 864e5)
+    .sort((a, b) => a.creada - b.creada);
+  return pares.slice(0, Math.max(0, Math.floor(topeUsd / ESTIMADO_POR_RESPUESTA)));
+}
+
+export async function revisarSemana(env: Env) {
+  const r = await env.DB.prepare("SELECT k, v FROM ajustes WHERE k LIKE 'ia_semanal_%'").all<{ k: string; v: string }>();
+  for (const a of r.results ?? []) {
+    const tope = Number(a.v);
+    if (!(tope > 0)) continue;
+    const site = await env.DB.prepare('SELECT * FROM sites WHERE id = ?').bind(a.k.slice('ia_semanal_'.length)).first<Site>();
+    if (!site) continue;
+    const preguntas = await preguntasDe(env, site.id);
+    const porId = new Map(preguntas.map((p) => [p.id, p]));
+    let gastado = 0;
+    for (const x of pendientesSemana(preguntas, ultimas(await filasDe(env, site.id)), Date.now(), tope)) {
+      if (gastado + ESTIMADO_POR_RESPUESTA > tope) break;
+      try {
+        gastado += (await revisarUna(env, site, porId.get(x.pregunta)!, x.motor)).costo;
+      } catch {
+        break; // out of credits, budget reached or DataForSEO down: stop this site until next week
+      }
+    }
+  }
+}
+
+/** PUT /api/sites/:id/ia/semanal { topeUsd }: turns the weekly run on with that weekly cap; null or 0 turns it off. */
+export async function iaSemanal(c: Context<AppEnv>) {
+  const site = c.get('site');
+  const b = await c.req.json<{ topeUsd?: number | null }>().catch(() => ({}) as { topeUsd?: null });
+  const tope = Number(b.topeUsd);
+  await guardarAjuste(c.env, `ia_semanal_${site.id}`, tope > 0 ? String(Math.min(tope, 50)) : null);
+  return c.json({ ok: true, semanal: tope > 0 ? { topeUsd: Math.min(tope, 50) } : null });
 }
 
 /**

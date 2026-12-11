@@ -59,13 +59,33 @@ export function recogerTodo(env: Env, fetcher?: typeof fetch) {
   });
 }
 
+/**
+ * DataForSEO's SERP can come back "poisoned" (Google's anti-scraper answer: HTTP 200, a full page of
+ * results, the real sites missing). Seen 2026-12-11: "gabriel neuman" out of the top 30 while Search
+ * Console said 3.6; "backblaze" out while it said 9.5. Idea from Illyism/seo-skills (MIT), dataforseo-serp.
+ * A search is `dudosa` when DataForSEO says out (or 10+ places off) and Search Console's average says
+ * top 20. Pure.
+ */
+export function marcarDudosas<T extends { keyword: string; posicion: number | null }>(busquedas: T[], gsc: Map<string, number>) {
+  const marcadas = busquedas.map((b) => {
+    const g = gsc.get(b.keyword.toLowerCase());
+    const enGsc = g != null ? Math.round(g * 10) / 10 : null;
+    const dudosa = enGsc != null && enGsc <= 20 && (b.posicion == null || Math.abs(b.posicion - enGsc) > 10);
+    return { ...b, enGsc, dudosa };
+  });
+  const comparables = marcadas.filter((b) => b.enGsc != null && b.enGsc <= 20).length;
+  const dudosas = marcadas.filter((b) => b.dudosa).length;
+  // Most comparable searches disagree → the whole check is not to be trusted this week.
+  return { busquedas: marcadas, dudosas, confiable: comparables === 0 || dudosas * 3 < comparables };
+}
+
 /** Latest check per search, with the previous check's position to see if it went up or down. */
 export async function posiciones(env: Env, site: Site) {
   const fechas = await env.DB.prepare('SELECT DISTINCT date FROM rankings WHERE site_id = ? ORDER BY date DESC LIMIT 2')
     .bind(site.id)
     .all<{ date: string }>();
   const [ultima, anterior] = fechas.results.map((f) => f.date);
-  if (!ultima) return { fecha: null, anterior: null, busquedas: [] };
+  if (!ultima) return { fecha: null, anterior: null, busquedas: [], dudosas: 0, confiable: true };
   const [a, b] = await env.DB.batch([
     env.DB.prepare('SELECT keyword, position, url, top3 FROM rankings WHERE site_id = ? AND date = ?').bind(site.id, ultima),
     env.DB.prepare('SELECT keyword, position FROM rankings WHERE site_id = ? AND date = ?').bind(site.id, anterior ?? ''),
@@ -86,7 +106,11 @@ export async function posiciones(env: Env, site: Site) {
       })(),
     }))
     .sort((x, y) => (x.posicion ?? 999) - (y.posicion ?? 999));
-  return { fecha: ultima, anterior: anterior ?? null, busquedas };
+  // Search Console's average position (last 28 days, cached) to catch poisoned SERPs. Free.
+  const now = Date.now();
+  const top = await gscTop(env, site, { from: now - 28 * DAY, to: now, granularity: 'day' }, 'query').catch(() => ({ rows: [] as { key: string; position: number }[] }));
+  const gsc = new Map(top.rows.map((r) => [r.key.toLowerCase(), r.position]));
+  return { fecha: ultima, anterior: anterior ?? null, ...marcarDudosas(busquedas, gsc) };
 }
 
 /** Monday cron: positions for every site. */

@@ -22,7 +22,7 @@ import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './s
 import { portfolio } from './portfolio';
 import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
 import { revisarIndexacionDelDia, seoCambios, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
-import { seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
+import { seoBlitz, seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './creditos';
@@ -30,7 +30,7 @@ import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarRepo
 import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
-import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaTrafico } from './visibilidad';
+import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaSemanal, iaTrafico, revisarSemana } from './visibilidad';
 import { catalogo, correr } from './flujos';
 import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
 import { guardarDesdeCuerpo, listaRedirects, borrarRedirect, seoBorrarRedirect, seoGuardarRedirects, seoRedirects } from './redirects';
@@ -113,6 +113,7 @@ app.post('/api/v1/seo/volumen', seoVolumen);
 app.get('/api/v1/seo/volumen', seoVolumen);
 app.get('/api/v1/seo/dr', seoDr);
 app.get('/api/v1/seo/posiciones', seoPosiciones);
+app.get('/api/v1/seo/blitz', seoBlitz);
 app.get('/api/v1/seo/gasto', seoGasto);
 app.post('/api/v1/seo/recoger', seoRecoger);
 app.post('/api/v1/seo/investigar', seoInvestigar);
@@ -737,6 +738,7 @@ app.get('/api/sites/:id/ia/google', iaGoogle);
 app.post('/api/sites/:id/ia/google', requireAdmin, bodyLimit({ maxSize: 5_000_000, onError: (c) => c.json({ error: 'El export pesa más de 5 MB' }, 413) }), iaGoogleImportar);
 app.put('/api/sites/:id/ia/preguntas', requireAdmin, iaGuardarPreguntas);
 app.post('/api/sites/:id/ia/revisar', requireAdmin, iaRevisar);
+app.put('/api/sites/:id/ia/semanal', requireAdmin, iaSemanal);
 
 // ---------- manual attribution of payments with no visitor
 
@@ -978,6 +980,8 @@ export default {
     ctx.waitUntil(recogerTodo(env));
     // Mondays: weekly Google positions (DataForSEO, cached 7 days so each search is paid once a week).
     if (new Date().getUTCDay() === 1) ctx.waitUntil(syncRankingsAll(env));
+    // Mondays: weekly AI-visibility run, only for sites an admin gave a weekly cap (off by default, spends nothing).
+    if (new Date().getUTCDay() === 1) ctx.waitUntil(revisarSemana(env).catch(() => null));
     // Every day: Google's URL inspection for one site's batch (top pages + pages changed), so each site is checked weekly.
     ctx.waitUntil(revisarIndexacionDelDia(env).catch(() => null));
   },
