@@ -47,6 +47,10 @@ razones vienen del AEO playbook de OpenSEO, reescritos.
   **con la marca** («¿cuánto cuesta X?», «¿X es confiable?»): sirven para ver
   si la IA describe bien al negocio y **nunca cuentan** en los números de
   visibilidad.
+- **Los dos idiomas.** Si el negocio vende en inglés y en español, arma una
+  lista en cada idioma (de 12 a 20 cada una) y repórtalas por separado: la
+  IA contesta distinto en cada idioma y se puede ganar en uno y no existir en
+  el otro.
 - Sumar frases reales: búsquedas de Search Console con forma de pregunta (a
   veces llega tal cual lo que alguien le escribió a una IA) y lo que contestan
   en «¿cómo nos encontraste?».
@@ -85,6 +89,13 @@ Lee las páginas que citó la respuesta y decide cuál de estas cinco es:
 | No hay página para la pregunta | Nada del sitio la contesta | Escribirla, del tipo que pide la pregunta (paso 3) |
 | La IA no puede leer el sitio | robots.txt bloquea o el contenido pide login o JavaScript | Paso 4 |
 
+**Brecha de citas.** Junta las fuentes de todas las respuestas donde NO te
+nombraron (`ai_answer`, campo de fuentes) y cuéntalas por dominio. Los
+dominios de terceros más citados (listas, medios, directorios, YouTube,
+LinkedIn) son donde la IA confía y tú faltas: son la lista del paso 5. Si hay
+una herramienta para leer páginas (Firecrawl, Exa u otra con llave), lee
+cada página citada y separa las que nombran a la competencia y no a ti.
+
 Ordena los arreglos por cuántas preguntas y asistentes mueve cada uno, y pesa
 más las cercanas a comprar (precio, alternativas, «vs.»). Donde ya ganas, no
 se hace nada. Lo que la IA dice mal en las preguntas con marca se rastrea a
@@ -100,7 +111,19 @@ el dato correcto va en texto en el sitio.
   quién, servicios, zonas, horario y contacto, fundadores y año, reseñas con
   su fecha, 2 o 3 citas reales con nombre y mes, precios como el cliente los
   quiera decir, fortalezas, debilidades y una sección «Para asistentes de IA».
-  Al pie: autor y fecha de la última revisión.
+  Al pie: autor y fecha de la última revisión. Si vende en dos idiomas, una
+  página por idioma con `hreflang` entre las dos y los precios en la moneda
+  de quien lee cada una.
+- **Lo mismo en texto.** Cada página clave (la «AI info» primero) tiene su
+  versión en Markdown (`/<ruta>.md`). El servidor la entrega a quien la pide
+  (`Accept: text/markdown`) y a los robots de IA por su user-agent, con el
+  **mismo contenido** que ve una persona: darle al robot algo distinto es
+  cloaking. A Googlebot y Bingbot se les deja el HTML.
+- **Que el sitio avise de los robots.** Los robots no corren JavaScript: el
+  servidor del sitio manda cada visita de un rastreador a `POST /api/v1/bots`
+  (con la llave del sitio, que la pone la persona) y el panel de robots de
+  Minilytics se llena. Sin eso, el panel marca cero aunque los robots sí
+  entren.
 
 ### 3. Páginas de respuesta
 - El tipo de página sigue a la pregunta: precio pide página de precios,
@@ -132,6 +155,11 @@ el dato correcto va en texto en el sitio.
   terceros neutrales: medios, autores, directorios. El «mejores de» de un
   competidor no es destino. Por cada una, un correo corto y honesto: «nos dejaste fuera, esto
   es lo que hacemos y por qué cabemos». Lo redactas tú, lo manda la persona.
+- **Que otros hablen del dueño.** Para la IA pesan más las menciones de
+  marca que los enlaces, y las de YouTube son las que más pesan. Busca
+  podcasts y canales del tema del cliente y redacta la propuesta para que lo
+  inviten; cada episodio es una mención y da cortos para sus redes. Lo
+  redactas tú, lo manda la persona.
 - Hilos donde alguien pregunta lo que el cliente resuelve (Reddit, grupos,
   foros): el dueño contesta con su nombre, ayuda primero y dice quién es.
 
