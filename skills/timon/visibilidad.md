@@ -9,6 +9,8 @@ La IA recomienda a quien otros mencionan y a quien ya tiene escrita la
 respuesta a la pregunta exacta del comprador. Este método hace las dos cosas,
 honesto y sin spam, y lo mide cada mes con las mismas preguntas. Viene del
 caso Tally: 43% de sus clientes nuevos llegaron porque una IA los nombró.
+La medición (nombrado, citado, recomendado) y el diagnóstico de las cinco
+razones vienen del AEO playbook de OpenSEO, reescritos.
 
 ## Reglas que no se rompen
 
@@ -28,17 +30,66 @@ caso Tally: 43% de sus clientes nuevos llegaron porque una IA los nombró.
 ## Los 7 pasos
 
 ### 1. Prueba base (una vez, al entrar)
-- Arma de 30 a 34 preguntas de comprador, como las escribiría en ChatGPT
-  alguien que no conoce la marca: por servicio, por ciudad o zona, por tipo de
-  cliente, de comparación («X vs. Y», «mejores …») y 3 o 4 con el nombre de la
-  marca. Muéstralas, ajusta y guárdalas con `ai_add_questions`.
+- **Preguntas por trabajo del comprador, no por palabra clave.** Escribe lo
+  que el negocio resuelve como trabajos («guardar mis muebles mientras
+  remodelo», «automatizar la cobranza de mi despacho») y por cada trabajo
+  hasta cinco preguntas, cada una desde otro ángulo: «mejor», caso de uso,
+  función, tipo de cliente y presupuesto. Cinco versiones de «mejor X» miden
+  lo mismo cinco veces.
+- **Cada «mejor» lleva una restricción real** del comprador: tamaño, ciudad,
+  giro, herramienta que ya usa. «Mejor consultor de IA» es una moneda al aire;
+  «consultor de IA para una empresa de 40 personas que vende por WhatsApp» es
+  un comprador.
+- Unas en las palabras de la categoría y otras de quien no conoce la
+  categoría (describe el problema). Se reportan en dos grupos.
+- Pocas de «X vs. Y» entre dos competidores: casi nunca agregan un tercero.
+- **De 12 a 20 preguntas sin la marca** son la visibilidad. Aparte, de 3 a 5
+  **con la marca** («¿cuánto cuesta X?», «¿X es confiable?»): sirven para ver
+  si la IA describe bien al negocio y **nunca cuentan** en los números de
+  visibilidad.
+- Sumar frases reales: búsquedas de Search Console con forma de pregunta (a
+  veces llega tal cual lo que alguien le escribió a una IA) y lo que contestan
+  en «¿cómo nos encontraste?».
+- Muéstralas, ajusta y guárdalas con `ai_add_questions`. Desde ahí la lista
+  **se congela**: lo nuevo se agrega al lado, nunca se reescribe una pregunta.
 - `ai_quote` con los cuatro asistentes. Pide el sí. Corre `ai_check` pregunta
   por pregunta y asistente por asistente.
 - Google (AI Overviews y AI Mode) sale del export «IA generativa» de Search
   Console que se sube en Visibilidad en IA. Si no está, dilo.
-- Con `ai_visibility` arma el reporte `linea_base`: cuántas de N te nombran
-  por asistente, a quién nombran en tu lugar y qué páginas citan. Para citar
-  una respuesta usa `ai_answer`; nunca la parafrasees de memoria.
+- Lee cada respuesta con `ai_answer` (nunca la parafrasees de memoria) y
+  anota **tres cosas distintas**, sin que una sustituya a otra:
+  - **Nombrado:** la respuesta menciona al negocio (aunque sea de pasada o
+    con una advertencia).
+  - **Citado:** usa una página del sitio como fuente.
+  - **Recomendado:** le dice al comprador que lo elija o lo ofrece como
+    opción. Este es el que trae clientes.
+  Anota también **a quién nombra cuando no te nombra**: esa es la
+  competencia real en IA, que no siempre es la del cliente. Una respuesta
+  que no nombra a nadie es terreno libre: ahí conviene publicar primero.
+- Una corrida es una muestra: busca patrones entre preguntas y asistentes,
+  no titules con una sola respuesta.
+- Con `ai_visibility` arma el reporte `linea_base`: nombrado, citado y
+  recomendado (X de N) por asistente, a quién nombran en tu lugar y qué
+  páginas citan, separando las de la competencia, las de terceros y las
+  propias. Las preguntas con marca van en su propia tabla: qué dijo la IA y
+  si es cierto contra el sitio y la meta del negocio.
+
+### Por qué gana otro (diagnóstico de cada pregunta perdida)
+Lee las páginas que citó la respuesta y decide cuál de estas cinco es:
+
+| Razón | Qué se ve | Arreglo |
+|---|---|---|
+| No estás en la lista que cita | Un «mejores de» citado nombra a la competencia y a ti no | Pedir que te agreguen (paso 5) |
+| Estás, pero abajo | La lista citada te pone séptimo | Darle al editor una razón: un dato corregido, una comparación nueva |
+| Leyó tu página y ganó otro | Tu página es fuente y recomienda a otro | Arriba de esa página: para quién es, precio y cómo se compara |
+| No hay página para la pregunta | Nada del sitio la contesta | Escribirla, del tipo que pide la pregunta (paso 3) |
+| La IA no puede leer el sitio | robots.txt bloquea o el contenido pide login o JavaScript | Paso 4 |
+
+Ordena los arreglos por cuántas preguntas y asistentes mueve cada uno, y pesa
+más las cercanas a comprar (precio, alternativas, «vs.»). Donde ya ganas, no
+se hace nada. Lo que la IA dice mal en las preguntas con marca se rastrea a
+la página que cita: primero se pide la corrección a su dueño y, de respaldo,
+el dato correcto va en texto en el sitio.
 
 ### 2. Menú para robots
 - **`/llms.txt`**: qué es, para quién, dónde, servicios, contacto y las ligas
@@ -52,6 +103,9 @@ caso Tally: 43% de sus clientes nuevos llegaron porque una IA los nombró.
   Al pie: autor y fecha de la última revisión.
 
 ### 3. Páginas de respuesta
+- El tipo de página sigue a la pregunta: precio pide página de precios,
+  «alternativas a X» pide alternativas, «mejor X para Y» pide un ranking. Una
+  sección de preguntas en la página equivocada no sirve.
 - Una «mejores de» por la pregunta que más vende y 1 a 3 de comparación.
 - La primera frase es la respuesta. Luego una tabla honesta (precio, qué
   incluye, mejor para), cómo elegir y 4 a 6 preguntas y respuestas escritas
@@ -61,6 +115,8 @@ caso Tally: 43% de sus clientes nuevos llegaron porque una IA los nombró.
 - Las páginas pasan por `timon_creacion` y `timon_eeat` como cualquier otra.
 
 ### 4. Bots y buscadores (lo hace una persona con acceso)
+- Para las respuestas en vivo importan OAI-SearchBot (ChatGPT) y
+  PerplexityBot; GPTBot y Google-Extended tocan el entrenamiento.
 - El robots.txt no bloquea GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot,
   Claude-SearchBot, PerplexityBot ni Google-Extended, y ninguna página manda a
   los robots a un login. Revísalo con `timon_tecnico`.
@@ -71,8 +127,10 @@ caso Tally: 43% de sus clientes nuevos llegaron porque una IA los nombró.
 - Reseñas en el sitio que lee la IA para ese giro: Google para negocios
   locales, G2 o Capterra para software, Houzz o Yelp para hogar y diseño. Se
   piden al cliente final al terminar un trabajo, nunca se compran.
-- Lista de artículos y listas que nombran a la competencia y omiten al
-  cliente. Por cada una, un correo corto y honesto: «nos dejaste fuera, esto
+- Lista de artículos y listas que **citan las respuestas** donde gana la
+  competencia y omiten al cliente (empieza por las más citadas). Solo
+  terceros neutrales: medios, autores, directorios. El «mejores de» de un
+  competidor no es destino. Por cada una, un correo corto y honesto: «nos dejaste fuera, esto
   es lo que hacemos y por qué cabemos». Lo redactas tú, lo manda la persona.
 - Hilos donde alguien pregunta lo que el cliente resuelve (Reddit, grupos,
   foros): el dueño contesta con su nombre, ayuda primero y dice quién es.
@@ -84,10 +142,13 @@ la eligen, «¿Cuál y qué le escribiste?». Esas frases son las siguientes
 preguntas de la prueba y la siguiente página que se escribe.
 
 ### 7. Reporte mensual (primer día hábil del mes)
-1. `ai_quote` de las mismas preguntas y los mismos asistentes. Sí de la
+1. `ai_quote` de las mismas preguntas, los mismos asistentes y el mismo país
+   (si algo de eso cambia, la comparación no vale y se dice). Sí de la
    persona. `ai_check`.
-2. `ai_visibility` contra el mes anterior: nombrado por asistente, preguntas
-   que ganaste y que perdiste, a quién nombran en tu lugar.
+2. `ai_visibility` contra el mes anterior: nombrado, citado y recomendado
+   por asistente, preguntas que ganaste y que perdiste, a quién nombran en tu
+   lugar y la razón de cada pérdida. Se juzga la tendencia de varios meses,
+   no el salto de uno.
 3. `ai_traffic` de 30 días: visitas que mandó cada asistente y a qué página
    llegaron (el tráfico escondido).
 4. Lo que contestaron en «¿cómo nos encontraste?» este mes, con sus palabras.
@@ -100,8 +161,9 @@ preguntas de la prueba y la siguiente página que se escribe.
 `titulo`: «Visibilidad en IA: {mes}» / «AI visibility: {month}».
 `resumen`: una frase con el número que más se movió y por qué.
 Bloques, en este orden:
-1. `cifras`: nombrado en ChatGPT, Claude, Gemini y Perplexity (X de N y
-   cambio contra el mes anterior), visitas desde IA y mensajes de leads que
+1. `cifras`: nombrado, citado y recomendado en ChatGPT, Claude, Gemini y
+   Perplexity (X de N, sin las preguntas con marca, y cambio contra el mes
+   anterior), visitas desde IA y mensajes de leads que
    dijeron «IA».
 2. `tabla`: pregunta · asistente · antes · ahora · a quién nombró en tu lugar.
 3. `tabla`: quién te gana (dominio, cuántas veces lo citan) y qué página suya
