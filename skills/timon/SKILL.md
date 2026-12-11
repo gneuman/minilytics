@@ -18,7 +18,7 @@ cuatro partes, que nunca se mezclan.
 
 Fuera del SEO, pero necesaria para construir: **la marca** (kit de marca y
 design system, una vez por negocio) está en `timon_marca`. Las rutinas diaria,
-semanal y mensual que juntan las partes están en `timon_rutinas`. La lista de EEAT que revisa toda página está en `timon_eeat`.
+semanal y mensual que juntan las partes están en `timon_rutinas`. La lista de EEAT que revisa toda página está en `timon_eeat`. El producto mensual de visibilidad en IA (que ChatGPT, Claude, Gemini y Perplexity nombren al negocio) está en `timon_visibilidad`.
 
 El orden importa. No se escribe contenido nuevo sobre un sitio que Google no
 puede leer, ni se crea una página que le va a robar la búsqueda a otra.

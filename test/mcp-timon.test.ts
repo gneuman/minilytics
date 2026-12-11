@@ -50,7 +50,7 @@ describe('la skill de Timón como prompts', () => {
     const r: any = await rpc('initialize', {});
     expect(r.result.capabilities.prompts).toBeDefined();
     const l: any = await rpc('prompts/list');
-    expect(l.result.prompts.map((p: any) => p.name)).toEqual(['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_autoridad', 'timon_marca', 'timon_rutinas', 'timon_eeat']);
+    expect(l.result.prompts.map((p: any) => p.name)).toEqual(['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_autoridad', 'timon_marca', 'timon_rutinas', 'timon_eeat', 'timon_visibilidad']);
   });
 
   it('cada parte trae su texto, con el EEAT ya puesto y sin marcadores', async () => {
@@ -64,9 +64,12 @@ describe('la skill de Timón como prompts', () => {
     expect(creacion).toContain('Artículo del blog');
     expect(creacion).toContain('## Marca');
     expect(await texto('timon_marca')).toContain('DESIGN.md');
+    // Visibilidad en IA (GRO-1166): cotizar antes de gastar y solo hechos del cliente.
+    expect(await texto('timon_visibilidad')).toMatch(/ai_quote[\s\S]*ai_check/);
+    expect(await texto('timon_visibilidad')).toContain('Solo hechos que dio el cliente');
     expect(await texto('timon_rutinas')).toMatch(/Diaria[\s\S]*Semanal[\s\S]*Mensual/);
     expect(await texto('timon_desarrollo')).toContain('Si una falta, dilo en la entrega');
-    for (const p of ['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_autoridad', 'timon_marca', 'timon_rutinas', 'timon_eeat']) {
+    for (const p of ['timon', 'timon_tecnico', 'timon_desarrollo', 'timon_creacion', 'timon_autoridad', 'timon_marca', 'timon_rutinas', 'timon_eeat', 'timon_visibilidad']) {
       const t = await texto(p);
       expect(t).not.toMatch(/\{\{|<!--/);
     }

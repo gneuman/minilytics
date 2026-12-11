@@ -97,6 +97,14 @@ app.get('/api/v1/read/ai', handleAiApi);
 app.use('/mcp', keyOAgente);
 app.post('/mcp', (c) => mcpPost(c, apiInterna(c, (req) => app.fetch(req, c.env, c.executionCtx))));
 app.on(['GET', 'DELETE'], '/mcp', mcpOther);
+// AI visibility for agents and the timon_visibilidad prompt (GRO-1166): same handlers as the dashboard.
+// Spending (revisar) is prepaid from the site's credits and capped per answer; the MCP refuses it without confirm.
+app.use('/api/v1/ia', keyOAgente);
+app.use('/api/v1/ia/*', keyOAgente);
+app.get('/api/v1/ia', iaEstado);
+app.get('/api/v1/ia/respuesta', iaRespuesta);
+app.put('/api/v1/ia/preguntas', iaGuardarPreguntas);
+app.post('/api/v1/ia/revisar', iaRevisar);
 // SEO: the single source for agents (Simón, Grok, n8n, the prospect file). See docs/API.md.
 app.use('/api/v1/seo/*', keyOAgente);
 app.get('/api/v1/seo/resumen', seoResumen);

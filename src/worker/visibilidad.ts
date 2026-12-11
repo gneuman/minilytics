@@ -17,6 +17,7 @@ import {
   leerRespuesta,
   limpiarPreguntas,
   marcasDe,
+  paisDe,
   resumir,
   tarea,
   ultimas,
@@ -121,7 +122,7 @@ export async function iaRevisar(c: Context<AppEnv>) {
     return c.json({ error: (err as Error).message }, 402);
   }
   try {
-    const r = await enVivo(c.env, `ai_optimization/${motor}/llm_responses/live`, tarea(motor, p.pregunta), {
+    const r = await enVivo(c.env, `ai_optimization/${motor}/llm_responses/live`, tarea(motor, p.pregunta, paisDe(site)), {
       quien: 'visibilidad-ia',
       owner: ownerDe(site),
       maximoUsd: MAXIMO_POR_RESPUESTA,

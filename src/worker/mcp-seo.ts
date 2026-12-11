@@ -7,7 +7,7 @@
 import { PERIODS } from './lib/time';
 
 /** Llama una ruta de la API con la llave de la sesión MCP. */
-export type Api = (path: string, init?: { method: 'PUT'; body: unknown }) => Promise<{ status: number; body: unknown }>;
+export type Api = (path: string, init?: { method: 'PUT' | 'POST'; body: unknown }) => Promise<{ status: number; body: unknown }>;
 
 export class SeoToolError extends Error {}
 

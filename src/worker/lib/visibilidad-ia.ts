@@ -28,6 +28,16 @@ export function tarea(motor: Motor, pregunta: string, pais = 'MX'): Record<strin
   return t;
 }
 
+/**
+ * Where the buyer asks from: Mexico for Mexican sites, the US for the rest (DSS answers for Montana, not CDMX).
+ * Decided by the site's own settings: currency MXN or a Mexican timezone → MX.
+ */
+export function paisDe(site: { currency?: string | null; timezone?: string | null }): string {
+  if ((site.currency ?? '').toUpperCase() === 'MXN') return 'MX';
+  if (/^America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Hermosillo|Mazatlan|Tijuana|Matamoros|Ojinaga|Bahia_Banderas)/.test(site.timezone ?? '')) return 'MX';
+  return 'US';
+}
+
 export const esMotor = (s: string): s is Motor => MOTORES.some((m) => m.id === s);
 
 /** Most questions a site can have: 50, like the buyer-question sets the market sells. */
