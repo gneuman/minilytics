@@ -4,7 +4,7 @@ import { aiReport } from './ai';
 import { prepagar } from './creditos';
 import { randomId } from './lib/crypto';
 import { leerExport, ventana } from './lib/gsc-ia';
-import { DfsError, dfsConfigurado, enVivo, type Owner } from './lib/dataforseo';
+import { DfsError, ajuste, dfsConfigurado, enVivo, guardarAjuste, modelosLlm, type Owner } from './lib/dataforseo';
 import { makeCtx } from './stats';
 import {
   ESTIMADO_POR_RESPUESTA,
@@ -12,6 +12,7 @@ import {
   MAXIMO_POR_RESPUESTA,
   MODELOS,
   MOTORES,
+  elegirModelo,
   esMotor,
   evaluar,
   leerRespuesta,
@@ -122,7 +123,8 @@ export async function iaRevisar(c: Context<AppEnv>) {
     return c.json({ error: (err as Error).message }, 402);
   }
   try {
-    const r = await enVivo(c.env, `ai_optimization/${motor}/llm_responses/live`, tarea(motor, p.pregunta, paisDe(site)), {
+    const modelo = await modeloDe(c.env, motor, ownerDe(site));
+    const r = await enVivo(c.env, `ai_optimization/${motor}/llm_responses/live`, tarea(motor, p.pregunta, paisDe(site), modelo), {
       quien: 'visibilidad-ia',
       owner: ownerDe(site),
       maximoUsd: MAXIMO_POR_RESPUESTA,
@@ -132,7 +134,7 @@ export async function iaRevisar(c: Context<AppEnv>) {
     await c.env.DB.prepare(
       'INSERT INTO ia_respuestas (id, site_id, pregunta_id, motor, modelo, fecha, nombrado, citado, texto, fuentes, costo, creada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-      .bind(randomId(12), site.id, p.id, motor, leida.modelo ?? MODELOS[motor], fecha, e.nombrado ? 1 : 0, e.citado ? 1 : 0, leida.texto.slice(0, 8000), JSON.stringify(leida.fuentes.slice(0, 30)), r.costo, Date.now())
+      .bind(randomId(12), site.id, p.id, motor, leida.modelo ?? modelo.model_name, fecha, e.nombrado ? 1 : 0, e.citado ? 1 : 0, leida.texto.slice(0, 8000), JSON.stringify(leida.fuentes.slice(0, 30)), r.costo, Date.now())
       .run();
     await pago.cerrar(r.costo);
     return c.json({ pregunta: p.id, motor, fecha, ...e, fuentes: leida.fuentes.map((f) => f.dominio), costo: r.costo });
@@ -141,6 +143,25 @@ export async function iaRevisar(c: Context<AppEnv>) {
     if (err instanceof DfsError) return c.json({ error: err.message }, (err as any).status ?? 502);
     throw err;
   }
+}
+
+/**
+ * The model to ask with, picked from DataForSEO's free list and kept a week in Ajustes (ia_modelo_<motor>),
+ * so a model DataForSEO retires or that can't search the web doesn't break the check.
+ */
+async function modeloDe(env: Env, motor: Motor, owner: Owner): Promise<{ model_name: string; reasoning: boolean }> {
+  const clave = `ia_modelo_${motor}`;
+  const guardado = await ajuste(env, clave).catch(() => null);
+  if (guardado) {
+    try {
+      const g = JSON.parse(guardado);
+      if (g?.model_name && Date.now() - Number(g.t) < 7 * 864e5) return { model_name: g.model_name, reasoning: !!g.reasoning };
+    } catch {}
+  }
+  const elegido = elegirModelo(motor, await modelosLlm(env, motor, owner));
+  if (!elegido) throw new DfsError(`DataForSEO no tiene un modelo de ${motor} que busque en la web`, 502);
+  await guardarAjuste(env, clave, JSON.stringify({ model_name: elegido.model_name, reasoning: elegido.reasoning, t: Date.now() }));
+  return elegido;
 }
 
 /** GET /api/sites/:id/ia/respuesta?pregunta=&motor= — the full latest answer, to read what the assistant said. */

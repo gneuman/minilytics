@@ -191,6 +191,25 @@ export async function saldo(env: Env, fetcher = fetch, owner: Owner = 'admin'): 
   return { saldo: Number(r.money?.balance) || 0, gastadoTotal: r.money?.total != null ? Number(r.money.total) : null };
 }
 
+/**
+ * The models one AI assistant offers in LLM Responses (free endpoint, no budget check): name, whether it
+ * reasons and whether it can search the web. Throws DfsError when DataForSEO answers badly.
+ */
+export async function modelosLlm(env: Env, motor: string, owner: Owner = 'admin', fetcher = fetch): Promise<{ model_name: string; reasoning: boolean; web_search_supported: boolean }[]> {
+  const cred = await credenciales(env, owner);
+  if (!cred) throw new DfsError('DataForSEO no está configurado: pon la llave en Ajustes', 503);
+  let res: Response;
+  try {
+    res = await fetcher(API + `ai_optimization/${motor}/llm_responses/models`, { headers: { Authorization: auth(cred) } });
+  } catch (e) {
+    throw new DfsError(`No se pudo conectar con DataForSEO: ${(e as Error).message}`, 502);
+  }
+  const data: any = await res.json().catch(() => ({}));
+  const t = data?.tasks?.[0];
+  if (!res.ok || data?.status_code !== 20000 || t?.status_code !== 20000) throw new DfsError(`DataForSEO: ${t?.status_message || data?.status_message || res.status}`, 502);
+  return (t.result ?? []).map((m: any) => ({ model_name: String(m.model_name), reasoning: !!m.reasoning, web_search_supported: !!m.web_search_supported }));
+}
+
 // ---------- the standard queue: post now, collect later
 
 interface Pedido {
