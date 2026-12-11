@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluar, leerRespuesta, limpiarPreguntas, marcasDe, nombra, resumir, tarea, type FilaRespuesta } from '../src/worker/lib/visibilidad-ia';
+import { elegirModelo, evaluar, leerRespuesta, limpiarPreguntas, marcasDe, nombra, resumir, tarea, type FilaRespuesta } from '../src/worker/lib/visibilidad-ia';
 
 describe('visibilidad en IA', () => {
   it('reads text and cited sources from a DataForSEO LLM response', () => {
@@ -87,5 +87,20 @@ describe('visibilidad en IA', () => {
     expect(tarea('chat_gpt', 'x')).toMatchObject({ model_name: 'gpt-5-mini', web_search: true, force_web_search: true, web_search_country_iso_code: 'MX' });
     expect(tarea('gemini', 'x')).toMatchObject({ web_search: true });
     expect(tarea('perplexity', 'x')).not.toHaveProperty('web_search');
+  });
+
+  // 2026-12-11: gpt-5-mini reasons, and DataForSEO answered "Invalid Field: 'model_name'" to force_web_search.
+  it('never sends force_web_search to a reasoning model', () => {
+    const t = tarea('chat_gpt', 'x', 'MX', { model_name: 'gpt-5-mini', reasoning: true });
+    expect(t).toMatchObject({ model_name: 'gpt-5-mini', web_search: true });
+    expect(t).not.toHaveProperty('force_web_search');
+  });
+
+  it('picks a web-search model from the live list', () => {
+    const m = (model_name: string, reasoning: boolean, web_search_supported = true) => ({ model_name, reasoning, web_search_supported });
+    expect(elegirModelo('chat_gpt', [m('gpt-4o', false), m('gpt-5-mini', true)])?.model_name).toBe('gpt-5-mini');
+    expect(elegirModelo('chat_gpt', [m('gpt-5-mini', true, false), m('gpt-5-nano', true), m('gpt-5', false)])?.model_name).toBe('gpt-5');
+    expect(elegirModelo('gemini', [m('gemini-2.5-flash', true, false), m('gemini-2.0-flash', false)])?.model_name).toBe('gemini-2.0-flash');
+    expect(elegirModelo('gemini', [m('gemini-2.5-flash', false, false)])).toBeNull();
   });
 });

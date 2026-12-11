@@ -19,10 +19,33 @@ export type Motor = (typeof MOTORES)[number]['id'];
  */
 export const MODELOS: Record<Motor, string> = { chat_gpt: 'gpt-5-mini', claude: 'claude-haiku-4-5', gemini: 'gemini-2.5-flash', perplexity: 'sonar' };
 
-/** The live task for one question: web search on, from Mexico where the engine allows it. */
-export function tarea(motor: Motor, pregunta: string, pais = 'MX'): Record<string, unknown> {
-  const t: Record<string, unknown> = { user_prompt: pregunta.slice(0, 500), model_name: MODELOS[motor], max_output_tokens: 1500 };
-  if (motor === 'chat_gpt' || motor === 'claude') Object.assign(t, { web_search: true, force_web_search: true, web_search_country_iso_code: pais });
+/** A model as DataForSEO lists it (ai_optimization/{motor}/llm_responses/models). */
+export interface ModeloLlm { model_name: string; reasoning: boolean; web_search_supported: boolean }
+
+/**
+ * Which model to ask with, from the live list: ours (MODELOS) if it is there and searches the web; else the
+ * first web-search model of the same family, preferring one that doesn't reason (cheaper, and it accepts
+ * force_web_search); else any web-search model. null when the list has none. Pure.
+ */
+export function elegirModelo(motor: Motor, lista: ModeloLlm[]): ModeloLlm | null {
+  const web = lista.filter((m) => m.web_search_supported);
+  const nuestro = web.find((m) => m.model_name === MODELOS[motor]);
+  if (nuestro) return nuestro;
+  const familia = MODELOS[motor].split('-').slice(0, 2).join('-');
+  const orden = (a: ModeloLlm, b: ModeloLlm) => Number(a.reasoning) - Number(b.reasoning);
+  return [...web.filter((m) => m.model_name.startsWith(familia))].sort(orden)[0] ?? [...web].sort(orden)[0] ?? null;
+}
+
+/**
+ * The live task for one question: web search on, from Mexico where the engine allows it. A reasoning model
+ * doesn't accept force_web_search (DataForSEO answers "Invalid Field"), so it only gets web_search.
+ */
+export function tarea(motor: Motor, pregunta: string, pais = 'MX', modelo: { model_name: string; reasoning: boolean } = { model_name: MODELOS[motor], reasoning: false }): Record<string, unknown> {
+  const t: Record<string, unknown> = { user_prompt: pregunta.slice(0, 500), model_name: modelo.model_name, max_output_tokens: 1500 };
+  if (motor === 'chat_gpt' || motor === 'claude') {
+    Object.assign(t, { web_search: true, web_search_country_iso_code: pais });
+    if (!modelo.reasoning) t.force_web_search = true;
+  }
   if (motor === 'gemini') t.web_search = true;
   if (motor === 'perplexity') t.web_search_country_iso_code = pais;
   return t;
