@@ -17,6 +17,8 @@ export interface Env {
   DATAFORSEO_PASSWORD?: string;
   /** Optional: monthly DataForSEO spend cap in USD (default 20). */
   DATAFORSEO_MONTHLY_BUDGET?: string;
+  /** Optional: the Dream 100's token to review the plan's drafts (`wrangler secret put REVISOR_TOKEN`, 32+ chars). See revision.ts. */
+  REVISOR_TOKEN?: string;
 }
 
 export interface Site {

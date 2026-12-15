@@ -10,7 +10,12 @@ import { leerReporte, listarReportes } from './reportes';
  */
 export const ESTADOS = ['por_escribir', 'borrador', 'cambios', 'aprobado', 'publicado', 'descartado'] as const;
 export type EstadoArticulo = (typeof ESTADOS)[number];
-export type Quien = 'agente' | 'admin';
+/**
+ * `revisor` = whoever reviews in the Dream 100 (d100.gnb.mx, Publicaciones → Artículos). Gabriel
+ * (2026-12-15): «aprueba quien revisa en D100»: their yes counts as his. They may only approve or
+ * send back with a comment; they never write, publish or discard.
+ */
+export type Quien = 'agente' | 'admin' | 'revisor';
 const MAX_CONTENIDO = 200_000;
 
 /** Which moves each side may make. The agent never approves; Gabriel can do anything (fix a mistake, mark a manual upload). */
@@ -18,6 +23,10 @@ const PASOS: Record<Quien, Partial<Record<EstadoArticulo, EstadoArticulo[]>>> = 
   agente: {
     borrador: ['por_escribir', 'borrador', 'cambios'],
     publicado: ['aprobado', 'publicado'],
+  },
+  revisor: {
+    aprobado: ['borrador'],
+    cambios: ['borrador'],
   },
   admin: {
     por_escribir: ['borrador', 'cambios', 'aprobado', 'descartado', 'publicado'],
@@ -219,6 +228,9 @@ export async function marcarArticulo(
   if (!lista) throw new Error('No existe ese reporte');
   const actual = lista.find((a) => a.n === n);
   if (!actual) throw new Error(`El plan no tiene el artículo #${n}`);
+  if (quien === 'revisor' && (['contenido', 'distribucion', 'doc_url', 'url'] as const).some((k) => cambio[k] !== undefined)) {
+    throw new Error('Quien revisa solo aprueba o pide cambios: el texto lo corrige el agente con tu comentario');
+  }
   const estado = (cambio.estado ?? actual.estado) as EstadoArticulo;
   if (!ESTADOS.includes(estado)) throw new Error(`Estado no válido. Usa: ${ESTADOS.join(', ')}`);
   const permitidos = PASOS[quien][estado] ?? [];
@@ -276,4 +288,22 @@ export async function marcarArticulo(
     await comentar(env, siteId, reporteId, n, `Gabriel editó ${que}. Usa esta versión.`, nombre);
   }
   return (await leerArticulo(env, siteId, reporteId, n))!;
+}
+
+/**
+ * What the reviewer in the Dream 100 does with a draft: approve it (the daily agent publishes it on its
+ * next run) or send it back with a comment that says what to change. A send-back without a comment is
+ * refused: the agent would not know what to fix.
+ */
+export async function revisar(env: Env, siteId: string, reporteId: string, n: number, accion: unknown, comentario: unknown, nombre: string) {
+  if (accion !== 'aprobar' && accion !== 'cambios') throw new Error('accion debe ser «aprobar» o «cambios»');
+  const texto = typeof comentario === 'string' ? comentario.trim() : '';
+  if (accion === 'cambios' && !texto) throw new Error('Para pedir cambios escribe qué hay que cambiar');
+  const a = (await articulosDelPlan(env, siteId, reporteId))?.find((x) => x.n === n);
+  if (!a) throw new Error(`El plan no tiene el artículo #${n}`);
+  const destino: EstadoArticulo = accion === 'aprobar' ? 'aprobado' : 'cambios';
+  if (!(PASOS.revisor[destino] ?? []).includes(a.estado)) throw new Error(`El artículo #${n} está «${a.estado}»: solo se revisa un borrador`);
+  // The comment goes first, so the agent finds it when it picks up the «cambios».
+  if (texto) await comentar(env, siteId, reporteId, n, texto, nombre);
+  return marcarArticulo(env, siteId, reporteId, n, { estado: destino }, 'revisor', nombre);
 }

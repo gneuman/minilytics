@@ -117,3 +117,35 @@ describe('artículos del plan', () => {
     await expect(guardarImagen(e, 'a', 'p1', 1, 'x.png', new Uint8Array(900_001))).rejects.toThrow(/900 KB/);
   });
 });
+
+describe('revisión desde el Dream 100', () => {
+  it('quien revisa aprueba o pide cambios, pero no escribe ni publica', async () => {
+    const { revisar } = await import('../src/worker/articulos');
+    const e = await base();
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador', contenido: '# Uno' }, 'agente', 'simon');
+    await marcarArticulo(e, 'a', 'p1', 3, { estado: 'borrador', contenido: '# Tres' }, 'agente', 'simon');
+    await expect(revisar(e, 'a', 'p1', 1, 'cambios', '  ', 'Ana')).rejects.toThrow(/qué hay que cambiar/);
+    await expect(revisar(e, 'a', 'p1', 1, 'publicar', '', 'Ana')).rejects.toThrow(/accion/);
+    const c = await revisar(e, 'a', 'p1', 1, 'cambios', 'Quita el último párrafo', 'Ana');
+    expect(c.estado).toBe('cambios');
+    expect(c.comentarios.map((x: { quien: string; texto: string }) => [x.quien, x.texto])).toEqual([['Ana', 'Quita el último párrafo']]);
+    // En «cambios» le toca al agente: quien revisa no lo aprueba hasta que vuelva a ser borrador.
+    await expect(revisar(e, 'a', 'p1', 1, 'aprobar', '', 'Ana')).rejects.toThrow(/solo se revisa un borrador/);
+    const ap = await revisar(e, 'a', 'p1', 3, 'aprobar', '', 'Ana');
+    expect(ap.estado).toBe('aprobado');
+    expect(ap.quien).toBe('Ana');
+    await expect(marcarArticulo(e, 'a', 'p1', 3, { estado: 'publicado', url: 'https://a.com/tres/' }, 'revisor', 'Ana')).rejects.toThrow();
+    await expect(marcarArticulo(e, 'a', 'p1', 1, { contenido: 'otro' }, 'revisor', 'Ana')).rejects.toThrow(/solo aprueba/);
+    const p = await marcarArticulo(e, 'a', 'p1', 3, { estado: 'publicado', url: 'https://a.com/tres/' }, 'agente', 'simon');
+    expect(p.estado).toBe('publicado');
+  });
+
+  it('el token de revisor necesita 32 caracteres o más y coincidir', async () => {
+    const { tokenRevisorValido } = await import('../src/worker/revision');
+    const t = 'x'.repeat(40);
+    expect(tokenRevisorValido({ REVISOR_TOKEN: t } as any, `Bearer ${t}`)).toBe(true);
+    expect(tokenRevisorValido({ REVISOR_TOKEN: t } as any, `Bearer ${t}y`)).toBe(false);
+    expect(tokenRevisorValido({ REVISOR_TOKEN: 'corto' } as any, 'Bearer corto')).toBe(false);
+    expect(tokenRevisorValido({} as any, 'Bearer ')).toBe(false);
+  });
+});

@@ -27,7 +27,8 @@ import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
-import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from './articulos';
+import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, revisar, siguienteArticulo } from './articulos';
+import { requireRevisor } from './revision';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaSemanal, iaTrafico, revisarSemana } from './visibilidad';
@@ -191,6 +192,26 @@ app.post('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
   }
 });
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
+// Review from the Dream 100 (Publicaciones → Artículos): read the drafts, approve or send back. See revision.ts.
+app.use('/api/v1/revision/*', requireRevisor);
+app.get('/api/v1/revision/por-aprobar', async (c) => c.json(await porAprobar(c.env, c.get('site').id)));
+app.get('/api/v1/revision/articulos/:rid/:n', async (c) => {
+  const a = await leerArticulo(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n'))).catch(() => null);
+  return a ? c.json(a) : c.json({ error: 'No existe ese artículo' }, 404);
+});
+app.get('/api/v1/revision/articulos/:rid/:n/imagenes/:nombre', async (c) => {
+  const img = await leerImagen(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), c.req.param('nombre') ?? '');
+  return img ? new Response(img.bytes, { headers: { 'Content-Type': img.tipo, 'Cache-Control': 'private, max-age=300' } }) : c.json({ error: 'No existe esa imagen' }, 404);
+});
+app.post('/api/v1/revision/articulos/:rid/:n', async (c) => {
+  try {
+    const b = await c.req.json().catch(() => ({}));
+    const quien = (typeof b.quien === 'string' && b.quien.trim() ? b.quien.trim() : 'D100').slice(0, 40);
+    return c.json(await revisar(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), b.accion, b.comentario, quien));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 409);
+  }
+});
 // Flujos de análisis (INT-2284): n8n («SEO BOT», llave mla_ + x-sitio) corre el semanal los lunes y el plan y el calendario el día 1.
 app.use('/api/v1/flujos', keyOAgente);
 app.use('/api/v1/flujos/*', keyOAgente);
