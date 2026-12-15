@@ -87,6 +87,21 @@ export const SEO_TOOLS = [
     annotations: readOnly('Logged changes'),
   },
   {
+    name: 'seo_weekly',
+    title: 'Week by week',
+    description:
+      'Complete Monday-to-Sunday weeks: Search Console clicks split into brand and non-brand searches, visits from AI assistants (ChatGPT, Gemini, Perplexity, Copilot, Claude) by referrer, and on each week the changes logged on the site and Google updates. Ends with the last 4 weeks against the 4 before. Free: no DataForSEO credits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        weeks: { type: 'integer', minimum: 2, maximum: 26, description: 'Weeks to show (default 12).' },
+        brands: { type: 'array', items: { type: 'string' }, description: 'Extra brand words besides the domain name (e.g. the owner\'s name).' },
+      },
+      additionalProperties: false,
+    },
+    annotations: readOnly('Week by week'),
+  },
+  {
     name: 'seo_positions',
     title: 'Tracked positions',
     description: 'Positions of the tracked keywords for the site (already collected; this does not run new searches).',
@@ -142,6 +157,12 @@ export function rutaDe(name: string, a: Record<string, unknown>): string {
       return '/api/v1/seo/indexacion';
     case 'seo_changes':
       return '/api/v1/seo/cambios';
+    case 'seo_weekly': {
+      q.set('semanas', String(int(a.weeks, 12, 2, 26)));
+      const marcas = Array.isArray(a.brands) ? a.brands.filter((m): m is string => typeof m === 'string' && !!m.trim()).slice(0, 20) : [];
+      if (marcas.length) q.set('marca', marcas.map((m) => m.trim()).join(','));
+      return `/api/v1/seo/semanas?${q}`;
+    }
     case 'seo_positions':
       return '/api/v1/seo/posiciones';
     case 'seo_redirects':

@@ -226,7 +226,7 @@ export async function seoCambios(c: Context<AppEnv>) {
 
 // ---------- antes y después de una fecha (¿fue la actualización de Google?)
 
-async function actualizaciones(env: Env) {
+export async function actualizaciones(env: Env) {
   const hit = await cacheGet<Incidente[]>(env.DB, 'google:incidentes', DAY);
   if (hit) return juntar(hit);
   try {

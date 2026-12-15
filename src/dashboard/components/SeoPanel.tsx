@@ -1,13 +1,14 @@
 import { Fragment, useState } from 'react';
-import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { navigate } from '../App';
-import { api, qs, type Seo, type SeoRedirect, type SeoTopRow } from '../lib/api';
+import { api, qs, type Seo, type SeoAnotacion, type SeoRedirect, type SeoTopRow } from '../lib/api';
 import { useDash } from '../lib/context';
 import { bucketLabel, fmtNumber, fmtPct } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useApi } from '../lib/useApi';
 import { useEsAdmin } from '../lib/yo';
 import { Delta, DeltaAbs } from './Delta';
+import { SemanasSeo } from './SemanasSeo';
 
 type Metric = 'clicks' | 'impressions' | 'ctr' | 'position';
 const COLORS: Record<Metric, string> = { clicks: '#8b5cf6', impressions: '#7cb1ea', ctr: '#10b981', position: '#e07b5f' };
@@ -22,7 +23,7 @@ export function SeoPanel() {
   const range = qs({ ...q, filters: {} });
   const { data } = useApi<Seo>(`/api/sites/${site.id}/seo?${range}`, reloadKey + bump);
   const [metric, setMetric] = useState<Metric>('clicks');
-  const [tab, setTab] = useState<'query' | 'page' | 'posiciones' | 'redirects'>('query');
+  const [tab, setTab] = useState<'query' | 'page' | 'semanas' | 'posiciones' | 'redirects'>('query');
 
   async function sync() {
     setSyncing(true);
@@ -114,6 +115,9 @@ export function SeoPanel() {
               <button className={`tab ${tab === 'page' ? 'tab-active' : ''}`} onClick={() => setTab('page')}>
                 {t('seo.pages')}
               </button>
+              <button className={`tab ${tab === 'semanas' ? 'tab-active' : ''}`} onClick={() => setTab('semanas')}>
+                Semana a semana
+              </button>
               <button className={`tab ${tab === 'posiciones' ? 'tab-active' : ''}`} onClick={() => setTab('posiciones')}>
                 Posiciones
               </button>
@@ -122,7 +126,9 @@ export function SeoPanel() {
               </button>
             </div>
           </div>
-          {tab === 'posiciones' ? (
+          {tab === 'semanas' ? (
+            <SemanasSeo reload={reloadKey + bump} />
+          ) : tab === 'posiciones' ? (
             <Posiciones reload={reloadKey + bump} />
           ) : tab === 'redirects' ? (
             <Redirects reload={reloadKey + bump} onCambio={() => setBump((b) => b + 1)} />
@@ -139,8 +145,18 @@ function SeoChart({ data, metric }: { data: Seo; metric: Metric }) {
   const t = useT();
   const prevKey = metric === 'clicks' ? 'prevClicks' : metric === 'impressions' ? 'prevImpressions' : null;
   const fmt = (v: number) => (metric === 'ctr' ? fmtPct(v, 1) : metric === 'position' ? v.toFixed(1) : fmtNumber(v));
+  const serie = data.gsc.series;
+  const primero = serie[0]?.date ?? '';
+  // Una línea por día con cambios o con el inicio de una actualización de Google (si empezó antes del periodo, en el primer día).
+  const porDia = new Map<string, SeoAnotacion[]>();
+  for (const a of data.anotaciones ?? []) {
+    const d = a.fecha < primero ? primero : a.fecha;
+    porDia.set(d, [...(porDia.get(d) ?? []), a]);
+  }
+  const marcas = [...porDia.entries()];
   return (
-    <div className="h-[260px] px-2 pb-3 pt-4 sm:px-4">
+    <div className="px-2 pb-3 pt-4 sm:px-4">
+    <div className="h-[260px]">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data.gsc.series} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
           <defs>
@@ -164,21 +180,56 @@ function SeoChart({ data, metric }: { data: Seo; metric: Metric }) {
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const d = payload[0].payload as Seo['gsc']['series'][0];
+              const notas = porDia.get(d.date) ?? [];
               return (
-                <div className="card min-w-[190px] px-4 py-3 text-sm">
+                <div className="card min-w-[190px] max-w-[320px] px-4 py-3 text-sm">
                   <div className="mb-1 font-medium">{bucketLabel(d.date, 'day', true)}</div>
                   <TipRow label={t('seo.clicks')} value={d.clicks === null ? '—' : fmtNumber(d.clicks)} prev={d.prevClicks} />
                   <TipRow label={t('seo.impressions')} value={d.impressions === null ? '—' : fmtNumber(d.impressions)} prev={d.prevImpressions} />
                   <TipRow label="CTR" value={d.ctr === null ? '—' : fmtPct(d.ctr, 2)} />
                   <TipRow label={t('seo.position')} value={d.position === null ? '—' : d.position.toFixed(1)} />
+                  {notas.length > 0 && (
+                    <div className="mt-2 space-y-1 border-t border-stone-100 pt-2 text-xs">
+                      {notas.slice(0, 6).map((n, i) => (
+                        <div key={i} className={n.tipo === 'google' ? 'text-amber-700' : 'text-violet-700'}>
+                          {n.tipo === 'google' ? 'Google: ' : 'Cambio: '}
+                          {n.texto}
+                          {n.url && <span className="text-stone-400"> · {n.url.replace(/^https?:\/\/[^/]+/, '') || '/'}</span>}
+                        </div>
+                      ))}
+                      {notas.length > 6 && <div className="text-stone-400">y {notas.length - 6} más</div>}
+                    </div>
+                  )}
                 </div>
               );
             }}
           />
           {prevKey && <Line type="monotone" dataKey={prevKey} stroke="#a8a29e" strokeWidth={1.5} strokeDasharray="5 4" dot={false} connectNulls isAnimationActive={false} />}
           <Area type="monotone" dataKey={metric} stroke={COLORS[metric]} strokeWidth={2.5} fill="url(#seo)" dot={false} connectNulls isAnimationActive={false} />
+          {marcas.map(([dia, notas]) => (
+            <ReferenceLine
+              key={'nota-' + dia}
+              x={dia}
+              stroke={notas.some((n) => n.tipo === 'google') ? '#d97706' : '#8b5cf6'}
+              strokeOpacity={0.9}
+              strokeWidth={1.5}
+              strokeDasharray="3 3"
+              ifOverflow="extendDomain"
+            />
+          ))}
         </ComposedChart>
       </ResponsiveContainer>
+    </div>
+      {marcas.length > 0 && (
+        <div className="flex gap-4 px-2 pt-1 text-xs text-stone-500">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 border-l-2 border-dashed border-violet-500" /> Cambio publicado
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-3 border-l-2 border-dashed border-amber-600" /> Actualización de Google
+          </span>
+        </div>
+      )}
     </div>
   );
 }

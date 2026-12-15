@@ -205,6 +205,54 @@ export interface Seo {
     }[];
   };
   dr: DrInfo;
+  /** Cambios registrados y actualizaciones de Google dentro del periodo. */
+  anotaciones?: SeoAnotacion[];
+}
+
+export interface SeoAnotacion {
+  fecha: string;
+  tipo: 'cambio' | 'google';
+  texto: string;
+  url?: string | null;
+  fin?: string | null;
+  link?: string | null;
+}
+
+export interface SeoSemana {
+  inicio: string;
+  fin: string;
+  clics: number;
+  impresiones: number;
+  posicion: number | null;
+  clicsMarca: number | null;
+  impresionesMarca: number | null;
+  clicsSinMarca: number | null;
+  dias: number;
+  ia: { total: number; porFuente: Record<string, number> };
+  anotaciones: SeoAnotacion[];
+}
+
+interface ParCambio {
+  antes: number | null;
+  despues: number | null;
+  cambio: number | null;
+}
+
+export interface SeoSemanas {
+  marcas: string[];
+  errorMarca: string | null;
+  semanas: SeoSemana[];
+  comparacion: {
+    semanas: number;
+    antes: { desde: string; hasta: string };
+    despues: { desde: string; hasta: string };
+    clics: ParCambio;
+    clicsSinMarca: ParCambio;
+    clicsMarca: ParCambio;
+    visitasIa: ParCambio;
+    actualizacionesGoogle: string[];
+  } | null;
+  nota: string;
 }
 
 export interface SeoTopRow {
