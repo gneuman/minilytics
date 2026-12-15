@@ -18,7 +18,7 @@ describe('herramientas de SEO', () => {
   it('salen en tools/list, todas de solo lectura', async () => {
     const r: any = await rpc('tools/list');
     const seo = r.result.tools.filter((t: any) => t.name.startsWith('seo_'));
-    expect(seo.map((t: any) => t.name)).toEqual(['seo_next', 'seo_context', 'seo_save_context', 'seo_summary', 'seo_opportunities', 'seo_indexing', 'seo_changes', 'seo_positions', 'seo_redirects', 'seo_plan']);
+    expect(seo.map((t: any) => t.name)).toEqual(['seo_next', 'seo_context', 'seo_save_context', 'seo_summary', 'seo_opportunities', 'seo_indexing', 'seo_changes', 'seo_weekly', 'seo_positions', 'seo_redirects', 'seo_plan']);
     for (const t of seo) {
       expect(t.annotations.readOnlyHint).toBe(t.name !== 'seo_save_context');
       expect(t.annotations.destructiveHint).toBe(false);
@@ -28,7 +28,7 @@ describe('herramientas de SEO', () => {
 
   it('cada una va a un GET gratis de la API, nunca a lo que gasta créditos', () => {
     const rutas = SEO_TOOLS.filter((t) => t.name !== 'seo_save_context').map((t) => rutaDe(t.name, {}));
-    for (const r of rutas) expect(r).toMatch(/^\/api\/v1\/seo\/(siguiente|contexto|resumen|oportunidades|indexacion|cambios|posiciones|redirects|plan)\b/);
+    for (const r of rutas) expect(r).toMatch(/^\/api\/v1\/seo\/(siguiente|contexto|resumen|oportunidades|indexacion|cambios|semanas|posiciones|redirects|plan)\b/);
     expect(rutas.join(' ')).not.toMatch(/serp|volumen|investigar|recoger|\/dr\b/);
   });
 
