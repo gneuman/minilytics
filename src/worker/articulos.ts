@@ -13,7 +13,7 @@ export type EstadoArticulo = (typeof ESTADOS)[number];
 /**
  * `revisor` = whoever reviews in the Dream 100 (d100.gnb.mx, Publicaciones → Artículos). Gabriel
  * (2026-12-15): «aprueba quien revisa en D100»: their yes counts as his. They approve, send back with a
- * comment, or fix the text and the social pieces of a draft (2026-12-16); they never publish or discard.
+ * comment, or fix the text and the social pieces of a draft or an approved, unpublished article (2026-12-16); they never publish or discard.
  */
 export type Quien = 'agente' | 'admin' | 'revisor';
 const MAX_CONTENIDO = 200_000;
@@ -234,14 +234,16 @@ export async function marcarArticulo(
   if (quien === 'revisor' && (cambio.doc_url !== undefined || cambio.url !== undefined)) {
     throw new Error('Quien revisa no cambia las ligas del artículo');
   }
-  if (quien === 'revisor' && editaTexto && (actual.estado !== 'borrador' || (cambio.estado !== undefined && cambio.estado !== 'borrador'))) {
-    throw new Error(`El artículo #${n} está «${actual.estado}»: solo se edita un borrador por revisar`);
+  // Por revisar o aprobado sin publicar todavía; en «cambios» el texto es del agente.
+  const editableRevisor = actual.estado === 'borrador' || actual.estado === 'aprobado';
+  if (quien === 'revisor' && editaTexto && (!editableRevisor || (cambio.estado !== undefined && cambio.estado !== actual.estado))) {
+    throw new Error(`El artículo #${n} está «${actual.estado}»: solo se edita por revisar o aprobado sin publicar`);
   }
   const estado = (cambio.estado ?? actual.estado) as EstadoArticulo;
   if (!ESTADOS.includes(estado)) throw new Error(`Estado no válido. Usa: ${ESTADOS.join(', ')}`);
   const permitidos = PASOS[quien][estado] ?? [];
   // Gabriel can always edit an article without moving it (spelling, a sentence, a social piece).
-  const soloEditar = (quien === 'admin' && estado === actual.estado && actual.estado !== 'por_escribir') || (quien === 'revisor' && editaTexto && estado === 'borrador');
+  const soloEditar = (quien === 'admin' && estado === actual.estado && actual.estado !== 'por_escribir') || (quien === 'revisor' && editaTexto && editableRevisor && estado === actual.estado);
   if (!soloEditar && !permitidos.includes(actual.estado)) {
     throw new Error(
       quien === 'agente' && estado === 'publicado'
