@@ -120,6 +120,11 @@ curl "https://minilytics.gneuman.workers.dev/api/v1/read/breakdown?dim=entry_pag
 [ { "label": "/modelos-ia-gratuitos", "visitors": 18, "pageviews": 24, "revenue": 0, "customers": 0, "extra": null } ]
 ```
 
+> **No la llames en un ciclo, una vez por página.** El 16-dic-2026 un script pidió `dim=goal` y `dim=exit_link`
+> con `filters={"entry_page": …}` para cada una de las ~3,300 páginas de entrada y agotó el límite diario de D1
+> (5 M de filas) en 5 minutos. Para «qué páginas traen metas» pide una sola vez `dim=entry_page` o `dim=goal`;
+> para el detalle, filtra solo las 10–20 páginas que importan.
+
 ### `GET /api/v1/read/ai`
 Traffic from AI assistants (channel `AI`: ChatGPT, Perplexity, Gemini, Copilot, Claude, Grok, DeepSeek,
 Meta AI, Mistral, You.com, Poe, Phind, Duck.ai), current window vs the previous one of the same length.
