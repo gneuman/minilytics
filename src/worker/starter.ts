@@ -10,7 +10,7 @@
 import type { Env, Site } from './env';
 import { randomId } from './lib/crypto';
 import { clavesDe, credenciales, recoger, serp, TTL, volumen, type Owner, type Serp, type Volumen } from './lib/dataforseo';
-import { moverCreditos, saldoCreditos } from './creditos';
+import { moverCreditos, saldoCreditos, SEO_APAGADO, seoActivo } from './creditos';
 import { cacheGet, cacheSet } from './seo';
 
 export const PRECIO_ANALISIS_USD = 2;
@@ -24,6 +24,18 @@ export const VIGENCIA_MS = 15 * 60_000;
 export class StarterError extends Error {}
 
 export const starterActivo = (site: Pick<Site, 'starter_activo'>) => !!site.starter_activo;
+
+/**
+ * Gives an analysis's charge back at most once: the INSERT only happens if no refund with that ref exists yet,
+ * in one statement, so two reads at the same time can't both refund.
+ */
+async function devolverUnaVez(env: Env, clientId: string, monto: number, concepto: string, ref: string) {
+  await env.DB.prepare(
+    'INSERT INTO creditos (id, client_id, ts, monto_usd, concepto, ref) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM creditos WHERE ref = ? AND monto_usd > 0)',
+  )
+    .bind(randomId(10), clientId, Date.now(), Math.round(monto * 100) / 100, concepto.slice(0, 200), ref, ref)
+    .run();
+}
 
 const limpiar = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 
@@ -49,9 +61,11 @@ export async function cotizar(env: Env, site: Site, busquedaCruda: unknown) {
   const busqueda = limpiar(busquedaCruda, 120);
   if (!busqueda) throw new StarterError('"search" is required: the search the post or article wants to win, e.g. "cómo cotizar una mudanza".');
   const q = await quienPaga(env, site);
-  const alcanza = q.precio === 0 || (q.saldo ?? 0) >= q.precio;
-  const notes =
-    q.precio === 0
+  const seo = await seoActivo(env, site.id);
+  const alcanza = seo && (q.precio === 0 || (q.saldo ?? 0) >= q.precio);
+  const notes = !seo
+    ? 'SEO is switched off for this site, so nothing that costs can run. The agency turns it on in Minilytics → Flujos.'
+    : q.precio === 0
       ? q.motivo === 'llave_propia'
         ? 'No charge in credits: it runs on the owner\'s own DataForSEO key.'
         : 'No charge for this site (own site or included in the plan).'
@@ -97,6 +111,7 @@ interface Registro {
   clientId?: string | null;
   /** DataForSEO dropped it: the credits were given back and nothing is asked again. */
   fallo?: string;
+  vencido?: boolean;
   serp?: Serp;
   volumen?: Volumen | null;
 }
@@ -108,6 +123,7 @@ export async function correrAnalisis(env: Env, site: Site, quoteId: unknown, fet
   if (!id) throw new StarterError('"quote_id" is required: call quote_post_analysis, tell the person the price and use its quote_id once they agree. Nothing was charged.');
   const cot = await usarCotizacion(env, id);
   if (!cot || cot.site !== site.id) throw new StarterError('That quote does not exist, expired (15 minutes) or was already used. Quote again and confirm the price. Nothing was charged.');
+  if (!(await seoActivo(env, site.id))) throw new StarterError(`${SEO_APAGADO}. Nothing was charged.`);
   const q = await quienPaga(env, site);
   if (q.precio > cot.precio) throw new StarterError(`The price is now ${q.precio} USD, more than the ${cot.precio} USD quoted. Quote again. Nothing was charged.`);
   if (q.precio > 0 && (q.saldo ?? 0) < q.precio) throw new StarterError(`Not enough credits: it costs ${q.precio} USD and the balance is ${q.saldo} USD. Nothing was charged.`);
@@ -118,7 +134,7 @@ export async function correrAnalisis(env: Env, site: Site, quoteId: unknown, fet
   try {
     await completar(env, reg, fetcher);
   } catch (e) {
-    if (q.precio > 0) await moverCreditos(env, q.clientId!, q.precio, `Starter: devolución, falló «${cot.busqueda}»`, `starter:${analisisId}`);
+    if (q.precio > 0) await devolverUnaVez(env, q.clientId!, q.precio, `Starter: devolución, falló «${cot.busqueda}»`, `starter:${analisisId}`);
     throw new StarterError(`${(e as Error).message}. The credits were given back.`);
   }
   await cacheSet(env.DB, ANALISIS + analisisId, reg);
@@ -145,22 +161,28 @@ export async function leerAnalisis(env: Env, site: Site, idCrudo: unknown, fetch
  */
 async function leerLoPagado(env: Env, reg: Registro, id: string) {
   const claves = clavesDe(reg.busqueda, 10);
-  const enCola = async (clave: string) =>
-    !!(await env.DB.prepare("SELECT 1 AS x FROM dfs_tareas WHERE clave = ? AND estado = 'pendiente' LIMIT 1").bind(clave).first());
+  // The queue is read BEFORE the cache: if the cron collects it in between, the cache already has it.
+  const estado = async (clave: string) =>
+    (await env.DB.prepare('SELECT estado FROM dfs_tareas WHERE clave = ? ORDER BY creada DESC LIMIT 1').bind(clave).first<{ estado: string }>())?.estado ?? null;
   let perdido = false;
-  if (!reg.serp) {
-    const s = await cacheGet<Serp>(env.DB, claves.serp, TTL.serp);
-    if (s) reg.serp = s;
-    else if (!(await enCola(claves.serp))) perdido = true;
-  }
-  if (reg.volumen === undefined) {
-    const v = await cacheGet<Volumen>(env.DB, claves.volumen, TTL.volumen);
-    if (v) reg.volumen = v;
-    else if (!(await enCola(claves.volumen))) perdido = true;
-  }
+  let vencido = false;
+  const revisar = async <T>(clave: string, ttl: number, poner: (v: T) => void) => {
+    const e = await estado(clave);
+    const v = await cacheGet<T>(env.DB, clave, ttl);
+    if (v) return poner(v);
+    if (e === 'pendiente') return;
+    if (e === 'lista') vencido = true; // came back and was paid, but the saved copy expired
+    else perdido = true; // DataForSEO dropped it (error) or it never got queued
+  };
+  if (!reg.serp) await revisar<Serp>(claves.serp, TTL.serp, (v) => (reg.serp = v));
+  if (reg.volumen === undefined) await revisar<Volumen>(claves.volumen, TTL.volumen, (v) => (reg.volumen = v));
   if (perdido) {
     reg.fallo = 'DataForSEO did not return this analysis.';
-    if (reg.cobrado > 0 && reg.clientId) await moverCreditos(env, reg.clientId, reg.cobrado, `Starter: devolución, DataForSEO no regresó «${reg.busqueda}»`, `starter:${id}`);
+    if (reg.cobrado > 0 && reg.clientId) await devolverUnaVez(env, reg.clientId, reg.cobrado, `Starter: devolución, DataForSEO no regresó «${reg.busqueda}»`, `starter:${id}`);
+  } else if (vencido) {
+    reg.fallo = 'This analysis came back but its saved copy expired (searches 30 days, results 7 days); it was paid, so nothing is given back.';
+    reg.cobrado = 0; // so the note doesn't promise a refund
+    reg.vencido = true;
   }
 }
 
@@ -187,7 +209,9 @@ function forma(id: string, reg: Registro, saldo: number | null) {
     ready: listo,
     ...(reg.fallo ? { failed: true } : {}),
     notes: reg.fallo
-      ? `${reg.fallo} The ${reg.cobrado} USD were given back. Quote again to retry.`
+      ? reg.vencido
+        ? `${reg.fallo} Quote again to get a fresh one.`
+        : `${reg.fallo} Any credits charged were given back. Quote again to retry.`
       : listo
       ? 'Use it to pick the title, answer the questions people ask and beat what ranks on top, always with the owner\'s own words from the calls.'
       : 'Queued at DataForSEO (the cheapest way). It is usually ready in 5 to 45 minutes: call get_post_analysis with this analysis_id later. It is free.',
@@ -236,7 +260,8 @@ export const STARTER_TOOLS = [
     title: 'Read a post analysis',
     description: 'Reads an analysis already paid for, by the analysis_id run_post_analysis returned. Free. Use it when run_post_analysis said ready: false.',
     inputSchema: { type: 'object', properties: { analysis_id: { type: 'string' } }, required: ['analysis_id'], additionalProperties: false },
-    annotations: soloLee('Read a post analysis'),
+    // Not read-only: if DataForSEO dropped the task it gives the credits back (once).
+    annotations: { title: 'Read a post analysis', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
 ];
 export const STARTER_TOOL_NAMES = new Set(STARTER_TOOLS.map((t) => t.name));

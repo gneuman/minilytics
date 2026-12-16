@@ -174,6 +174,52 @@ describe('cotizar y correr el análisis', () => {
     }
   });
 
+  it('dos lecturas al mismo tiempo devuelven una sola vez', async () => {
+    const e = await env();
+    await moverCreditos(e, 'c1', 5, 'Recarga');
+    const { f } = dfsQueEncola('perdido');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = f;
+    try {
+      const q = await tool(e, prendido, 'quote_post_analysis', { search: 'mudanzas gdl' });
+      const r = await tool(e, prendido, 'run_post_analysis', { quote_id: q.data.quote_id });
+      await Promise.all([1, 2, 3].map(() => tool(e, prendido, 'get_post_analysis', { analysis_id: r.data.analysis_id })));
+      expect(await saldoCreditos(e, 'c1')).toBe(5);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('si ya regresó pero su copia venció, no devuelve (se pagó)', async () => {
+    const e = await env();
+    await moverCreditos(e, 'c1', 5, 'Recarga');
+    const { f } = dfsQueEncola('listo');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = f;
+    try {
+      const q = await tool(e, prendido, 'quote_post_analysis', { search: 'mudanzas mty' });
+      const r = await tool(e, prendido, 'run_post_analysis', { quote_id: q.data.quote_id });
+      // Llega el cron, lo recoge, y la copia vence antes de que alguien lo lea.
+      const { recoger } = await import('../src/worker/lib/dataforseo');
+      await recoger(e, { fetcher: f });
+      await e.DB.prepare("UPDATE seo_cache SET fetched_at = 0 WHERE key LIKE 'dfs:%'").run();
+      const g = await tool(e, prendido, 'get_post_analysis', { analysis_id: r.data.analysis_id });
+      expect(g.data.failed).toBe(true);
+      expect(await saldoCreditos(e, 'c1')).toBe(3);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('con el SEO del sitio apagado no cotiza ni cobra', async () => {
+    const e = await env();
+    await moverCreditos(e, 'c1', 5, 'Recarga');
+    await e.DB.prepare("UPDATE sites SET seo_activo = 0 WHERE id = 's'").run();
+    const q = await tool(e, prendido, 'quote_post_analysis', { search: 'x' });
+    expect(q.data).toMatchObject({ quote_id: null, covered: false });
+    expect(await saldoCreditos(e, 'c1')).toBe(5);
+  });
+
   it('si DataForSEO falla al pedirlo, devuelve los créditos', async () => {
     const e = await env();
     await moverCreditos(e, 'c1', 5, 'Recarga');
