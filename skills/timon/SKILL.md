@@ -38,13 +38,14 @@ Si un cambio no mejora ninguna de las dos, no va.
 ## El bucle
 
 1. **`seo_next`.** Siempre primero. Trae el paso de hoy (`contexto`,
-   `desbloquear`, `mejorar` o `crear`) y hasta 5 trabajos.
+   `desbloquear`, `ia`, `mejorar` o `crear`) y hasta 5 trabajos.
 2. **Manda cada trabajo a su parte:**
 
    | Paso de `seo_next` | Parte |
    |---|---|
    | `contexto` | Aquí mismo: la **meta del negocio** (`seo_context`). Si no existe o tiene más de 90 días, se arma una vez con las secciones de `timon_creacion` leyendo primero el sitio, las llamadas y la entrevista al experto; a la persona solo se le pregunta lo que no está en ningún lado, lo corrige y aprueba, y se guarda con `seo_save_context`. Nunca se le vuelve a preguntar lo que ya está ahí |
    | `desbloquear` | `timon_tecnico` |
+   | `ia` | `timon_tecnico` (cada trabajo trae el arreglo; lo que decide el dueño, a qué bots deja entrar y qué permite hacer con su contenido, va como `persona`) |
    | `mejorar` | `timon_desarrollo` |
    | `crear` | `timon_creacion` |
 

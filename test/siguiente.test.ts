@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { siguiente, recientes, type Entrada } from '../src/worker/lib/siguiente';
+import { listoParaIa, REVISOR_IA } from '../src/worker/lib/listo-ia';
 
 const DIA = 86_400_000;
 const hoy = Date.parse('2026-12-06T12:00:00Z');
@@ -62,5 +63,44 @@ describe('siguiente paso (Timón)', () => {
   it('only counts changes inside the 28-day window, by path', () => {
     const m = recientes([{ url: 'https://x.mx/a?x=1', dia: '2026-11-20' }, { url: '/a', dia: '2026-11-25' }, { url: '/z', dia: '2026-10-01' }], hoy);
     expect([...m]).toEqual([['/a', '2026-11-25']]);
+  });
+
+  it('asks for the AI fixes after unblocking and before improving, below level 4; owner decisions go to a person', () => {
+    const falta = (id: string, peldano: number) => ({ id, t: id, no: `Falta ${id}.`, fix: `Arregla ${id}.`, peldano });
+    const ia = { nivel: 2, nombre: 'La IA te ve', faltan: [falta('llms', 3), falta('content-signal', 4), falta('accion', 5)] };
+    const r = siguiente(base({ ia, oportunidades: [op('crm', 'https://x.mx/crm/', 5)] }));
+    expect(r.paso).toBe('ia');
+    expect(r.porque).toMatch(/nivel 2 de 5/);
+    expect(r.trabajos.map((t) => [t.id, t.quien])).toEqual([['ia:llms', 'timon']]);
+    expect(r.trabajos[0].porque).toMatch(/Arregla llms/);
+    expect(siguiente(base({ ia: { ...ia, nivel: 1, faltan: [falta('bots-ia', 0)] } })).trabajos[0].quien).toBe('persona');
+    // Unblocking still goes first; level 4 or no check at all skips the step
+    expect(siguiente(base({ ia, indexacion: [{ url: 'https://x.mx/a', etiqueta: 'arreglar', razon: 'Error 5xx' }] })).paso).toBe('desbloquear');
+    expect(siguiente(base({ ia: { ...ia, nivel: 4, faltan: [] } })).paso).toBe('crear');
+    expect(siguiente(base({ ia: null })).paso).toBe('crear');
+  });
+
+  it('reads the AI level from the free checker and gives null when it fails', async () => {
+    const resp = {
+      nivel: 3,
+      niveles: [{ n: 3, nombre: 'La IA te entiende' }],
+      revisiones: [
+        { id: 'busqueda', t: 'Búsqueda', ok: false, no: 'No hay.', fix: 'Hazla.', peldano: 4, opcional: false },
+        { id: 'robots', t: 'robots.txt', ok: true, no: '', fix: '', peldano: 1, opcional: false },
+        { id: 'mcp', t: 'MCP', ok: false, no: 'No hay.', fix: 'x', peldano: null, opcional: true },
+        { id: 'llms', t: 'llms.txt', ok: false, no: 'No hay.', fix: 'Créalo.', peldano: 3, opcional: false },
+      ],
+    };
+    let pedida = '';
+    const ok = (async (u: string) => {
+      pedida = u;
+      return new Response(JSON.stringify(resp));
+    }) as unknown as typeof fetch;
+    const r = await listoParaIa('x.mx', ok);
+    expect(pedida).toBe(`${REVISOR_IA}?url=x.mx`);
+    expect(r).toEqual({ nivel: 3, nombre: 'La IA te entiende', faltan: [resp.revisiones[3], resp.revisiones[0]].map(({ id, t, no, fix, peldano }) => ({ id, t, no, fix, peldano })) });
+    expect(await listoParaIa('x.mx', (async () => new Response('no', { status: 502 })) as unknown as typeof fetch)).toBeNull();
+    expect(await listoParaIa('x.mx', (async () => { throw new Error('red'); }) as unknown as typeof fetch)).toBeNull();
+    expect(await listoParaIa('x.mx', (async () => new Response('{"error":"x"}')) as unknown as typeof fetch)).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ importa qué tan buena sea. Esta parte no escribe contenido: lo destapa.
 
 ## Puerta
 
-Para empezar se necesita `seo_indexing` y el paso `desbloquear` de
+Para empezar se necesita `seo_indexing` y el paso `desbloquear` (o `ia`) de
 `seo_next`, o una URL concreta que la persona trae. Si `seo_summary` trae
 `no-property`, para: falta dar de alta la cuenta de servicio de Minilytics en
 Search Console.

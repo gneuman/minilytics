@@ -20,7 +20,7 @@ export const SEO_TOOLS = [
     name: 'seo_next',
     title: 'Timón: next SEO step',
     description:
-      'START HERE for any SEO work. The one step to do now on this site and up to 5 jobs, each with who does it (timon = you, persona = a person on the team decides). Steps in order: contexto (no business context or older than 90 days), desbloquear (pages Google cannot read), mejorar (Search Console opportunities on pages that already rank), crear (articles of the plan to approve, publish or write). Pages changed less than 28 days ago go last: they are being measured. Route each job with the timon prompts: desbloquear → timon_tecnico, mejorar → timon_desarrollo, crear → timon_creacion.',
+      'START HERE for any SEO work. The one step to do now on this site and up to 5 jobs, each with who does it (timon = you, persona = a person on the team decides). Steps in order: contexto (no business context or older than 90 days), desbloquear (pages Google cannot read), ia (the site is below level 4 of 5 for AI assistants: the missing fixes in order, from the free checker at gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/; persona jobs are decisions for the owner (which AI bots get in, what AI may do with the content)), mejorar (Search Console opportunities on pages that already rank), crear (articles of the plan to approve, publish or write). Pages changed less than 28 days ago go last: they are being measured. Route each job with the timon prompts: desbloquear → timon_tecnico, ia → timon_tecnico, mejorar → timon_desarrollo, crear → timon_creacion.',
     inputSchema: sinArgs,
     annotations: readOnly('Timón: next SEO step'),
   },
