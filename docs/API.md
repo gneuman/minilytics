@@ -367,6 +367,19 @@ from here whenever it runs. The agent can never approve, and can only mark `publ
 | `PUT /api/v1/seo/reportes/:id/articulos/:n/imagenes/<archivo>.webp` (body: the image bytes, up to 900 KB) | Saves one image of the draft (cover, diagrams, social images) under the file name it will have on the site, so Gabriel sees it in Por aprobar. `GET` the same path downloads it to publish. `leerArticulo` lists them in `imagenes`. |
 | `POST /api/v1/seo/reportes/:id/articulos/:n/comentarios` `{"texto":"…"}` | The agent answers in the thread (what it changed, a question). |
 
+**Review from the Dream 100** (Gabriel, 2026-12-15: «aprueba quien revisa en D100»). Whoever reviews in
+d100.gnb.mx (Publicaciones → Artículos) can approve a `borrador` or send it back as `cambios` with a
+comment; their yes counts as Gabriel's and the agent publishes it on its next run. They can't write,
+publish or discard. Auth: `Authorization: Bearer <REVISOR_TOKEN>` (Worker secret, 32+ characters) and the
+site in `x-sitio` (id or domain). Without the secret every call gets 503.
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/revision/por-aprobar` | Same list as **Por aprobar**: `borrador`, `cambios` and `aprobado` articles of every plan, with `reporte_id` and `n`. |
+| `GET /api/v1/revision/articulos/:rid/:n` | One article with `contenido`, `distribucion`, `imagenes` and `comentarios`. |
+| `GET /api/v1/revision/articulos/:rid/:n/imagenes/:nombre` | One image of the draft. |
+| `POST /api/v1/revision/articulos/:rid/:n` `{"accion":"aprobar"\|"cambios","comentario":"…","quien":"Ana"}` | Approves, or sends back (`comentario` required). Only from `borrador` (409 otherwise). The comment is saved first, signed with `quien`. |
+
 `GET /api/v1/seo/reporte-todos?dias=7` returns the weekly SEO summary of **every** site (clicks and
 impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the
 Monday report. Only the key of one of the admin's own sites can read it; a client site's key gets 403.
