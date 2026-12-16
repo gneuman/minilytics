@@ -1,5 +1,6 @@
 import type { Context, Next } from 'hono';
 import { esLlaveAgentes } from './agentes';
+import { revisarTope } from './lib/tope-llave';
 
 export interface Env {
   DB: D1Database;
@@ -96,6 +97,13 @@ export async function siteFromApiKey(c: Context<AppEnv>): Promise<Site | null> {
 export async function requireApiKey(c: Context<AppEnv>, next: Next) {
   const site = await siteFromApiKey(c);
   if (!site) return sinSitio(c);
+  // Todo loop tiene tope (INT-2426): la API lo exige, no solo el documento. Ver lib/tope-llave.ts.
+  const llave = c.req.header('authorization')?.replace(/^Bearer\s+/i, '').trim() ?? '';
+  const tope = await revisarTope(c.env.DB, llave, site.id);
+  if (!tope.ok) {
+    c.header?.('Retry-After', String(tope.segundos));
+    return c.json({ error: tope.motivo }, 429);
+  }
   c.set('site', site);
   await next();
 }
