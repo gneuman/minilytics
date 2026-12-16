@@ -12,8 +12,8 @@ export const ESTADOS = ['por_escribir', 'borrador', 'cambios', 'aprobado', 'publ
 export type EstadoArticulo = (typeof ESTADOS)[number];
 /**
  * `revisor` = whoever reviews in the Dream 100 (d100.gnb.mx, Publicaciones → Artículos). Gabriel
- * (2026-12-15): «aprueba quien revisa en D100»: their yes counts as his. They may only approve or
- * send back with a comment; they never write, publish or discard.
+ * (2026-12-15): «aprueba quien revisa en D100»: their yes counts as his. They approve, send back with a
+ * comment, or fix the text and the social pieces of a draft (2026-12-16); they never publish or discard.
  */
 export type Quien = 'agente' | 'admin' | 'revisor';
 const MAX_CONTENIDO = 200_000;
@@ -228,14 +228,20 @@ export async function marcarArticulo(
   if (!lista) throw new Error('No existe ese reporte');
   const actual = lista.find((a) => a.n === n);
   if (!actual) throw new Error(`El plan no tiene el artículo #${n}`);
-  if (quien === 'revisor' && (['contenido', 'distribucion', 'doc_url', 'url'] as const).some((k) => cambio[k] !== undefined)) {
-    throw new Error('Quien revisa solo aprueba o pide cambios: el texto lo corrige el agente con tu comentario');
+  // Quien revisa en el Dream 100 también corrige el texto y las piezas mientras el borrador espera su revisión
+  // (Gabriel, 2026-12-16: «tener todo en este flujo por revisar listos para publicar»). Nunca las ligas.
+  const editaTexto = cambio.contenido !== undefined || cambio.distribucion !== undefined;
+  if (quien === 'revisor' && (cambio.doc_url !== undefined || cambio.url !== undefined)) {
+    throw new Error('Quien revisa no cambia las ligas del artículo');
+  }
+  if (quien === 'revisor' && editaTexto && (actual.estado !== 'borrador' || (cambio.estado !== undefined && cambio.estado !== 'borrador'))) {
+    throw new Error(`El artículo #${n} está «${actual.estado}»: solo se edita un borrador por revisar`);
   }
   const estado = (cambio.estado ?? actual.estado) as EstadoArticulo;
   if (!ESTADOS.includes(estado)) throw new Error(`Estado no válido. Usa: ${ESTADOS.join(', ')}`);
   const permitidos = PASOS[quien][estado] ?? [];
   // Gabriel can always edit an article without moving it (spelling, a sentence, a social piece).
-  const soloEditar = quien === 'admin' && estado === actual.estado && actual.estado !== 'por_escribir';
+  const soloEditar = (quien === 'admin' && estado === actual.estado && actual.estado !== 'por_escribir') || (quien === 'revisor' && editaTexto && estado === 'borrador');
   if (!soloEditar && !permitidos.includes(actual.estado)) {
     throw new Error(
       quien === 'agente' && estado === 'publicado'
@@ -283,9 +289,9 @@ export async function marcarArticulo(
       .run();
   }
   // Tell the agent in the thread that Gabriel changed the text, so it doesn't overwrite it from its copy.
-  if (quien === 'admin' && (contenido !== undefined || distribucion !== undefined)) {
+  if (quien !== 'agente' && (contenido !== undefined || distribucion !== undefined)) {
     const que = [contenido !== undefined && 'el texto', distribucion !== undefined && 'las piezas de redes y newsletter'].filter(Boolean).join(' y ');
-    await comentar(env, siteId, reporteId, n, `Gabriel editó ${que}. Usa esta versión.`, nombre);
+    await comentar(env, siteId, reporteId, n, `${quien === 'admin' ? 'Gabriel' : nombre} editó ${que}. Usa esta versión.`, nombre);
   }
   return (await leerArticulo(env, siteId, reporteId, n))!;
 }
@@ -295,6 +301,13 @@ export async function marcarArticulo(
  * next run) or send it back with a comment that says what to change. A send-back without a comment is
  * refused: the agent would not know what to fix.
  */
+/** Quien revisa en el Dream 100 corrige el texto o las piezas de un borrador sin moverlo de estado. */
+export async function editarRevision(env: Env, siteId: string, reporteId: string, n: number, cambio: { contenido?: unknown; distribucion?: unknown }, nombre: string) {
+  if (cambio.contenido === undefined && cambio.distribucion === undefined) throw new Error('Manda contenido o distribucion');
+  if (cambio.contenido !== undefined && !(typeof cambio.contenido === 'string' && cambio.contenido.trim())) throw new Error('El texto del artículo no puede quedar vacío');
+  return marcarArticulo(env, siteId, reporteId, n, { contenido: cambio.contenido, distribucion: cambio.distribucion }, 'revisor', nombre);
+}
+
 export async function revisar(env: Env, siteId: string, reporteId: string, n: number, accion: unknown, comentario: unknown, nombre: string) {
   if (accion !== 'aprobar' && accion !== 'cambios') throw new Error('accion debe ser «aprobar» o «cambios»');
   const texto = typeof comentario === 'string' ? comentario.trim() : '';

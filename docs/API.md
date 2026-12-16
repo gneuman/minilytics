@@ -369,8 +369,9 @@ from here whenever it runs. The agent can never approve, and can only mark `publ
 
 **Review from the Dream 100** (Gabriel, 2026-12-15: «aprueba quien revisa en D100»). Whoever reviews in
 d100.gnb.mx (Publicaciones → Artículos) can approve a `borrador` or send it back as `cambios` with a
-comment; their yes counts as Gabriel's and the agent publishes it on its next run. They can't write,
-publish or discard. Auth: `Authorization: Bearer <REVISOR_TOKEN>` (Worker secret, 32+ characters) and the
+comment; their yes counts as Gabriel's and the agent publishes it on its next run. Since 2026-12-16 they can also
+fix the text and the social pieces of a `borrador` before approving (Gabriel: «tener todo en este flujo por
+revisar listos para publicar»). They can't publish, discard or change the links. Auth: `Authorization: Bearer <REVISOR_TOKEN>` (Worker secret, 32+ characters) and the
 site in `x-sitio` (id or domain). Without the secret every call gets 503.
 
 | Call | What it does |
@@ -379,6 +380,7 @@ site in `x-sitio` (id or domain). Without the secret every call gets 503.
 | `GET /api/v1/revision/articulos/:rid/:n` | One article with `contenido`, `distribucion`, `imagenes` and `comentarios`. |
 | `GET /api/v1/revision/articulos/:rid/:n/imagenes/:nombre` | One image of the draft. |
 | `POST /api/v1/revision/articulos/:rid/:n` `{"accion":"aprobar"\|"cambios","comentario":"…","quien":"Ana"}` | Approves, or sends back (`comentario` required). Only from `borrador` (409 otherwise). The comment is saved first, signed with `quien`. |
+| `PUT /api/v1/revision/articulos/:rid/:n` `{"contenido":"…","distribucion":{…},"quien":"Ana"}` | Fixes the draft's Markdown and/or its pieces and newsletter (send either or both; `distribucion` replaces the whole object). Only while `borrador` (409 otherwise); the state doesn't move. Leaves «Ana editó … Usa esta versión.» in the thread so the agent publishes that version. |
 
 `GET /api/v1/seo/reporte-todos?dias=7` returns the weekly SEO summary of **every** site (clicks and
 impressions vs the previous week, searches that rose and fell, DR, positions, client if any) for the

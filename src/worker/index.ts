@@ -27,7 +27,7 @@ import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
-import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, revisar, siguienteArticulo } from './articulos';
+import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, editarRevision, revisar, siguienteArticulo } from './articulos';
 import { requireRevisor } from './revision';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
@@ -202,6 +202,15 @@ app.get('/api/v1/revision/articulos/:rid/:n', async (c) => {
 app.get('/api/v1/revision/articulos/:rid/:n/imagenes/:nombre', async (c) => {
   const img = await leerImagen(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), c.req.param('nombre') ?? '');
   return img ? new Response(img.bytes, { headers: { 'Content-Type': img.tipo, 'Cache-Control': 'private, max-age=300' } }) : c.json({ error: 'No existe esa imagen' }, 404);
+});
+app.put('/api/v1/revision/articulos/:rid/:n', async (c) => {
+  try {
+    const b = await c.req.json().catch(() => ({}));
+    const quien = (typeof b.quien === 'string' && b.quien.trim() ? b.quien.trim() : 'D100').slice(0, 40);
+    return c.json(await editarRevision(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), { contenido: b.contenido, distribucion: b.distribucion }, quien));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 409);
+  }
 });
 app.post('/api/v1/revision/articulos/:rid/:n', async (c) => {
   try {
