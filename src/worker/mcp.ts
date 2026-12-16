@@ -13,6 +13,8 @@ import { cacheSet } from './seo';
 import { SEO_TOOLS, SEO_TOOL_NAMES, SeoToolError, callSeoTool, type Api } from './mcp-seo';
 import { TIMON_PROMPTS } from './timon-skills.gen';
 import { AI_TOOLS, AI_TOOL_NAMES, AiToolError, callAiTool } from './mcp-ia';
+import { STARTER_PROMPTS } from './starter-skills.gen';
+import { STARTER_TOOLS, STARTER_TOOL_NAMES, StarterError, callStarterTool, starterActivo } from './starter';
 
 /**
  * Minilytics como servidor MCP (Streamable HTTP, sin estado, respuestas JSON) en POST /mcp: un asistente de IA lee
@@ -39,6 +41,8 @@ const INSTRUCTIONS = `Minilytics is the site owner's web analytics with revenue 
 - Crawler traffic (Googlebot, GPTBot, ClaudeBot, ChatGPT-User...) is separate from human visitors: use get_bot_traffic. It is only recorded when the site's server reports it; 0 usually means that isn't set up (site settings → Bot analytics in the dashboard).
 
 SEO (Timón): for any SEO work, call seo_next first and follow the "timon" prompt. Work is split in four parts that never mix: timon_tecnico (Google can read the page), timon_desarrollo (the site is ordered so each page wins its search), timon_creacion (every new page goes through its 8 steps, with EEAT) and timon_autoridad (the team's knowledge turned into proof, content and outside mentions). timon_marca (outside SEO, needed to build: brand kit and design system once per business, and each page's design) and timon_rutinas (daily, weekly and monthly routines). Every decision answers two questions: which search does this page win, and does it show experience, expertise, authority and trust. All seo_* tools are free; only seo_save_context writes (a new version of the business meta, older ones kept). Read seo_context before asking the person anything and save what you learn there, so nobody is asked twice. Anything that spends credits, publishes, redirects or deletes needs a person's yes. Never invent figures, clients, testimonials or authors. Write in the site's language (Spanish for these sites).`;
+
+const STARTER_INSTRUCTIONS = `AutoridadPro Starter («Una llamada, una semana») is on for this site: the owner's recorded calls of the week become the week's content in 5 steps. Start with the "starter" prompt and follow its steps in order (starter_viernes, starter_estrellas, starter_video_largo, starter_semana, starter_programar). The calls are read through the owner's call connector (Zoom, Fireflies or Fathom), never stored. Only the post analysis costs credits: quote_post_analysis first, tell the person the price, run_post_analysis only after they say yes.`;
 
 // ---------- tool definitions (JSON Schema)
 
@@ -517,21 +521,26 @@ export function rateLimited(key: string, now = Date.now()): boolean {
 }
 
 /** Los prompts de Timón (skills/timon/*.md): la puerta, las cuatro partes, las rutinas y la lista de EEAT. */
-export const PROMPTS = TIMON_PROMPTS.map((p) => ({
+const comoPrompt = (p: { name: string; title: string; description: string }) => ({
   name: p.name,
   title: p.title,
   description: p.description,
   arguments: [{ name: 'tarea', description: 'Optional: what the person asked for (a URL, a search, an article).', required: false }],
-}));
+});
+export const PROMPTS = TIMON_PROMPTS.map(comoPrompt);
+/** AutoridadPro Starter (GRO-1199): only on sites where it is switched on. */
+const promptsDe = (site: Site) => (starterActivo(site) ? [...PROMPTS, ...STARTER_PROMPTS.map(comoPrompt)] : PROMPTS);
 
-export function getPrompt(name: string, args: Record<string, unknown> = {}) {
-  const p = TIMON_PROMPTS.find((x) => x.name === name);
+export function getPrompt(name: string, args: Record<string, unknown> = {}, site?: Site) {
+  const lista = site && starterActivo(site) ? [...TIMON_PROMPTS, ...STARTER_PROMPTS] : TIMON_PROMPTS;
+  const p = lista.find((x) => x.name === name);
   if (!p) return null;
   const tarea = typeof args.tarea === 'string' && args.tarea.trim() ? `\n\n## Lo que pide la persona\n\n${args.tarea.trim().slice(0, 2000)}` : '';
   return { description: p.description, messages: [{ role: 'user', content: { type: 'text', text: p.text + tarea } }] };
 }
 
 export const ALL_TOOLS = [...TOOLS, ...SEO_TOOLS, ...AI_TOOLS];
+const toolsDe = (site: Site) => (starterActivo(site) ? [...ALL_TOOLS, ...STARTER_TOOLS] : ALL_TOOLS);
 
 export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey: string, api?: Api): Promise<object | null> {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
@@ -548,33 +557,34 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : LATEST,
         capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: { name: 'minilytics', title: `Minilytics · ${site.domain}`, version: SERVER_VERSION },
-        instructions: INSTRUCTIONS,
+        instructions: starterActivo(site) ? `${INSTRUCTIONS}\n\n${STARTER_INSTRUCTIONS}` : INSTRUCTIONS,
       });
     }
     case 'ping':
       return rpcResult(msg.id, {});
     case 'tools/list':
-      return rpcResult(msg.id, { tools: ALL_TOOLS });
+      return rpcResult(msg.id, { tools: toolsDe(site) });
     case 'resources/list':
       return rpcResult(msg.id, { resources: [] });
     case 'resources/templates/list':
       return rpcResult(msg.id, { resourceTemplates: [] });
     case 'prompts/list':
-      return rpcResult(msg.id, { prompts: PROMPTS });
+      return rpcResult(msg.id, { prompts: promptsDe(site) });
     case 'prompts/get': {
-      const got = getPrompt(String(p.name ?? ''), p.arguments && typeof p.arguments === 'object' ? p.arguments : {});
+      const got = getPrompt(String(p.name ?? ''), p.arguments && typeof p.arguments === 'object' ? p.arguments : {}, site);
       return got ? rpcResult(msg.id, got) : rpcError(msg.id, -32602, `Unknown prompt: ${String(p.name ?? '')}`);
     }
     case 'tools/call': {
       const name = String(p.name ?? '');
-      if (!ALL_TOOLS.some((t) => t.name === name)) return rpcError(msg.id, -32602, `Unknown tool: ${name}`);
+      if (!toolsDe(site).some((t) => t.name === name)) return rpcError(msg.id, -32602, `Unknown tool: ${name}`);
       if (rateLimited(limitKey)) {
         return rpcResult(msg.id, { isError: true, content: [{ type: 'text', text: 'Rate limit reached (150 calls per 5 minutes). Wait a few minutes and try again.' }] });
       }
       try {
         const args = p.arguments && typeof p.arguments === 'object' ? p.arguments : {};
         let data: unknown;
-        if (SEO_TOOL_NAMES.has(name)) {
+        if (STARTER_TOOL_NAMES.has(name)) data = await callStarterTool(env, site, name, args);
+        else if (SEO_TOOL_NAMES.has(name)) {
           if (!api) throw new ToolError('SEO tools are not available on this connection.');
           data = await callSeoTool(api, name, args);
         } else if (AI_TOOL_NAMES.has(name)) {
@@ -583,7 +593,7 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
         } else data = await callTool(env, site, name, args);
         return rpcResult(msg.id, { content: [{ type: 'text', text: JSON.stringify(data) }] });
       } catch (e) {
-        const known = e instanceof ToolError || e instanceof SeoToolError || e instanceof AiToolError;
+        const known = e instanceof ToolError || e instanceof SeoToolError || e instanceof AiToolError || e instanceof StarterError;
         const text = known ? (e as Error).message : `Minilytics error: ${(e as Error).message}`;
         if (!known) console.error('mcp tool failed', name, e);
         return rpcResult(msg.id, { isError: true, content: [{ type: 'text', text }] });

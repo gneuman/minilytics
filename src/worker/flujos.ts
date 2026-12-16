@@ -108,7 +108,7 @@ export async function catalogo(env: Env, site: Site) {
     else if (site.client_id && !(await precioPara(env, site.client_id, max)).alcanza) bloqueos[fid] = 'Faltan créditos';
   }
   return {
-    sitio: { id: site.id, dominio: site.domain, seoActivo: activo },
+    sitio: { id: site.id, dominio: site.domain, seoActivo: activo, starterActivo: !!site.starter_activo },
     siguiente: loQueSigue(cuentas),
     searchConsole: error,
     periodo: o?.periodo ?? null,

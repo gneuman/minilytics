@@ -409,6 +409,12 @@ export interface Volumen {
 
 const claveVol = (k: string) => `dfs:vol:${MEXICO}:${k}`;
 
+/** Cache keys of a search, for whoever must read what was paid without asking again (AutoridadPro Starter). */
+export const clavesDe = (keyword: string, depth = 20) => {
+  const k = norm(keyword).slice(0, 200);
+  return { serp: claveSerp(k, Math.min(100, Math.max(10, depth))), volumen: claveVol(k) };
+};
+
 /**
  * Monthly Google search volume in Mexico. Each keyword is paid once per 30 days. The missing ones
  * are queued in one task; they come back as `pendientes` until collected.

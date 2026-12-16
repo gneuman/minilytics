@@ -34,6 +34,7 @@ export interface Site {
   gsc_property?: string | null;
   pinned?: number | boolean;
   seo_activo?: number | boolean;
+  starter_activo?: number | boolean;
   /** Client who owns the site (sees it read-only); null = yours. */
   client_id?: string | null;
   /** Token del panel público de solo lectura (/share/<token>); null = no se comparte. */

@@ -689,6 +689,9 @@ app.patch('/api/sites/:id', async (c) => {
     .run();
   if (typeof b.seo_activo === 'boolean' || typeof b.seo_activo === 'number')
     await c.env.DB.prepare('UPDATE sites SET seo_activo = ? WHERE id = ?').bind(b.seo_activo ? 1 : 0, site.id).run();
+  // AutoridadPro Starter (GRO-1199): its prompts and the post analysis in this site's connector.
+  if (typeof b.starter_activo === 'boolean' || typeof b.starter_activo === 'number')
+    await c.env.DB.prepare('UPDATE sites SET starter_activo = ? WHERE id = ?').bind(b.starter_activo ? 1 : 0, site.id).run();
   forgetSite(site.id);
   if (gscChanged && next.gsc_property !== site.gsc_property) {
     // New property: drop the old data so the next sync backfills from the right one.
