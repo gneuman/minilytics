@@ -4,8 +4,8 @@ import { getSite, type AppEnv, type Env, type Site } from './env';
 /**
  * The Dream 100 reviews the plan's drafts (Gabriel, 2026-12-15: «aprueba quien revisa en D100»).
  * D100 calls /api/v1/revision/* with `Authorization: Bearer <REVISOR_TOKEN>` and the site in
- * `x-sitio` (id or domain). The token only reads drafts and approves or sends them back: it can't
- * write, publish, discard or read analytics. Without REVISOR_TOKEN set, every call is refused.
+ * `x-sitio` (id or domain). The token reads drafts, approves or sends them back, and fixes a draft's text and social pieces (PUT): it can't
+ * publish, discard, change links or read analytics. Without REVISOR_TOKEN set, every call is refused.
  */
 export function tokenRevisorValido(env: Env, dado: string | undefined): boolean {
   const esperado = env.REVISOR_TOKEN ?? '';

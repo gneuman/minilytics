@@ -135,9 +135,30 @@ describe('revisión desde el Dream 100', () => {
     expect(ap.estado).toBe('aprobado');
     expect(ap.quien).toBe('Ana');
     await expect(marcarArticulo(e, 'a', 'p1', 3, { estado: 'publicado', url: 'https://a.com/tres/' }, 'revisor', 'Ana')).rejects.toThrow();
-    await expect(marcarArticulo(e, 'a', 'p1', 1, { contenido: 'otro' }, 'revisor', 'Ana')).rejects.toThrow(/solo aprueba/);
+    // En «cambios» el texto es del agente: quien revisa no lo toca.
+    await expect(marcarArticulo(e, 'a', 'p1', 1, { contenido: 'otro' }, 'revisor', 'Ana')).rejects.toThrow(/solo se edita/);
+    await expect(marcarArticulo(e, 'a', 'p1', 3, { url: 'https://a.com/x/' }, 'revisor', 'Ana')).rejects.toThrow(/ligas/);
     const p = await marcarArticulo(e, 'a', 'p1', 3, { estado: 'publicado', url: 'https://a.com/tres/' }, 'agente', 'simon');
     expect(p.estado).toBe('publicado');
+  });
+
+  it('quien revisa corrige el texto y las piezas de un borrador sin moverlo', async () => {
+    const { editarRevision } = await import('../src/worker/articulos');
+    const e = await base();
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador', contenido: '# Uno', distribucion: { piezas: [{ tipo: 'li', texto: 'Hola' }] } }, 'agente', 'simon');
+    const a = await editarRevision(e, 'a', 'p1', 1, { contenido: '# Uno corregido', distribucion: { piezas: [{ tipo: 'li', texto: 'Hola, corregido' }], newsletter: { asunto: 'Nuevo' } } }, 'Aida');
+    expect(a.estado).toBe('borrador');
+    expect(a.contenido).toBe('# Uno corregido');
+    expect(a.distribucion?.piezas[0].texto).toBe('Hola, corregido');
+    expect(a.distribucion?.newsletter?.asunto).toBe('Nuevo');
+    expect(a.comentarios.at(-1)).toMatchObject({ quien: 'Aida', texto: 'Aida editó el texto y las piezas de redes y newsletter. Usa esta versión.' });
+    await expect(editarRevision(e, 'a', 'p1', 1, { contenido: '  ' }, 'Aida')).rejects.toThrow(/vacío/);
+    await expect(editarRevision(e, 'a', 'p1', 1, {}, 'Aida')).rejects.toThrow(/contenido o distribucion/);
+    // Aprobado y sin publicar todavía también se corrige; publicado ya no.
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'aprobado' }, 'admin', 'Gabriel');
+    expect((await editarRevision(e, 'a', 'p1', 1, { contenido: '# Aprobado corregido' }, 'Aida')).estado).toBe('aprobado');
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'publicado', url: 'https://a.com/uno/' }, 'agente', 'simon');
+    await expect(editarRevision(e, 'a', 'p1', 1, { contenido: '# Tarde' }, 'Aida')).rejects.toThrow(/solo se edita/);
   });
 
   it('el token de revisor necesita 32 caracteres o más y coincidir', async () => {
