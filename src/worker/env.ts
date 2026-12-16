@@ -39,6 +39,8 @@ export interface Site {
   pinned?: number;
   /** 0 = SEO off: nothing that costs DataForSEO runs on this site (INT-2288). */
   seo_activo?: number;
+  /** 1 = AutoridadPro Starter on: its prompts and the post analysis show up in this site's connector (GRO-1199). */
+  starter_activo?: number;
   /** Token del panel público de solo lectura (/share/<token>); null = no se comparte. */
   share_token?: string | null;
   created_at: number;

@@ -30,7 +30,7 @@ interface FlujoVista {
   hecho: boolean | null;
 }
 interface Catalogo {
-  sitio: { id: string; dominio: string; seoActivo?: boolean };
+  sitio: { id: string; dominio: string; seoActivo?: boolean; starterActivo?: boolean };
   siguiente: string;
   searchConsole: string | null;
   periodo: { desde: string; hasta: string } | null;
@@ -140,26 +140,48 @@ export function Flujos({ siteId }: { siteId: string }) {
       <header className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">Flujos</h1>
-          {c && esAdmin && (
-            <label
-              className="flex items-center gap-2 text-sm text-stone-600"
-              title="Apagado, en este sitio no corre nada que cueste: salud del sitio, competencia, investigación, visibilidad en IA ni agentes. n8n también se lo salta."
-            >
-              <input
-                type="checkbox"
-                checked={c.sitio.seoActivo !== false}
-                onChange={async (e) => {
-                  try {
-                    await api(`/api/sites/${siteId}`, { method: 'PATCH', json: { seo_activo: e.target.checked } });
-                  } catch (err) {
-                    setFallo({ id: 'seo', texto: (err as Error).message });
-                  }
-                  setRecarga((x) => x + 1);
-                }}
-              />
-              SEO activo en este sitio
-            </label>
-          )}
+          <div className="flex flex-wrap items-center gap-4">
+            {c && esAdmin && (
+              <label
+                className="flex items-center gap-2 text-sm text-stone-600"
+                title="Apagado, en este sitio no corre nada que cueste: salud del sitio, competencia, investigación, visibilidad en IA ni agentes. n8n también se lo salta."
+              >
+                <input
+                  type="checkbox"
+                  checked={c.sitio.seoActivo !== false}
+                  onChange={async (e) => {
+                    try {
+                      await api(`/api/sites/${siteId}`, { method: 'PATCH', json: { seo_activo: e.target.checked } });
+                    } catch (err) {
+                      setFallo({ id: 'seo', texto: (err as Error).message });
+                    }
+                    setRecarga((x) => x + 1);
+                  }}
+                />
+                SEO activo en este sitio
+              </label>
+            )}
+            {c && esAdmin && (
+              <label
+                className="flex items-center gap-2 text-sm text-stone-600"
+                title="AutoridadPro Starter: prendido, el conector de este sitio trae los 5 pasos de «Una llamada, una semana» y el análisis de posts a 2 USD en créditos."
+              >
+                <input
+                  type="checkbox"
+                  checked={!!c.sitio.starterActivo}
+                  onChange={async (e) => {
+                    try {
+                      await api(`/api/sites/${siteId}`, { method: 'PATCH', json: { starter_activo: e.target.checked } });
+                    } catch (err) {
+                      setFallo({ id: 'starter', texto: (err as Error).message });
+                    }
+                    setRecarga((x) => x + 1);
+                  }}
+                />
+                Starter activo
+              </label>
+            )}
+          </div>
         </div>
         <p className="text-[15px] text-stone-600">
           {c ? (
