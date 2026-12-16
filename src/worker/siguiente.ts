@@ -12,6 +12,7 @@ import { listarReportes } from './reportes';
 import { oportunidadesDe, propiedadDe } from './seo-control';
 import { ultimas } from './lib/indexacion';
 import { siguiente } from './lib/siguiente';
+import { listoParaIa } from './lib/listo-ia';
 import { isoDay } from './seo';
 
 const DIA = 86_400_000;
@@ -45,7 +46,7 @@ export async function seoGuardarContexto(c: Context<AppEnv>) {
 export async function seoSiguiente(c: Context<AppEnv>) {
   const site = c.get('site');
   const hoy = Date.now();
-  const [contexto, idx, cambios, articulos, reportes, pr] = await Promise.all([
+  const [contexto, idx, cambios, articulos, reportes, pr, ia] = await Promise.all([
     contextoVigente(c),
     c.env.DB.prepare('SELECT url, fecha, etiqueta, razon FROM seo_indexacion WHERE site_id = ? AND fecha >= ? ORDER BY fecha DESC')
       .bind(site.id, isoDay(hoy - 120 * DIA))
@@ -54,6 +55,7 @@ export async function seoSiguiente(c: Context<AppEnv>) {
     porAprobar(c.env, site.id),
     listarReportes(c.env, site.id),
     propiedadDe(c.env, site),
+    listoParaIa(site.domain),
   ]);
   let oportunidades: Awaited<ReturnType<typeof oportunidadesDe>>['acciones'] = [];
   let errorGsc: string | null = pr.error ?? null;
@@ -74,10 +76,12 @@ export async function seoSiguiente(c: Context<AppEnv>) {
     articulos: articulos.map((a) => ({ n: a.n, titulo: a.titulo, estado: a.estado, plan: a.plan })),
     hayPlan: reportes.some((x) => x.tipo === 'plan'),
     errorGsc,
+    ia,
   });
   return c.json({
     sitio: { id: site.id, dominio: site.domain },
     ...r,
+    ia: ia ? { nivel: ia.nivel, nombre: ia.nombre, faltan: ia.faltan.length, ver: 'https://www.gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/' } : null,
     nota: 'Haz los trabajos de Timón, pide a la persona los suyos, registra cada cambio en POST /api/v1/seo/cambios y vuelve a pedir el siguiente paso. Nada se publica sin el sí del dueño.',
   });
 }

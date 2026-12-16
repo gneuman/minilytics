@@ -6,13 +6,15 @@
  * Orden de los pasos:
  *  1. contexto     Sin contexto del negocio, o con más de 90 días: escribirlo primero.
  *  2. desbloquear  Páginas que Google no puede leer o indexar (etiqueta «arreglar»).
- *  3. mejorar      Oportunidades de Search Console en páginas que ya posicionan.
- *  4. crear        Artículos del plan por aprobar o por escribir; si no hay plan, hacerlo.
+ *  3. ia           El sitio está abajo del nivel 4 de 5 para la IA: los arreglos que faltan, en orden (los mide
+ *                  el revisor de gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/, gratis).
+ *  4. mejorar      Oportunidades de Search Console en páginas que ya posicionan.
+ *  5. crear        Artículos del plan por aprobar o por escribir; si no hay plan, hacerlo.
  *
  * Una página cambiada hace menos de 28 días va al final, con el día del cambio: todavía se está midiendo.
  */
 
-export type Paso = 'contexto' | 'desbloquear' | 'mejorar' | 'crear';
+export type Paso = 'contexto' | 'desbloquear' | 'ia' | 'mejorar' | 'crear';
 export type Quien = 'timon' | 'persona';
 
 export interface Trabajo {
@@ -40,7 +42,20 @@ export interface Entrada {
   hayPlan: boolean;
   /** Por qué no hay datos de Search Console, si no los hay. */
   errorGsc?: string | null;
+  /** Qué tan listo está el sitio para la IA (0 a 5) y lo que le falta, en orden. null = no se pudo revisar. */
+  ia?: ListoIa | null;
 }
+
+export interface ListoIa {
+  nivel: number;
+  nombre: string;
+  faltan: { id: string; t: string; no: string; fix: string; peldano: number }[];
+}
+
+/** El nivel que se le pide a todo sitio: la IA lo encuentra. El 5 (acciones para agentes) solo si vende en línea. */
+export const NIVEL_IA = 4;
+/** Lo que decide el dueño, no un agente: a qué bots deja entrar y qué permite hacer con su contenido. */
+const IA_PERSONA = new Set(['bots-ia', 'content-signal', 'reglas-ia']);
 
 export interface Siguiente {
   paso: Paso;
@@ -139,11 +154,32 @@ export function siguiente(e: Entrada): Siguiente {
       titulo: 'Desbloquear las páginas que Google no puede leer',
       porque: `${arreglar.length} ${arreglar.length === 1 ? 'página importante tiene' : 'páginas importantes tienen'} un problema de indexación. Mejorar lo demás no sirve si Google no las ve.`,
       trabajos: ordenar(trabajos, rec),
+      luego: 'Después: que la IA encuentre y recomiende el sitio.',
+    };
+  }
+
+  // 3. Listo para la IA
+  if (e.ia && e.ia.nivel < NIVEL_IA) {
+    const ia = e.ia;
+    const trabajos = ia.faltan
+      .filter((f) => f.peldano < NIVEL_IA)
+      .map<Trabajo>((f) => ({
+        id: `ia:${f.id}`,
+        tipo: 'ia',
+        quien: IA_PERSONA.has(f.id) ? 'persona' : 'timon',
+        que: IA_PERSONA.has(f.id) ? `Decidir: ${f.t}` : `Arreglar: ${f.t}`,
+        porque: `${f.no} Arreglo: ${f.fix}`,
+      }));
+    return {
+      paso: 'ia',
+      titulo: 'Que la IA encuentre y recomiende el sitio',
+      porque: `Para la IA el sitio está en el nivel ${ia.nivel} de 5 («${ia.nombre}»). Abajo del ${NIVEL_IA}, ChatGPT, Claude y Perplexity no lo leen bien ni lo citan, y eso es autoridad que se pierde.`,
+      trabajos: trabajos.slice(0, MAX),
       luego: 'Después: mejorar las páginas que ya posicionan.',
     };
   }
 
-  // 3. Mejorar lo que ya posiciona
+  // 4. Mejorar lo que ya posiciona
   if (e.oportunidades.length) {
     const trabajos = [...e.oportunidades]
       .sort((a, b) => b.clicsExtra - a.clicsExtra)
@@ -164,7 +200,7 @@ export function siguiente(e: Entrada): Siguiente {
     };
   }
 
-  // 4. Crear
+  // 5. Crear
   const porAprobar = e.articulos.filter((a) => a.estado === 'borrador' || a.estado === 'cambios');
   const aprobados = e.articulos.filter((a) => a.estado === 'aprobado');
   const trabajos: Trabajo[] = [
