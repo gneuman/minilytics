@@ -42,6 +42,14 @@ curl https://minilytics.gneuman.workers.dev/api/v1/summary \
   -H "Authorization: Bearer ml_xxxxxxxxxxxxxxxx"
 ```
 
+### Call limits (INT-2426)
+
+Every keyed route (`/api/v1/read/*`, `/api/v1/summary`, `/api/v1/seo/*`, `/api/v1/ia*`, `/mcp`)
+allows **60 calls per minute** and **3,000 calls per day (UTC)** per key and site. Past either,
+the answer is `429` with `Retry-After` (seconds) and an `error` that says which limit. The limits
+live in `src/worker/lib/tope-llave.ts`; don't raise them to make a loop fit. If you need data for
+many pages, ask once for the aggregate (`breakdown` with `dim` and `limit`).
+
 ### Shared query parameters (read + summary)
 
 These accept the same range/filter params the dashboard uses:
