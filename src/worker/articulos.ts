@@ -1,6 +1,8 @@
 import type { Env } from './env';
 import { randomId } from './lib/crypto';
 import { leerReporte, listarReportes } from './reportes';
+import { guardarAfirmaciones, leerDatos, permitirReinicio } from './calidad';
+import { evaluarCalidad, validarAfirmaciones } from './lib/calidad';
 
 /**
  * The state of each article in an SEO plan. The plan says what to write; this says where each one is.
@@ -129,9 +131,9 @@ export async function leerArticulo(env: Env, siteId: string, reporteId: string, 
   const lista = await articulosDelPlan(env, siteId, reporteId);
   const a = lista?.find((x) => x.n === n);
   if (!a) return null;
-  const fila = await env.DB.prepare('SELECT contenido, distribucion FROM seo_articulos WHERE reporte_id = ? AND n = ? AND site_id = ?')
+  const fila = await env.DB.prepare('SELECT contenido, distribucion, calidad FROM seo_articulos WHERE reporte_id = ? AND n = ? AND site_id = ?')
     .bind(reporteId, n, siteId)
-    .first<{ contenido: string | null; distribucion: string | null }>();
+    .first<{ contenido: string | null; distribucion: string | null; calidad: string | null }>();
   const com = await env.DB.prepare('SELECT id, quien, texto, creado FROM seo_comentarios WHERE reporte_id = ? AND n = ? AND site_id = ? ORDER BY creado, id')
     .bind(reporteId, n, siteId)
     .all<{ id: string; quien: string; texto: string; creado: number }>();
@@ -139,7 +141,11 @@ export async function leerArticulo(env: Env, siteId: string, reporteId: string, 
   const imgs = await env.DB.prepare('SELECT nombre, bytes FROM seo_imagenes WHERE reporte_id = ? AND n = ? AND site_id = ? ORDER BY nombre')
     .bind(reporteId, n, siteId)
     .all<{ nombre: string; bytes: number }>();
-  return { ...a, contenido: fila?.contenido ?? null, distribucion, imagenes: imgs.results, comentarios: com.results };
+  // La calidad se calcula al leer (src/worker/lib/calidad.ts): el libro y las rondas guardados, contra el texto de hoy.
+  const datos = leerDatos(fila?.calidad);
+  const busqueda = typeof (a as Record<string, unknown>).busqueda === 'string' ? ((a as Record<string, unknown>).busqueda as string) : null;
+  const calidad = fila?.contenido ? { ...evaluarCalidad(fila.contenido, datos.afirmaciones, datos.rondas, busqueda), libro: datos.afirmaciones, rondas: datos.rondas } : null;
+  return { ...a, contenido: fila?.contenido ?? null, distribucion, imagenes: imgs.results, comentarios: com.results, calidad };
 }
 
 const TIPOS_IMAGEN: Record<string, string> = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
@@ -220,7 +226,7 @@ export async function marcarArticulo(
   siteId: string,
   reporteId: string,
   n: number,
-  cambio: { estado?: unknown; doc_url?: unknown; url?: unknown; nota?: unknown; contenido?: unknown; distribucion?: unknown },
+  cambio: { estado?: unknown; doc_url?: unknown; url?: unknown; nota?: unknown; contenido?: unknown; distribucion?: unknown; afirmaciones?: unknown },
   quien: Quien,
   nombre: string,
 ) {
@@ -263,6 +269,11 @@ export async function marcarArticulo(
     throw new Error('Un borrador necesita su texto (contenido, en Markdown) para que Gabriel lo lea');
   }
   const distribucion = cambio.distribucion === undefined ? undefined : validarDistribucion(cambio.distribucion);
+  // El libro de afirmaciones viaja con el borrador; se valida antes de escribir nada.
+  if (cambio.afirmaciones !== undefined) {
+    if (quien === 'revisor') throw new Error('Quien revisa no cambia el libro de afirmaciones');
+    validarAfirmaciones(cambio.afirmaciones);
+  }
   const nota = typeof cambio.nota === 'string' ? cambio.nota.trim().slice(0, 300) || null : actual.nota;
   if (estado === 'por_escribir') {
     await env.DB.prepare('DELETE FROM seo_articulos WHERE reporte_id = ? AND n = ? AND site_id = ?').bind(reporteId, n, siteId).run();
@@ -290,6 +301,9 @@ export async function marcarArticulo(
       )
       .run();
   }
+  if (estado !== 'por_escribir' && cambio.afirmaciones !== undefined) await guardarAfirmaciones(env, siteId, reporteId, n, cambio.afirmaciones);
+  // Pedir cambios abre otra versión: la revisión con otro modelo puede empezar de cero.
+  if (estado === 'cambios' && actual.estado !== 'cambios' && quien !== 'agente') await permitirReinicio(env, siteId, reporteId, n);
   // Tell the agent in the thread that Gabriel changed the text, so it doesn't overwrite it from its copy.
   if (quien !== 'agente' && (contenido !== undefined || distribucion !== undefined)) {
     const que = [contenido !== undefined && 'el texto', distribucion !== undefined && 'las piezas de redes y newsletter'].filter(Boolean).join(' y ');
@@ -318,6 +332,12 @@ export async function revisar(env: Env, siteId: string, reporteId: string, n: nu
   if (!a) throw new Error(`El plan no tiene el artículo #${n}`);
   const destino: EstadoArticulo = accion === 'aprobar' ? 'aprobado' : 'cambios';
   if (!(PASOS.revisor[destino] ?? []).includes(a.estado)) throw new Error(`El artículo #${n} está «${a.estado}»: solo se revisa un borrador`);
+  // Un borrador retenido (un [TK], una cifra sin fuente, la revisión con otro modelo que no pasa) no se aprueba
+  // desde D100: se manda a cambios. Gabriel sí puede aprobarlo en Minilytics si decide que está bien.
+  if (accion === 'aprobar') {
+    const calidad = (await leerArticulo(env, siteId, reporteId, n))?.calidad;
+    if (calidad?.retenido) throw new Error(`El artículo #${n} está retenido: ${calidad.razones.join(' · ')}. Pide cambios con esas razones`);
+  }
   // The comment goes first, so the agent finds it when it picks up the «cambios».
   if (texto) await comentar(env, siteId, reporteId, n, texto, nombre);
   return marcarArticulo(env, siteId, reporteId, n, { estado: destino }, 'revisor', nombre);

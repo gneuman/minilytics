@@ -27,6 +27,8 @@ import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './creditos';
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
+import { registrarRevision } from './calidad';
+import { EJES_TEXTO, FRASE_INYECCION, MINIMO_RUBRICA, NIVELES, PROMPT_REVISION } from './lib/calidad';
 import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, editarRevision, revisar, siguienteArticulo } from './articulos';
 import { requireRevisor } from './revision';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
@@ -191,6 +193,21 @@ app.post('/api/v1/seo/reportes/:rid/articulos/:n', async (c) => {
     return c.json({ error: (e as Error).message }, 409);
   }
 });
+// Calidad del borrador (src/worker/lib/calidad.ts, ideas de seo-machine): la revisión con otro modelo se
+// registra aquí, ronda por ronda, y el triage de la ronda 1 con { triage: [...] }. El prompt del revisor sale de aquí.
+app.post('/api/v1/seo/reportes/:rid/articulos/:n/revision', async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const site = c.get('site');
+    const rid = c.req.param('rid') ?? '';
+    const n = Number(c.req.param('n'));
+    await registrarRevision(c.env, site.id, rid, n, body);
+    return c.json(await leerArticulo(c.env, site.id, rid, n), 201);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 409);
+  }
+});
+app.get('/api/v1/seo/calidad/prompt', (c) => c.json({ prompt: PROMPT_REVISION, frase_inyeccion: FRASE_INYECCION, ejes: EJES_TEXTO, minimo: MINIMO_RUBRICA, niveles: NIVELES }));
 app.get('/api/v1/seo/reporte-todos', seoReporteTodos);
 // Review from the Dream 100 (Publicaciones → Artículos): read the drafts, approve or send back. See revision.ts.
 app.use('/api/v1/revision/*', requireRevisor);
