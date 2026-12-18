@@ -10,6 +10,7 @@ import {
   MAX_PAGINAS,
   MAX_VELOCIDAD,
   canonicalDeCabecera,
+  controlSalud,
   destinosPorRevisar,
   enlacesInternos,
   escogerPaginas,
@@ -177,6 +178,8 @@ const mesAnterior = (mes: string) => {
 export async function correrSalud(env: Env, site: Site, hoy: string) {
   const owner = ownerDe(site);
   const mes = hoy.slice(0, 7);
+  // Antes de cobrar y de rastrear: si los chequeos no marcan la página rota de control, no hay corrida.
+  controlSalud();
   // Prepaid: the maximum leaves the client's credits before any fetch; what isn't used comes back.
   const pago = await prepagar(env, site, MAXIMO_SALUD_USD, 'Salud del sitio', `salud:${site.id}:${mes}`);
   let costo = 0;

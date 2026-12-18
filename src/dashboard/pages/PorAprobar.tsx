@@ -25,6 +25,44 @@ interface Articulo extends Item {
   distribucion: Distribucion | null;
   imagenes?: Array<{ nombre: string; bytes: number }>;
   comentarios: Array<{ id: string; quien: string; texto: string; creado: number }>;
+  calidad?: Calidad | null;
+}
+
+/** El veredicto de src/worker/lib/calidad.ts (libro de afirmaciones, revisión con otro modelo, rúbrica). */
+interface Calidad {
+  retenido: boolean;
+  razones: string[];
+  avisos: string[];
+  muletillas: Array<{ cita: string; que: string }>;
+  afirmaciones: { estado: string; texto: string };
+  revision: { estado: string; texto: string; modelos?: string; rubrica?: { texto: string; pasa: boolean } };
+}
+
+function CajaCalidad({ c }: { c: Calidad }) {
+  const tono = c.retenido ? 'border-red-200 bg-red-50' : c.avisos.length ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50';
+  return (
+    <section className={`card space-y-2 border p-4 text-sm ${tono}`}>
+      <b>{c.retenido ? 'Retenido: quien revisa en D100 no puede aprobarlo' : c.avisos.length ? 'Pasa, con avisos' : 'Pasa la revisión de calidad'}</b>
+      {c.razones.length > 0 && (
+        <ul className="list-disc pl-5 text-red-800">
+          {c.razones.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      )}
+      {c.avisos.length > 0 && (
+        <ul className="list-disc pl-5 text-amber-800">
+          {c.avisos.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-stone-600">
+        Libro de afirmaciones: {c.afirmaciones.texto} · Otro modelo: {c.revision.modelos ? `${c.revision.modelos}${c.revision.rubrica ? `, ${c.revision.rubrica.texto}` : ''}` : c.revision.texto}
+      </p>
+      {c.muletillas.length > 0 && <p className="text-xs text-stone-600">Muletillas: {c.muletillas.slice(0, 5).map((m) => `«${m.cita}» (${m.que})`).join(' · ')}</p>}
+    </section>
+  );
 }
 
 interface Distribucion {
@@ -226,6 +264,8 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
               </button>
             </div>
           )}
+
+          {a.calidad && <CajaCalidad c={a.calidad} />}
 
           {ficha.length > 0 && (
             <section className="card overflow-hidden">

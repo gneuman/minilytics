@@ -242,7 +242,7 @@ describe('salud: reporte', () => {
     const textos = r.bloques.filter((b) => b.tipo === 'texto').map((b) => b.texto);
     expect(textos).toContain('No se midió: DataForSEO no está configurado');
     expect(textos).toContain('No se pudo leer: Access denied');
-    expect(r.bloques[0].items[3]).toMatchObject({ valor: '—' });
+    expect(r.bloques[0].items[3]).toMatchObject({ valor: 'error', detalle: 'error: Access denied; se reintenta el mes que entra' });
   });
 });
 

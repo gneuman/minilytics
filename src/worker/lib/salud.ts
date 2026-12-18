@@ -6,6 +6,7 @@
  * Los 27 chequeos siguen la lista de problemas de conqueror-seo (Shipper-dot-now, AGPL-3.0): de ahí solo
  * se tomó la idea de qué revisar; el código y los textos están escritos aquí desde cero.
  */
+import { cifra } from './estados';
 import type { ReporteEntrada } from '../reportes';
 
 /** Pages crawled per run: the free Workers plan allows 50 subrequests per call. */
@@ -397,6 +398,23 @@ export function encontrarProblemas(paginas: PaginaRevisada[], destinos: DestinoR
   return out.sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo));
 }
 
+/**
+ * Control que debe fallar a propósito (idea de kirillgreen/seo-machine, scripts/audit.mjs, MIT; reescrita).
+ * Antes de confiar en el rastreo, los chequeos revisan una página rota inventada: con noindex, sin título,
+ * sin H1 y con un enlace interno a una 404. Si alguno no salta, el motor está roto y la corrida se detiene:
+ * una auditoría que no puede fallar no prueba nada, y un reporte «sin problemas» sería mentira.
+ */
+const URL_CONTROL = 'https://control.minilytics.invalid/';
+const HTML_CONTROL = '<!doctype html><html><head><meta name="robots" content="noindex"></head><body><p>Página de control que debe fallar.</p><a href="/no-existe/">roto</a></body></html>';
+export const DEBE_FALLAR: TipoProblema[] = ['noindex', 'sin_titulo', 'sin_h1', 'enlace_roto'];
+
+export function controlSalud(motor: typeof encontrarProblemas = encontrarProblemas): void {
+  const pagina: PaginaRevisada = { url: URL_CONTROL, estado: 200, lectura: leerPagina(HTML_CONTROL, URL_CONTROL) };
+  const vistos = new Set(motor([pagina], [{ url: new URL('/no-existe/', URL_CONTROL).toString(), estado: 404 }]).map((p) => p.tipo));
+  const faltan = DEBE_FALLAR.filter((t) => !vistos.has(t));
+  if (faltan.length) throw new Error(`Control de la auditoría falló: la página rota de prueba no marcó ${faltan.join(', ')}. No se corre la Salud del sitio hasta arreglar los chequeos (src/worker/lib/salud.ts)`);
+}
+
 /** Internal links of the crawled pages that weren't crawled, the most linked first: worth checking. */
 export function destinosPorRevisar(paginas: PaginaRevisada[], max: number): string[] {
   const vistas = new Set(paginas.flatMap((p) => [p.url, ...(p.saltos ?? [])]).map(clave));
@@ -493,7 +511,11 @@ export function reporteSalud(d: DatosSalud): ReporteEntrada {
       { etiqueta: 'Páginas sin problemas', valor: fmt(sanas), detalle: `de ${fmt(d.paginas.length)}`, tono: sanas === d.paginas.length ? 'bien' : 'nota' },
       d.backlinks?.dominios != null
         ? { etiqueta: 'Sitios que te enlazan', valor: fmt(d.backlinks.dominios), detalle: dd === null ? 'primera medición' : `${dd >= 0 ? '+' : ''}${fmt(dd)} vs mes anterior`, tono: dd === null || dd === 0 ? 'nota' : dd > 0 ? 'bien' : 'mal' }
-        : { etiqueta: 'Sitios que te enlazan', valor: '—', detalle: 'no se pudo leer', tono: 'nota' },
+        : // Estados honestos (lib/estados.ts): nunca «—» ni 0 cuando no se midió; se dice por qué.
+          (() => {
+            const c = cifra({ conectado: !!d.backlinksError || !!d.backlinks, que: 'DataForSEO (backlinks)', error: d.backlinksError ? `${d.backlinksError}; se reintenta el mes que entra` : undefined, valor: null });
+            return { etiqueta: 'Sitios que te enlazan', valor: c.estado === 'error' ? 'error' : 'sin datos', detalle: c.texto, tono: 'nota' };
+          })(),
     ],
   });
 
