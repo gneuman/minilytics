@@ -306,11 +306,14 @@ curl -X POST https://minilytics.gneuman.workers.dev/api/v1/payments \
 `revenue` in the stats stays `0` until payments flow in. Three ways in, in order of preference:
 
 1. **Stripe webhook** (native, no code): `POST /api/webhooks/stripe/:siteId`. Configure the endpoint
-   in Stripe with events `payment_intent.succeeded`, `checkout.session.completed`, `charge.refunded`,
-   then paste the signing secret into the site's Settings. Pass `ml_visitor_id` / `ml_session_id` in
-   the Checkout metadata (or `client_reference_id`) so a payment links to the visitor who clicked.
-2. **Dodo webhook** (native, no code): `POST /api/webhooks/dodo/:siteId`. Paste the Dodo webhook
-   secret into Settings.
+   in Stripe with events `payment_intent.succeeded`, `checkout.session.completed`, `invoice.paid`,
+   `charge.refunded`, then paste the signing secret into the site's Settings. Pass `ml_visitor_id` /
+   `ml_session_id` in the Checkout metadata (plus `payment_intent_data` / `subscription_data`), or
+   `client_reference_id`, so a payment links to the visitor who clicked. A `success_url` with
+   `?session_id={CHECKOUT_SESSION_ID}` on a page with the script links it when metadata is missing.
+   Only `payment_intent.succeeded` records money; the checkout and invoice events only attribute it.
+2. **Dodo webhook** (previous setup, still works): `POST /api/webhooks/dodo/:siteId`. Paste the Dodo
+   webhook secret into Settings.
 3. **Generic API** (`POST /api/v1/payments`, above) for anything else — e.g. a Zoho Books custom
    function that POSTs when an invoice is marked paid. See `docs/planes/` for the Zoho integration
    plan once decided.

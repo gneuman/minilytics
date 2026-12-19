@@ -23,16 +23,21 @@ export function buildAiPrompt(site: Site, origin: string): string {
 - Keep the exact attributes. Load it once only. Single-page-app navigation is tracked automatically; do not add manual pageview calls.
 - If the project has a Content-Security-Policy, allow ${origin} in script-src and connect-src.
 
-## Task 2 — Revenue attribution with Dodo Payments (most important)
-The script stores two first-party cookies: \`ml_vid\` (visitor id) and \`ml_sid\` (session id). Every Dodo payment must carry them as metadata so Minilytics knows which visitor (and therefore which tweet / article / Google page) made the money.
-- Search the codebase for Dodo usage: "dodopayments", "DodoPayments", "checkoutSessions.create", "payments.create", "subscriptions.create", "checkout.dodopayments.com", "/buy/".
-- Where a checkout/payment/subscription is created on the SERVER, read the cookies from the incoming request and MERGE them into the existing metadata (never drop existing metadata keys):
-    metadata: { ...existingMetadata, ml_visitor_id: <cookie ml_vid> ?? '', ml_session_id: <cookie ml_sid> ?? '' }
+## Task 2 — Revenue attribution with Stripe (most important)
+The script stores two first-party cookies: \`ml_vid\` (visitor id) and \`ml_sid\` (session id). Every Stripe payment must carry them as metadata so Minilytics knows which visitor (and therefore which tweet / article / Google page) made the money.
+- Search the codebase for Stripe usage: "stripe", "checkout.sessions.create", "paymentIntents.create", "subscriptions.create", "invoices.create", "paymentLinks", "buy.stripe.com", "redirectToCheckout".
+- Where a Checkout Session, PaymentIntent or Subscription is created on the SERVER, read the cookies from the incoming request and MERGE them into the existing metadata (never drop existing metadata keys). Put them in EVERY place Stripe copies metadata from, because Stripe does not copy a Checkout Session's metadata to the payment:
+    const ml = { ml_visitor_id: <cookie ml_vid> ?? '', ml_session_id: <cookie ml_sid> ?? '' };
+    Checkout Session, mode 'payment':      metadata: { ...existing, ...ml }, payment_intent_data: { metadata: { ...existing, ...ml } }
+    Checkout Session, mode 'subscription': metadata: { ...existing, ...ml }, subscription_data: { metadata: { ...existing, ...ml } }
+    stripe.paymentIntents.create / stripe.subscriptions.create / stripe.invoices.create: metadata: { ...existing, ...ml }
   Next.js App Router example: const jar = await cookies(); jar.get('ml_vid')?.value
 - If the checkout request is made from the BROWSER to the server (fetch/axios), it normally already sends cookies on the same domain. If the API is on a different domain, read the ids in the browser with window.minilytics.attribution() (returns { ml_visitor_id, ml_session_id }) and send them in the request body, then put them in metadata on the server.
-- Static Dodo payment links (<a href="https://checkout.dodopayments.com/buy/...">) need no change — the script adds metadata to them automatically on click. But if code redirects to a payment link with JavaScript (window.location = ...), append the params yourself: ?metadata_ml_visitor_id=<id>&metadata_ml_session_id=<id> using window.minilytics.attribution().
-- Make sure every checkout has a return/redirect URL on this site (e.g. return_url: 'https://${site.domain}/thanks' for checkout sessions, or ?redirect_url=... on payment links), and that page loads the Minilytics script. Dodo appends ?payment_id=... (or ?subscription_id=...) to it, and Minilytics uses that to link the payment to the visitor even if metadata is lost. Keep those query params on the URL (don't strip them before the page loads).
-- Do NOT touch Dodo webhooks in this codebase for Minilytics. I connect Dodo → Minilytics myself in the Dodo dashboard (webhook URL: ${origin}/api/webhooks/dodo/${site.id}).
+- Every Checkout Session needs a success_url on THIS site that loads the Minilytics script and carries the session id: success_url: 'https://${site.domain}/thanks?session_id={CHECKOUT_SESSION_ID}' (Stripe fills in {CHECKOUT_SESSION_ID}; if a success_url already exists, add the param to it). Minilytics uses it to link the payment to the visitor even if metadata is lost. Keep that query param on the URL (don't strip it before the page loads).
+- Stripe Payment Links (<a href="https://buy.stripe.com/...">) need no code change: the script adds the visitor as client_reference_id on click. Don't set client_reference_id yourself on them. If code redirects to a payment link with JavaScript (window.location = ...), append ?client_reference_id=<ml_visitor_id> using window.minilytics.attribution(). In the Stripe Dashboard their "After payment" redirect should be https://${site.domain}/thanks?session_id={CHECKOUT_SESSION_ID} — list this for me as a manual step, you can't do it from code.
+- If one Stripe account sells for several websites, also add ml_site_id: '${site.id}' to the same metadata.
+- Do NOT touch Stripe webhooks in this codebase for Minilytics, and don't add any Stripe key for it. I connect Stripe → Minilytics myself in the Stripe Dashboard (webhook URL: ${origin}/api/webhooks/stripe/${site.id}, events payment_intent.succeeded, checkout.session.completed, invoice.paid, charge.refunded).
+- If the project still uses Dodo Payments instead, tell me: I want Stripe. Don't migrate the payment provider on your own.
 
 ## Task 3 — Identify logged-in users
 Right after a successful login/signup (and on app load when a user session exists), call:
@@ -57,7 +62,7 @@ Always call it with optional chaining (window.minilytics?.(...)) so pages never 
 
 ## When you are done, reply with
 1. A list of every file you changed and why.
-2. Which checkout/payment code paths now send ml_visitor_id / ml_session_id (and any you could not find or were unsure about).
+2. Which Stripe code paths now send ml_visitor_id / ml_session_id (Checkout Session, payment_intent_data, subscription_data, PaymentIntent, Subscription), which success_urls now carry {CHECKOUT_SESSION_ID}, and any you could not find or were unsure about.
 3. Which goals you added and where.
 4. How I can verify: open the site, in DevTools → Network a POST to ${origin}/api/event returns 202, and the visit appears in my Minilytics dashboard within seconds.`;
 }
