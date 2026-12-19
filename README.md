@@ -177,31 +177,43 @@ dashboard already does.
 
 A daily cron (`triggers` in `wrangler.jsonc`) refreshes both for every site.
 
-## Revenue attribution with Dodo Payments
+## Revenue attribution with Stripe
 
-1. In Dodo → Developer → Webhooks, add `https://YOUR-HOST/api/webhooks/dodo/SITE_ID` and subscribe to
-   `payment.succeeded` and `refund.succeeded`. Paste the signing secret (`whsec_…`) into the site settings.
-2. Pass the visitor cookies as metadata when creating a checkout:
+1. In Stripe → Developers → Webhooks, add `https://YOUR-HOST/api/webhooks/stripe/SITE_ID` and subscribe to
+   `payment_intent.succeeded`, `checkout.session.completed`, `invoice.paid` and `charge.refunded`. Paste the signing
+   secret (`whsec_…`) into the site settings.
+2. Pass the visitor cookies as metadata when creating a checkout. Stripe doesn't copy a Checkout Session's metadata to
+   the payment, so put it on the session and on `payment_intent_data` (one-off) or `subscription_data` (subscriptions):
 
 ```ts
 const jar = await cookies(); // next/headers
-await dodo.checkoutSessions.create({
-  product_cart: [{ product_id: 'pdt_xxx', quantity: 1 }],
-  metadata: { ml_visitor_id: jar.get('ml_vid')?.value ?? '', ml_session_id: jar.get('ml_sid')?.value ?? '' },
+const ml = { ml_visitor_id: jar.get('ml_vid')?.value ?? '', ml_session_id: jar.get('ml_sid')?.value ?? '' };
+await stripe.checkout.sessions.create({
+  mode: 'payment',
+  line_items: [{ price: 'price_xxx', quantity: 1 }],
+  success_url: 'https://example.com/thanks?session_id={CHECKOUT_SESSION_ID}',
+  metadata: ml,
+  payment_intent_data: { metadata: ml }, // subscriptions: subscription_data: { metadata: ml }
 });
 ```
 
-Using Dodo **payment links**? The script adds `metadata_ml_visitor_id` / `metadata_ml_session_id` to any
-`checkout.dodopayments.com` link when it's clicked. That metadata doesn't always reach the payment, so also do step 3.
+Only the PaymentIntent counts as money; `checkout.session.completed` and `invoice.paid` only say who bought, so a
+sale is never counted twice and links up whichever event arrives first.
 
-3. Recommended: set the checkout's return / redirect URL to a page on your site (e.g. `/thanks`) that loads the
-   script. Dodo adds `?payment_id=…` to it, and Minilytics uses that to link the payment to the exact visitor even when
-   metadata doesn't come through.
+Using Stripe **Payment Links**? The script adds the visitor as `client_reference_id` to any `buy.stripe.com` link
+(unless you set one), which reaches `checkout.session.completed`.
+
+3. Recommended: make the `success_url` (or a Payment Link's after-payment redirect) a page on your site that loads the
+   script and carries `{CHECKOUT_SESSION_ID}` in any query param. Minilytics uses that checkout id to link the payment
+   to the exact visitor even when metadata doesn't come through.
+
+Still on Dodo Payments? `POST /api/webhooks/dodo/SITE_ID` (events `payment.succeeded`, `refund.succeeded`) keeps
+working, the script still tags `checkout.dodopayments.com` links and the return page reads `?payment_id=`.
 
 **How credit is given:** a payment goes to the paying visitor's last visit that came from a real source (last non-direct
 touch). So "clicked a tweet, came back directly 17 days later and paid" is credited to the tweet. If metadata is
-missing, Minilytics tries, in order: the return page (`?payment_id=`), an earlier payment by the same customer
-(renewals), an email you `identify()`'d, and finally checkout timing (used only when exactly one visitor clicked a Dodo
+missing, Minilytics tries, in order: the return page (`?session_id=cs_…`, or Dodo's `?payment_id=`), an earlier payment by the same customer
+(renewals), an email you `identify()`'d, and finally checkout timing (used only when exactly one visitor clicked a Stripe or Dodo
 checkout link in the 3 hours before the payment). The Journey tab shows how each payment was matched, and **Try
 matching again** re-runs this for older payments.
 Refunds are subtracted from revenue.
@@ -279,8 +291,8 @@ npm run smoke                         # end-to-end test against the running dev 
 
 ## How it's built
 
-- `public/js/script.js`: the tracker, 9 KB (about 3.5 KB gzipped). It handles cookies, pageviews, engaged time, goals, outbound links and Dodo link tagging
-- `src/worker`: a Hono app on Cloudflare Workers that handles event ingestion, the Dodo webhook, the payments and goals API, and stats queries on D1 (SQLite)
+- `public/js/script.js`: the tracker, 9 KB (about 3.5 KB gzipped). It handles cookies, pageviews, engaged time, goals, outbound links and Stripe/Dodo link tagging
+- `src/worker`: a Hono app on Cloudflare Workers that handles event ingestion, the Stripe and Dodo webhooks, the payments and goals API, and stats queries on D1 (SQLite)
 - `src/dashboard`: the React dashboard (Vite, Tailwind, Recharts), served as static files by the same Worker
 - `migrations/`: the database schema
 

@@ -199,11 +199,56 @@ export async function ingest(
   await db.batch(stmts);
 }
 
+const STRIPE_CHECKOUT_ID = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
+
+/**
+ * Stripe sends buyers back to your success_url, and with {CHECKOUT_SESSION_ID} in it the page carries the
+ * checkout's id (cs_live_…). Any query param counts (?session_id=, ?s=…). The webhook stored what that
+ * checkout became (stripe_checkouts), so the payment links to this visitor even without metadata, and a
+ * PaymentIntent that arrives later finds the claims under its own ids.
+ */
+function claimStripeCheckout(db: D1Database, siteId: string, vid: string, url: URL, now: number): D1PreparedStatement[] {
+  const checkoutId = [...url.searchParams.values()].find((v) => STRIPE_CHECKOUT_ID.test(v));
+  if (!checkoutId) return [];
+  const keysOf = `SELECT payment_intent AS k FROM stripe_checkouts WHERE site_id = ? AND session_id = ?
+                  UNION ALL SELECT subscription_id FROM stripe_checkouts WHERE site_id = ? AND session_id = ?
+                  UNION ALL SELECT customer_id FROM stripe_checkouts WHERE site_id = ? AND session_id = ?`;
+  const keyArgs = [siteId, checkoutId, siteId, checkoutId, siteId, checkoutId];
+  return [
+    db
+      .prepare("INSERT OR IGNORE INTO payment_claims (site_id, payment_id, visitor_id, ts, via) VALUES (?, ?, ?, ?, 'return_page')")
+      .bind(siteId, checkoutId, vid, now),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO payment_claims (site_id, payment_id, visitor_id, ts, via)
+         SELECT ?, k, ?, ?, 'return_page' FROM (${keysOf}) WHERE k IS NOT NULL`,
+      )
+      .bind(siteId, vid, now, ...keyArgs),
+    db
+      .prepare(
+        `UPDATE payments SET visitor_id = ?, matched_by = 'return_page',
+           session_id = (${creditedSessionSql()})
+         WHERE site_id = ? AND provider = 'stripe' AND kind = 'payment' AND visitor_id IS NULL
+           AND (id IN (${keysOf}) OR subscription_id IN (${keysOf}) OR customer_id IN (${keysOf}))`,
+      )
+      .bind(vid, siteId, vid, now + 60_000, siteId, ...keyArgs, ...keyArgs, ...keyArgs),
+    db
+      .prepare(
+        `UPDATE visitors SET email = COALESCE(email, (SELECT email FROM payments WHERE site_id = ? AND visitor_id = ? AND email IS NOT NULL LIMIT 1)),
+           name = COALESCE(name, (SELECT name FROM payments WHERE site_id = ? AND visitor_id = ? AND name IS NOT NULL LIMIT 1))
+         WHERE site_id = ? AND id = ?`,
+      )
+      .bind(siteId, vid, siteId, vid, siteId, vid),
+  ];
+}
+
 /**
  * Dodo sends buyers back to your return URL with ?payment_id=pay_... . Seeing that on a pageview tells us
  * exactly which visitor made the payment, even when the checkout had no metadata.
  */
 function claimPayment(db: D1Database, siteId: string, vid: string, url: URL, now: number): D1PreparedStatement[] {
+  const stripe = claimStripeCheckout(db, siteId, vid, url, now);
+  if (stripe.length) return stripe;
   const paymentId = url.searchParams.get('payment_id') ?? url.searchParams.get('subscription_id');
   if (!paymentId || !/^(pay|sub)_[\w-]{4,64}$/.test(paymentId)) return [];
   return [

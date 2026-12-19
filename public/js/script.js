@@ -131,7 +131,7 @@
     w.addEventListener('popstate', pageview);
   }
 
-  // ---- goals, outbound links, Dodo Payments checkout links
+  // ---- goals, outbound links, Stripe Payment Links and Dodo checkout links
   function goal(name, props) {
     if (!name) return;
     send('goal', { n: String(name).slice(0, 64), p: props || undefined }, true);
@@ -143,9 +143,18 @@
   // Dodo checkout links carry the visitor as metadata. They're tagged as soon as they appear on the page,
   // not just on click, because other scripts (e.g. Umami's click tracking) may copy the href and navigate
   // before our click handler runs.
+  // Stripe Payment Links (buy.stripe.com) carry the visitor as client_reference_id, which reaches
+  // checkout.session.completed. A client_reference_id the site already set is left alone.
   function tagDodoLink(a) {
     try {
       var u = new URL(a.href);
+      if (/(^|\.)buy\.stripe\.com$/.test(u.hostname)) {
+        var vid = attribution().ml_visitor_id;
+        if (u.searchParams.get('client_reference_id') || !/^[\w-]{1,200}$/.test(vid)) return;
+        u.searchParams.set('client_reference_id', vid);
+        if (a.href !== u.toString()) a.href = u.toString();
+        return;
+      }
       if (!/(^|\.)dodopayments\.com$/.test(u.hostname)) return;
       var att = attribution();
       u.searchParams.set('metadata_ml_visitor_id', att.ml_visitor_id);
@@ -155,7 +164,7 @@
     } catch (e) {}
   }
   function tagDodoLinks() {
-    var links = d.querySelectorAll('a[href*="dodopayments.com"]');
+    var links = d.querySelectorAll('a[href*="dodopayments.com"], a[href*="buy.stripe.com"]');
     for (var i = 0; i < links.length; i++) tagDodoLink(links[i]);
   }
   var tagQueued = false;
