@@ -8,6 +8,7 @@ import { forgetSite, getSite, requireApiKey, type AppEnv, type Site, type Who } 
 import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, marcarHecho, mesDe, nuevaLlaveAgentes, proponer, trabajos } from './agentes';
 import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
+import { cambioDeSitioPorAgente } from './lib/cambio-sitio';
 import { handleDodoWebhook, handleGoalApi, handlePaymentApi, handleStripeWebhook, rematchPayments } from './payments';
 import { rememberOwnerDevice } from './owner';
 import { limpiarIntentos, registrarIntento } from './lib/login-limite';
@@ -294,14 +295,23 @@ app.get('/api/v1/agentes/sitios/:sid', async (c) => {
   if (!site) return c.json({ error: 'No existe ese sitio' }, 404);
   return c.json({ sitio: { id: site.id, nombre: site.name, dominio: site.domain, cliente: !!site.client_id }, ficha: await ficha(c.env, site.id), agentes: await agentesDelSitio(c.env, site.id) });
 });
-// Switch a site's SEO on or off (INT-2288): off = nothing that costs DataForSEO runs there.
+// Switch a site's SEO on or off (INT-2288), and connect its Stripe webhook (INT-2448): the agent that
+// creates the endpoint in Stripe saves its signing secret here, so the secret never goes through a person.
+// The secret is write-only: no route returns it.
 app.patch('/api/v1/agentes/sitios/:sid', async (c) => {
-  const b = await c.req.json<{ seo_activo?: unknown }>().catch(() => ({}) as { seo_activo?: unknown });
-  if (typeof b.seo_activo !== 'boolean') return c.json({ error: 'Manda "seo_activo": true o false' }, 400);
-  const r = await c.env.DB.prepare('UPDATE sites SET seo_activo = ? WHERE id = ?').bind(b.seo_activo ? 1 : 0, c.req.param('sid') ?? '').run();
+  const cambio = cambioDeSitioPorAgente(await c.req.json().catch(() => null));
+  if ('error' in cambio) return c.json({ error: cambio.error }, 400);
+  const sets = Object.keys(cambio).map((k) => `${k} = ?`).join(', ');
+  const r = await c.env.DB.prepare(`UPDATE sites SET ${sets} WHERE id = ?`)
+    .bind(...Object.values(cambio), c.req.param('sid') ?? '')
+    .run();
   if (!r.meta?.changes) return c.json({ error: 'No existe ese sitio' }, 404);
   forgetSite(c.req.param('sid') ?? '');
-  return c.json({ ok: true, seo_activo: b.seo_activo });
+  return c.json({
+    ok: true,
+    ...('seo_activo' in cambio ? { seo_activo: cambio.seo_activo === 1 } : {}),
+    ...('stripe_webhook_secret' in cambio ? { stripe_webhook: cambio.stripe_webhook_secret ? 'conectado' : 'desconectado' } : {}),
+  });
 });
 app.post('/api/v1/agentes/trabajos/:id', async (c) => {
   try {
