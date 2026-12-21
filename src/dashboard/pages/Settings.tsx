@@ -115,7 +115,7 @@ export function Settings({ siteId }: { siteId: string }) {
 
   if (!site) return null;
   const snippet = `<script\n  defer\n  data-website-id="${site.id}"\n  src="${origin}/js/script.js"\n></script>`;
-  const webhookUrl = `${origin}/api/webhooks/dodo/${site.id}`;
+  const webhookUrl = `${origin}/api/webhooks/dodo/${site.id}`; // Dodo, configuración anterior
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:py-12">
@@ -178,11 +178,66 @@ async rewrites() {
         <p className="mt-3 text-sm text-stone-500">{t('settings.s2.outbound')}</p>
       </Section>
 
+      <Section title={t('settings.stripe.title')} desc={t('settings.stripe.desc')}>
+        <ol className="list-decimal space-y-4 pl-5 text-sm">
+          <li>
+            {t('settings.stripe.step1Pre')} <b>{t('settings.stripe.step1DevWebhooks')}</b>{t('settings.stripe.step1Mid')} <code>payment_intent.succeeded</code>, <code>checkout.session.completed</code>, <code>invoice.paid</code> {t('settings.stripe.step1And')}{' '}
+            <code>charge.refunded</code>{t('settings.stripe.step1End')}
+            <div className="mt-2">
+              <Code>{`${origin}/api/webhooks/stripe/${site.id}`}</Code>
+            </div>
+          </li>
+          <li>
+            {t('settings.stripe.step2Pre')} <b>{t('settings.stripe.step2SigningSecret')}</b> {t('settings.stripe.step2Mid')} <code>whsec_</code>{t('settings.stripe.step2End')}
+            <div className="mt-2 flex gap-2">
+              <input
+                className="input font-mono"
+                type="password"
+                placeholder="whsec_…"
+                value={form.stripe_webhook_secret ?? ''}
+                onChange={(e) => setForm({ ...form, stripe_webhook_secret: e.target.value })}
+              />
+              <button className="btn-dark" onClick={() => save({ stripe_webhook_secret: form.stripe_webhook_secret ?? '' }, t('settings.s3.secretSaved'))}>
+                {t('common.save')}
+              </button>
+            </div>
+            {site.stripe_webhook_secret && <p className="mt-1 text-xs text-emerald-600">{t('settings.s3.secretConfigured')}</p>}
+          </li>
+          <li>
+            {t('settings.stripe.step3')}
+            <div className="mt-2">
+              <Code>{`import Stripe from 'stripe';
+import { cookies } from 'next/headers';
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const jar = await cookies();
+
+const ml = {
+  ml_visitor_id: jar.get('ml_vid')?.value ?? '',
+  ml_session_id: jar.get('ml_sid')?.value ?? '',
+  ml_site_id: '${site.id}', // solo si una cuenta de Stripe vende para varios sitios
+};
+
+const session = await stripe.checkout.sessions.create({
+  mode: 'payment', // o 'subscription'
+  line_items: [{ price: 'price_xxx', quantity: 1 }],
+  success_url: 'https://${site.domain}/thanks?session_id={CHECKOUT_SESSION_ID}',
+  metadata: ml,
+  payment_intent_data: { metadata: ml }, // con mode 'subscription': subscription_data: { metadata: ml }
+});`}</Code>
+            </div>
+            <p className="mt-2 text-stone-500">{t('settings.stripe.step3Note')}</p>
+          </li>
+        </ol>
+      </Section>
+
       <Section
         title={t('settings.s3.title')}
         desc={t('settings.s3.desc')}
       >
-        <ol className="list-decimal space-y-4 pl-5 text-sm">
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">{t('settings.s3.show')}</summary>
+        <ol className="mt-3 list-decimal space-y-4 pl-5 text-sm">
           <li>
             {t('settings.s3.step1Pre')} <b>{t('settings.s3.step1DevWebhooks')}</b>{t('settings.s3.step1Mid')} <code>payment.succeeded</code> {t('settings.s3.step1And')}{' '}
             <code>refund.succeeded</code>{t('settings.s3.step1End')}
@@ -256,56 +311,7 @@ const session = await dodo.checkoutSessions.create({
             })()}
           </li>
         </ol>
-      </Section>
-
-      <Section title={t('settings.stripe.title')} desc={t('settings.stripe.desc')}>
-        <ol className="list-decimal space-y-4 pl-5 text-sm">
-          <li>
-            {t('settings.stripe.step1Pre')} <b>{t('settings.stripe.step1DevWebhooks')}</b>{t('settings.stripe.step1Mid')} <code>charge.succeeded</code>, <code>checkout.session.completed</code> {t('settings.stripe.step1And')}{' '}
-            <code>charge.refunded</code>{t('settings.stripe.step1End')}
-            <div className="mt-2">
-              <Code>{`${origin}/api/webhooks/stripe/${site.id}`}</Code>
-            </div>
-          </li>
-          <li>
-            {t('settings.stripe.step2Pre')} <b>{t('settings.stripe.step2SigningSecret')}</b> {t('settings.stripe.step2Mid')} <code>whsec_</code>{t('settings.stripe.step2End')}
-            <div className="mt-2 flex gap-2">
-              <input
-                className="input font-mono"
-                type="password"
-                placeholder="whsec_…"
-                value={form.stripe_webhook_secret ?? ''}
-                onChange={(e) => setForm({ ...form, stripe_webhook_secret: e.target.value })}
-              />
-              <button className="btn-dark" onClick={() => save({ stripe_webhook_secret: form.stripe_webhook_secret ?? '' }, t('settings.s3.secretSaved'))}>
-                {t('common.save')}
-              </button>
-            </div>
-            {site.stripe_webhook_secret && <p className="mt-1 text-xs text-emerald-600">{t('settings.s3.secretConfigured')}</p>}
-          </li>
-          <li>
-            {t('settings.stripe.step3')}
-            <div className="mt-2">
-              <Code>{`import Stripe from 'stripe';
-import { cookies } from 'next/headers';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-const jar = await cookies();
-
-const session = await stripe.checkout.sessions.create({
-  mode: 'payment',
-  line_items: [{ price: 'price_xxx', quantity: 1 }],
-  success_url: 'https://${site.domain}/thanks',
-  metadata: {
-    ml_visitor_id: jar.get('ml_vid')?.value ?? '',
-    ml_session_id: jar.get('ml_sid')?.value ?? '',
-    ml_site_id: '${site.id}', // solo si una cuenta de Stripe vende para varios sitios
-  },
-});`}</Code>
-            </div>
-            <p className="mt-2 text-stone-500">{t('settings.stripe.step3Note')}</p>
-          </li>
-        </ol>
+        </details>
       </Section>
 
       <Section title={t('settings.api.title')} desc={t('settings.api.desc')}>
