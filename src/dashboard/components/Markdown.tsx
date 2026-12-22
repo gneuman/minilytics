@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 /**
- * A small, safe Markdown viewer for article drafts: headings, paragraphs, lists, quotes, bold, italics,
+ * A small, safe Markdown viewer for article drafts: headings, paragraphs, lists, quotes, tables, bold, italics,
  * links, inline code and images (shown as a labelled box, since the files live on the site). It builds
  * React elements, never HTML strings, so whatever the agent writes is shown as text, never run.
  * The YAML frontmatter is split off and returned apart, to show as the article's SEO card.
@@ -90,6 +90,21 @@ function enLinea(texto: string, k = 0, base = '', local?: Local): ReactNode[] {
   return out;
 }
 
+/** The cells of a table row: `| a | b |` → ['a', 'b']. A `\\|` is a bar inside the cell. */
+export const celdas = (fila: string) =>
+  fila
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((c) => c.trim().replace(/\\\|/g, '|'));
+
+/** A table starts where a row is followed by its `| --- | --- |` line with the same number of cells. */
+export const esTabla = (lineas: string[], i: number) =>
+  !!lineas[i]?.includes('|') &&
+  /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lineas[i + 1] ?? '') &&
+  lineas[i + 1].includes('|') &&
+  celdas(lineas[i]).length === celdas(lineas[i + 1]).length;
+
 /** `base` (e.g. https://www.gabrielneuman.com) turns the post's own links (/diagnostico/) into links to the site. */
 export function Markdown({ texto, base = '', local }: { texto: string; base?: string; local?: Local }) {
   const lineas = texto.replace(/\r\n/g, '\n').split('\n');
@@ -135,6 +150,39 @@ export function Markdown({ texto, base = '', local }: { texto: string; base?: st
       );
       continue;
     }
+    if (esTabla(lineas, i)) {
+      const cabeza = celdas(l);
+      const filas: string[][] = [];
+      i += 2;
+      while (i < lineas.length && lineas[i].trim() && lineas[i].includes('|')) filas.push(celdas(lineas[i++]));
+      // On a phone each row becomes a card with its column names: nothing is cut off or hidden to the right.
+      bloques.push(
+        <table key={i} className="block w-full text-left text-sm sm:table">
+          <thead className="hidden sm:table-header-group">
+            <tr className="border-b-2 border-stone-300">
+              {cabeza.map((c, j) => (
+                <th key={j} className="py-2 pr-4 align-bottom font-semibold">
+                  {enLinea(c, i * 1000 + j, base, local)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="block sm:table-row-group">
+            {filas.map((f, r) => (
+              <tr key={r} className="block border-b border-stone-200 py-3 sm:table-row sm:py-0">
+                {cabeza.map((c, j) => (
+                  <td key={j} className={`block py-0.5 align-top sm:table-cell sm:py-2.5 sm:pr-4 ${j === 0 ? 'font-semibold' : ''}`}>
+                    {j > 0 && <span className="block text-xs text-stone-500 sm:hidden">{c}</span>}
+                    {enLinea(f[j] ?? '', i * 1000 + r * 100 + j, base, local)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>,
+      );
+      continue;
+    }
     if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
       const ordenada = /^\s*\d+\./.test(l);
       const items: string[] = [];
@@ -150,7 +198,7 @@ export function Markdown({ texto, base = '', local }: { texto: string; base?: st
       continue;
     }
     const p: string[] = [];
-    while (i < lineas.length && lineas[i].trim() && !/^(#{1,4}\s|>|```|\s*([-*]|\d+\.)\s+)/.test(lineas[i])) p.push(lineas[i++]);
+    while (i < lineas.length && lineas[i].trim() && !esTabla(lineas, i) && !/^(#{1,4}\s|>|```|\s*([-*]|\d+\.)\s+)/.test(lineas[i])) p.push(lineas[i++]);
     if (!p.length) p.push(lineas[i++]);
     bloques.push(
       <p key={i} className="leading-relaxed">
