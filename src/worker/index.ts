@@ -22,7 +22,7 @@ import { parseServiceAccount } from './lib/google';
 import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './seo';
 import { portfolio } from './portfolio';
 import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
-import { revisarIndexacionDelDia, seoCambios, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
+import { revisarIndexacionDelDia, seoCambios, seoComprador, seoGuardarComprador, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
 import { seoBlitz, seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
@@ -34,6 +34,7 @@ import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, ma
 import { requireRevisor } from './revision';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
+import { iaCitadas, iaRevisarCitadas, iaSeguirCitada } from './citadas';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaSemanal, iaTrafico, revisarSemana } from './visibilidad';
 import { catalogo, correr } from './flujos';
 import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
@@ -110,6 +111,9 @@ app.get('/api/v1/ia', iaEstado);
 app.get('/api/v1/ia/respuesta', iaRespuesta);
 app.put('/api/v1/ia/preguntas', iaGuardarPreguntas);
 app.post('/api/v1/ia/revisar', iaRevisar);
+app.get('/api/v1/ia/citadas', iaCitadas);
+app.put('/api/v1/ia/citadas', iaSeguirCitada);
+app.post('/api/v1/ia/citadas/revisar', iaRevisarCitadas);
 // SEO: the single source for agents (Simón, Grok, n8n, the prospect file). See docs/API.md.
 app.use('/api/v1/seo/*', keyOAgente);
 app.get('/api/v1/seo/resumen', seoResumen);
@@ -255,6 +259,8 @@ app.post('/api/v1/flujos/:fid/correr', async (c) => {
 app.get('/api/v1/seo/oportunidades', seoOportunidades);
 app.post('/api/v1/seo/oportunidades/descartar', seoDescartar);
 app.get('/api/v1/seo/oportunidades/descartes', seoDescartes);
+app.get('/api/v1/seo/comprador', seoComprador);
+app.put('/api/v1/seo/comprador', seoGuardarComprador);
 app.get('/api/v1/seo/cambios', seoCambios);
 app.post('/api/v1/seo/cambios', seoNuevoCambio);
 app.get('/api/v1/seo/comparar', seoComparar);
@@ -809,6 +815,9 @@ app.post('/api/sites/:id/ia/google', requireAdmin, bodyLimit({ maxSize: 5_000_00
 app.put('/api/sites/:id/ia/preguntas', requireAdmin, iaGuardarPreguntas);
 app.post('/api/sites/:id/ia/revisar', requireAdmin, iaRevisar);
 app.put('/api/sites/:id/ia/semanal', requireAdmin, iaSemanal);
+app.get('/api/sites/:id/ia/citadas', iaCitadas);
+app.put('/api/sites/:id/ia/citadas', requireAdmin, iaSeguirCitada);
+app.post('/api/sites/:id/ia/citadas/revisar', requireAdmin, iaRevisarCitadas);
 
 // ---------- manual attribution of payments with no visitor
 

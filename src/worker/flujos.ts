@@ -28,9 +28,10 @@ import {
   type FlujoId,
   type Oportunidades,
 } from './lib/flujos';
-import { ventanas } from './lib/medir-cambios';
+import { enVentana } from './lib/google-updates';
+import { juzgar, ventanas, type Resultado } from './lib/medir-cambios';
 import { guardarReporte, leerReporte, validarReporte } from './reportes';
-import { filas, oportunidadesDe, propiedadDe } from './seo-control';
+import { actualizaciones, filas, oportunidadesDe, propiedadDe } from './seo-control';
 import { isoDay, syncGsc } from './seo';
 import { overview } from './stats';
 import { tzOffset } from './lib/time';
@@ -66,8 +67,8 @@ async function ultimoDeTipo(env: Env, siteId: string, tipo: string, desde?: stri
 async function cambiosDelSitio(env: Env, siteId: string) {
   const r = await env.DB.prepare('SELECT url, dia, que, medicion, resultado FROM seo_cambios WHERE site_id = ?')
     .bind(siteId)
-    .all<{ url: string; dia: string; que: string; medicion: string | null; resultado: 'subio' | 'igual' | 'bajo' | null }>();
-  return r.results;
+    .all<{ url: string; dia: string; que: string; medicion: string | null; resultado: Resultado | null }>();
+  return r.results.map((x) => ({ ...x, ...juzgar(x.medicion, x.resultado) }));
 }
 
 // ---------- catálogo
@@ -120,7 +121,7 @@ export async function catalogo(env: Env, site: Site) {
         cuenta: f.lista ? cuentas[f.lista] : null,
         clicsPosibles: items ? items.reduce((s, a) => s + a.clicsExtra, 0) : null,
         // The first 5 of the list, so the card shows what the agent would work on.
-        muestra: items ? items.slice(0, 5).map((a) => ({ busqueda: a.busqueda, pagina: a.pagina, clicsExtra: a.clicsExtra, que: a.que })) : null,
+        muestra: items ? items.slice(0, 5).map((a) => ({ busqueda: a.busqueda, pagina: a.pagina, clicsExtra: a.clicsExtra, nivel: a.nivel, que: a.que })) : null,
         ultimo: ultimo[f.id] ?? null,
         bloqueo: bloqueos[f.id] ?? null,
         // Already run for this week or month: the button opens it instead of running again.
@@ -166,10 +167,17 @@ async function correrSemanal(env: Env, site: Site, hoy: string) {
   const hace7 = sumar(hoy, -7);
   const medidos: CambioMedido[] = cambios
     .filter((x) => x.resultado && ventanas(x.dia).listoEl > hace7 && ventanas(x.dia).listoEl <= hoy)
-    .map((x) => ({ url: x.url, que: x.que, dia: x.dia, resultado: x.resultado!, cambio: x.medicion ? ((JSON.parse(x.medicion) as { cambio?: number | null }).cambio ?? null) : null }));
+    .map((x) => ({ url: x.url, que: x.que, dia: x.dia, resultado: x.resultado!, cambio: x.medicion?.cambio ?? null }));
+  if (medidos.length) {
+    const google = await actualizaciones(env);
+    for (const m of medidos) {
+      const v = ventanas(m.dia);
+      m.actualizaciones = enVentana(google, v.antes.desde, v.despues.hasta).map((a) => a.nombre);
+    }
+  }
   const { o } = pr.p && gsc ? await oportunidades(env, site) : { o: null };
   const enMedicion = new Set(cambios.filter((x) => !x.resultado).map((x) => x.url));
-  const jugada = o?.acciones.find((a) => !a.pagina || !enMedicion.has(a.pagina)) ?? null;
+  const jugada = o?.acciones.find((a) => a.nivel !== 0 && (!a.pagina || !enMedicion.has(a.pagina))) ?? null;
 
   return reporteSemanal({
     hoy,

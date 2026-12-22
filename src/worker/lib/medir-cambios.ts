@@ -24,26 +24,42 @@ export interface Medida {
   posicion: number | null;
 }
 
-export type Resultado = 'subio' | 'igual' | 'bajo';
+/** `poco_trafico`: no clear change, and too few clicks to say the change did nothing. */
+export type Resultado = 'subio' | 'igual' | 'bajo' | 'poco_trafico';
 
-/** Clicks decide when there are enough (20+ between both windows); otherwise impressions. ±15% is «igual». */
-export function resultado(antes: Medida, despues: Medida): { resultado: Resultado; por: 'clics' | 'impresiones'; cambio: number | null } {
-  const porClics = antes.clics + despues.clics >= 20;
-  const a = porClics ? antes.clics : antes.impresiones;
-  const d = porClics ? despues.clics : despues.impresiones;
-  const cambio = a ? (d - a) / a : d > 0 ? 1 : 0;
+/** Under this many clicks between both windows, "igual" can't be told from chance. */
+export const MIN_CLICS_JUICIO = 10;
+
+/**
+ * Clicks decide (Gabriel, 2026-12-21): 2 clicks or more and at least 20%. Impressions don't count: they also grow
+ * when a page falls and Google shows it in searches nobody opens. Same rule as scripts/seo-medir.mjs of gnb-website.
+ */
+export function resultado(antes: Medida, despues: Medida): { resultado: Resultado; por: 'clics'; cambio: number | null } {
+  const dif = despues.clics - antes.clics;
+  const seMovio = Math.abs(dif) >= Math.max(2, antes.clics * 0.2);
   return {
-    resultado: cambio > 0.15 ? 'subio' : cambio < -0.15 ? 'bajo' : 'igual',
-    por: porClics ? 'clics' : 'impresiones',
-    cambio: a ? Math.round(cambio * 1000) / 10 : null,
+    resultado: seMovio ? (dif > 0 ? 'subio' : 'bajo') : antes.clics + despues.clics < MIN_CLICS_JUICIO ? 'poco_trafico' : 'igual',
+    por: 'clics',
+    cambio: antes.clics ? Math.round((dif / antes.clics) * 1000) / 10 : null,
   };
 }
 
-/** URLs whose last two measured changes did not go up. */
+type Medicion = { antes: Medida; despues: Medida } & ReturnType<typeof resultado>;
+
+/** A stored measurement judged with today's rule: the numbers are kept, so old and new changes use the same one. */
+export function juzgar(medicion: string | null, guardado: Resultado | null): { medicion: Medicion | null; resultado: Resultado | null } {
+  if (!medicion) return { medicion: null, resultado: guardado };
+  const m = JSON.parse(medicion) as Partial<Medicion>;
+  if (!m.antes || !m.despues) return { medicion: m as Medicion, resultado: guardado };
+  const r = resultado(m.antes, m.despues);
+  return { medicion: { antes: m.antes, despues: m.despues, ...r }, resultado: r.resultado };
+}
+
+/** URLs whose last two judged changes did not go up. One without enough traffic says nothing, so it is skipped. */
 export function atoradas(cambios: { url: string; dia: string; resultado: Resultado | null }[]): string[] {
   const por = new Map<string, Resultado[]>();
   for (const c of [...cambios].sort((a, b) => (a.dia < b.dia ? 1 : -1))) {
-    if (!c.resultado) continue;
+    if (!c.resultado || c.resultado === 'poco_trafico') continue;
     por.set(c.url, [...(por.get(c.url) ?? []), c.resultado]);
   }
   return [...por].filter(([, r]) => r.length >= 2 && r[0] !== 'subio' && r[1] !== 'subio').map(([u]) => u);

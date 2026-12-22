@@ -3,6 +3,7 @@
  *
  * - GET  /api/v1/seo/oportunidades       Search Console opportunities (lib/oportunidades.ts), free.
  * - POST /api/v1/seo/oportunidades/descartar  {tipo, clave, nota}: never suggested again.
+ * - GET|PUT /api/v1/seo/comprador      Who buys here (lib/comprador.ts): orders the opportunities.
  * - GET|POST /api/v1/seo/cambios         Changes per page, measured 28 days before vs after.
  * - GET  /api/v1/seo/comparar            Before vs after a date, with Google's updates in between.
  * - GET  /api/v1/seo/indexacion          What Google says of each URL, labelled; POST …/revisar inspects now.
@@ -10,10 +11,11 @@
 import type { Context } from 'hono';
 import type { AppEnv, Env, Site } from './env';
 import { googleFetch, parseServiceAccount } from './lib/google';
+import { limpiarComprador, type Comprador } from './lib/comprador';
 import { analizar, marcasDe, type Fila } from './lib/oportunidades';
 import { comparar, enVentana, juntar, type Incidente } from './lib/google-updates';
 import { etiquetar, ultimas, type Etiqueta, type Inspeccion } from './lib/indexacion';
-import { atoradas, resultado, sumarDias, ventanas, type Medida } from './lib/medir-cambios';
+import { atoradas, juzgar, resultado, sumarDias, ventanas, type Medida, type Resultado } from './lib/medir-cambios';
 import { cacheGet, cacheSet, gscQuery, isoDay, resolveProperty } from './seo';
 import { resolver } from './lib/redirects';
 import { redirectsDe } from './redirects';
@@ -59,6 +61,33 @@ export async function propiedadDe(env: Env, site: Site): Promise<{ p?: string; e
 }
 const propiedad = (c: Context<AppEnv>) => propiedadDe(c.env, c.get('site'));
 
+// ---------- quién compra
+
+/** Who buys on the site, or null when nobody has set it (or the table isn't there yet). */
+export async function compradorDe(env: Env, siteId: string): Promise<Comprador | null> {
+  const r = await env.DB.prepare('SELECT datos FROM seo_comprador WHERE site_id = ?').bind(siteId).first<{ datos: string }>().catch(() => null);
+  return r ? limpiarComprador(JSON.parse(r.datos)) : null;
+}
+
+export async function seoComprador(c: Context<AppEnv>) {
+  return c.json({ comprador: await compradorDe(c.env, c.get('site').id) });
+}
+
+/** Replaces the whole list. Empty lists turn it off (order by clicks again). */
+export async function seoGuardarComprador(c: Context<AppEnv>) {
+  const b = await c.req.json<unknown>().catch(() => null);
+  if (!b || typeof b !== 'object' || !['venta', 'temas', 'fuera'].some((k) => Array.isArray((b as Record<string, unknown>)[k])))
+    return c.json({ error: 'Manda venta (rutas de las páginas que venden), temas y fuera (palabras): al menos una lista' }, 400);
+  const comprador = limpiarComprador(b);
+  const id = c.get('site').id;
+  if (!comprador) await c.env.DB.prepare('DELETE FROM seo_comprador WHERE site_id = ?').bind(id).run();
+  else
+    await c.env.DB.prepare('INSERT OR REPLACE INTO seo_comprador (site_id, datos, actualizado, quien) VALUES (?, ?, ?, ?)')
+      .bind(id, JSON.stringify(comprador), Date.now(), quien(c))
+      .run();
+  return c.json({ ok: true, comprador });
+}
+
 // ---------- oportunidades
 
 /**
@@ -72,13 +101,14 @@ export async function oportunidadesDe(env: Env, site: Site, property: string, o:
   const desde = isoDay(fin - (dias - 1) * DAY);
   const aHasta = isoDay(fin - dias * DAY);
   const aDesde = isoDay(fin - (2 * dias - 1) * DAY);
-  const [actual, anterior, pagA, pagB, desc, redirects] = await Promise.all([
+  const [actual, anterior, pagA, pagB, desc, redirects, comprador] = await Promise.all([
     filas(env, site, property, desde, hasta, ['query', 'page']),
     filas(env, site, property, aDesde, aHasta, ['query', 'page']),
     filas(env, site, property, desde, hasta, ['page']),
     filas(env, site, property, aDesde, aHasta, ['page']),
     env.DB.prepare('SELECT clave FROM seo_descartes WHERE site_id = ?').bind(site.id).all<{ clave: string }>(),
     redirectsDe(env.DB, site.id),
+    compradorDe(env, site.id),
   ]);
   // A 301'd URL counts inside the page it lands on: the old and new URL are not cannibalizing each
   // other, and the old one "fading" is the redirect working.
@@ -89,8 +119,9 @@ export async function oportunidadesDe(env: Env, site: Site, property: string, o:
     minImpresiones: o.min,
     limite: Math.min(100, o.limite || 20),
     descartes: new Set(desc.results.map((d) => d.clave)),
+    comprador,
   }, { actual: destino(pagA), anterior: destino(pagB) });
-  return { periodo: { desde, hasta, anterior: { desde: aDesde, hasta: aHasta } }, dias, ...r };
+  return { periodo: { desde, hasta, anterior: { desde: aDesde, hasta: aHasta } }, dias, orden: comprador ? ('comprador' as const) : ('clics' as const), ...r };
 }
 
 export async function seoOportunidades(c: Context<AppEnv>) {
@@ -107,7 +138,7 @@ export async function seoOportunidades(c: Context<AppEnv>) {
     return c.json({
       sitio: { id: site.id, dominio: site.domain },
       ...r,
-      nota: 'clicsExtra es un estimado con la curva de CTR del propio sitio (o una genérica donde tiene pocos datos), no una promesa.',
+      nota: 'clicsExtra es un estimado con la curva de CTR del propio sitio (o una genérica donde tiene pocos datos), no una promesa. nivel: 3 página que vende, 2 tema del cliente ideal, 1 neutral, 0 no compra aquí; se configura en PUT /api/v1/seo/comprador.',
     });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 502);
@@ -177,7 +208,7 @@ interface CambioRow {
   tipo: string | null;
   quien: string | null;
   medicion: string | null;
-  resultado: 'subio' | 'igual' | 'bajo' | null;
+  resultado: Resultado | null;
 }
 
 /** Measures the changes that are ready and not measured yet (at most 10 per call), then lists them all. */
@@ -211,16 +242,23 @@ export async function seoCambios(c: Context<AppEnv>) {
       }
     }
   }
-  const atorada = new Set(atoradas(lista.results));
+  const juzgados = lista.results.map((x) => ({ ...x, ...juzgar(x.medicion, x.resultado) }));
+  const atorada = new Set(atoradas(juzgados));
+  const google = juzgados.some((x) => x.resultado) ? await actualizaciones(c.env) : [];
   return c.json({
-    cambios: lista.results.map((x) => ({
-      ...x,
-      medicion: x.medicion ? JSON.parse(x.medicion) : null,
-      seMideEl: x.resultado ? null : ventanas(x.dia).listoEl,
-      atorada: atorada.has(x.url),
-    })),
+    cambios: juzgados.map((x) => {
+      const v = ventanas(x.dia);
+      return {
+        ...x,
+        seMideEl: x.resultado ? null : v.listoEl,
+        atorada: atorada.has(x.url),
+        // Google's updates between the first and last measured day: the result may be theirs, not the change's.
+        actualizaciones: x.resultado ? enVentana(google, v.antes.desde, v.despues.hasta).map(({ nombre, tipo, inicio, fin }) => ({ nombre, tipo, inicio, fin })) : [],
+      };
+    }),
     atoradas: [...atorada],
     error,
+    nota: 'poco_trafico = menos de 10 clics entre las dos ventanas: no se puede decir si funcionó. Con actualizaciones de Google en las fechas, el resultado puede ser de Google y no del cambio.',
   });
 }
 

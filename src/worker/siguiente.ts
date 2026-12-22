@@ -71,7 +71,7 @@ export async function seoSiguiente(c: Context<AppEnv>) {
     hoy,
     contexto: contexto ? { texto: contexto.texto, actualizado: contexto.actualizado } : null,
     indexacion: ultimas(idx.results),
-    oportunidades: oportunidades.map((o) => ({ tipo: o.tipo, clave: o.clave, pagina: o.pagina ?? null, busqueda: o.busqueda ?? null, que: o.que, clicsExtra: o.clicsExtra })),
+    oportunidades: oportunidades.map((o) => ({ tipo: o.tipo, clave: o.clave, pagina: o.pagina ?? null, busqueda: o.busqueda ?? null, que: o.que, clicsExtra: o.clicsExtra, nivel: o.nivel, datos: o.datos })),
     cambios: cambios.results,
     articulos: articulos.map((a) => ({ n: a.n, titulo: a.titulo, estado: a.estado, plan: a.plan })),
     hayPlan: reportes.some((x) => x.tipo === 'plan'),

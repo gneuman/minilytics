@@ -8,11 +8,13 @@
  *  2. desbloquear  Páginas que Google no puede leer o indexar (etiqueta «arreglar»).
  *  3. ia           El sitio está abajo del nivel 4 de 5 para la IA: los arreglos que faltan, en orden (los mide
  *                  el revisor de gabrielneuman.com/artefactos/lee-tu-sitio-la-ia/, gratis).
- *  4. mejorar      Oportunidades de Search Console en páginas que ya posicionan.
+ *  4. mejorar      Oportunidades de Search Console en páginas que ya posicionan, primero las del comprador.
  *  5. crear        Artículos del plan por aprobar o por escribir; si no hay plan, hacerlo.
  *
  * Una página cambiada hace menos de 28 días va al final, con el día del cambio: todavía se está midiendo.
  */
+
+import { porValor, type Nivel } from './comprador';
 
 export type Paso = 'contexto' | 'desbloquear' | 'ia' | 'mejorar' | 'crear';
 export type Quien = 'timon' | 'persona';
@@ -33,7 +35,7 @@ export interface Entrada {
   hoy: number;
   contexto: { texto: string; actualizado: number } | null;
   indexacion: { url: string; etiqueta: string; razon: string }[];
-  oportunidades: { tipo: string; clave: string; pagina: string | null; busqueda: string | null; que: string; clicsExtra: number }[];
+  oportunidades: { tipo: string; clave: string; pagina: string | null; busqueda: string | null; que: string; clicsExtra: number; nivel?: Nivel; datos?: Record<string, unknown> }[];
   /** Cambios registrados (seo_cambios): url y día ISO. */
   cambios: { url: string; dia: string }[];
   /** Artículos de los planes en borrador, con cambios o aprobados. */
@@ -180,9 +182,11 @@ export function siguiente(e: Entrada): Siguiente {
   }
 
   // 4. Mejorar lo que ya posiciona
-  if (e.oportunidades.length) {
-    const trabajos = [...e.oportunidades]
-      .sort((a, b) => b.clicsExtra - a.clicsExtra)
+  // What never buys here (level 0) is not work: better to write for the customer.
+  const utiles = e.oportunidades.filter((o) => o.nivel !== 0);
+  if (utiles.length) {
+    const trabajos = utiles
+      .sort(porValor)
       .map<Trabajo>((o) => ({
         id: `${o.tipo}:${o.clave}`,
         tipo: o.tipo,

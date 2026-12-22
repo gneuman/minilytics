@@ -2,7 +2,7 @@
  * Google's ranking updates (core, spam), to answer «¿fue la actualización de Google?» with dates
  * and the site's own numbers. The live feed (status.search.google.com/incidents.json) only keeps
  * the latest incidents, so a saved history fills the rest. History copied from iannuttall/seo
- * (Apache-2.0), which reads Google's Search Status Dashboard; checked 2026-10-21.
+ * (Apache-2.0), which reads Google's Search Status Dashboard; checked 2026-12-19.
  */
 
 export interface Actualizacion {
@@ -15,6 +15,9 @@ export interface Actualizacion {
 }
 
 const H: [string, string, string, string][] = [
+  ['heo3hA3QQ3rnMjqxFW5z', '2026-12-08', '2026-12-09', 'December 2026 spam update'],
+  ['AXrqxXXdtSjj3672ux7X', '2026-12-02', '2026-12-18', 'December 2026 core update'],
+  ['WLxcJyC6jMWMfryxsKMc', '2026-11-10', '2026-11-24', 'November 2026 core update'],
   ['XhUDXP7A67iHCD2kmbVu', '2026-09-24', '2026-10-08', 'September 2026 spam update'],
   ['LEubPCm2octf2uMqCFKE', '2026-08-18', '2026-08-21', 'August 2026 spam update'],
   ['YUX1peHev5a4fkxLDiUQ', '2026-06-24', '2026-06-26', 'June 2026 spam update'],

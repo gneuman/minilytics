@@ -9,6 +9,8 @@ interface Muestra {
   busqueda: string | null;
   pagina: string | null;
   clicsExtra: number;
+  /** 3 = page that sells, 2 = ideal customer's topic, 1 = neutral, 0 = never buys here. */
+  nivel?: number;
   que: string;
 }
 interface FlujoVista {
@@ -266,7 +268,12 @@ export function Flujos({ siteId }: { siteId: string }) {
                             <div className="text-xs font-medium uppercase tracking-wide text-stone-500">Sobre qué trabajaría</div>
                             {f.muestra.map((m, i) => (
                               <div key={i} className="flex items-baseline justify-between gap-3 text-sm">
-                                <span className="min-w-0 truncate">{m.busqueda ?? m.pagina}</span>
+                                <span className="flex min-w-0 items-baseline gap-2">
+                                  <span className="truncate">{m.busqueda ?? m.pagina}</span>
+                                  {(m.nivel ?? 1) >= 2 && (
+                                    <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">{m.nivel === 3 ? 'Página que vende' : 'Cliente ideal'}</span>
+                                  )}
+                                </span>
                                 <span className="shrink-0 tabular-nums text-stone-500">+{n(m.clicsExtra)} clics</span>
                               </div>
                             ))}

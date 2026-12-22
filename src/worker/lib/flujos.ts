@@ -6,6 +6,8 @@
  * Aquí solo vive la lógica pura: el catálogo, la cuenta de «qué hay para hacer» y cómo se arma cada
  * reporte a partir de los números. Juntar los datos (Search Console, D1) es de ../flujos.ts.
  */
+import { porValor } from './comprador';
+import type { Resultado } from './medir-cambios';
 import type { Accion, Fila } from './oportunidades';
 import type { ReporteEntrada } from '../reportes';
 
@@ -41,7 +43,7 @@ export const FLUJOS: Flujo[] = [
       'Suma las visitas y los ingresos de Minilytics de esas mismas semanas',
       'Lista las páginas que más ganaron y las que más perdieron',
       'Revisa los cambios que ya cumplieron 28 días: subió, igual o bajó',
-      'Escoge la jugada que más clics puede dar y la guarda en Reportes (uno por semana)',
+      'Escoge la primera jugada (cliente ideal primero, luego clics) y la guarda en Reportes (uno por semana)',
     ],
   },
   {
@@ -112,7 +114,7 @@ export const FLUJOS: Flujo[] = [
     costo: 'Gratis',
     corre: 'agente',
     lista: 'casi_primera',
-    pasos: ['Escoge las 3 búsquedas con más clics posibles', 'Escribe para cada página qué agregar: título, H1, una sección que conteste y ligas internas', 'Registra cada cambio para medirlo a 28 días'],
+    pasos: ['Escoge las 3 primeras de la lista: cliente ideal primero, luego clics posibles', 'Escribe para cada página qué agregar: título, H1, una sección que conteste y ligas internas', 'Registra cada cambio para medirlo a 28 días'],
   },
   {
     id: 'ctr_bajo',
@@ -256,8 +258,10 @@ export interface CambioMedido {
   url: string;
   que: string;
   dia: string;
-  resultado: 'subio' | 'igual' | 'bajo';
+  resultado: Resultado;
   cambio: number | null;
+  /** Google updates that overlap the measured days. */
+  actualizaciones?: string[];
 }
 
 export interface DatosSemana {
@@ -276,7 +280,7 @@ export interface DatosSemana {
   error?: string | null;
 }
 
-const RESULTADO = { subio: 'Subió', igual: 'Igual', bajo: 'Bajó' } as const;
+const RESULTADO = { subio: 'Subió', igual: 'Igual', bajo: 'Bajó', poco_trafico: 'Muy poco tráfico para juzgar' } as const;
 
 export function reporteSemanal(d: DatosSemana): ReporteEntrada {
   const { semana } = d;
@@ -332,8 +336,8 @@ export function reporteSemanal(d: DatosSemana): ReporteEntrada {
       texto: 'Cada cambio se mide 28 días antes contra 28 días después.',
       items: d.medidos.map((x) => ({
         titulo: `${RESULTADO[x.resultado]}: ${x.url}`,
-        // No "estado": the result already leads the title (Subió / Igual / Bajó).
-        texto: `${x.que} (salió el ${corto(x.dia)}${x.cambio !== null ? `, ${x.cambio > 0 ? '+' : ''}${x.cambio}%` : ''})`,
+        // No "estado": the result already leads the title (Subió / Igual / Bajó / Muy poco tráfico).
+        texto: `${x.que} (salió el ${corto(x.dia)}${x.cambio !== null && x.resultado !== 'poco_trafico' ? `, ${x.cambio > 0 ? '+' : ''}${x.cambio}%` : ''})${x.actualizaciones?.length ? `. Ojo: en esas fechas hubo ${x.actualizaciones.join(' y ')} de Google; el resultado puede ser de Google y no del cambio.` : ''}`,
       })),
       pie: d.pendientes ? `${d.pendientes === 1 ? 'Otro cambio todavía no cumple' : `Otros ${d.pendientes} cambios todavía no cumplen`} 28 días.` : undefined,
     });
@@ -382,10 +386,12 @@ const NOMBRE_TIPO: Record<Accion['tipo'], string> = {
 /**
  * The month's moves: a mix so one type doesn't eat the plan (up to 3 close-to-top, 2 low-CTR,
  * 2 decaying, 1 cannibalization), skipping pages that already have a change being measured, then
- * filled up to `cuantas` with the best leftovers. Ordered by clicks they can bring.
+ * filled up to `cuantas` with the best leftovers. Ordered by clicks they can bring. When the site says who
+ * buys, buyer moves go first whatever their type, and what never buys (level 0) stays out.
  */
 export function escogerJugadas(o: Oportunidades, enMedicion: Set<string> = new Set(), cuantas = 8): Accion[] {
-  const libre = (a: Accion) => !a.pagina || !enMedicion.has(a.pagina);
+  const libre = (a: Accion) => a.nivel !== 0 && (!a.pagina || !enMedicion.has(a.pagina));
+  const todas = [...o.casiPrimera, ...o.ctrBajo, ...o.seApagan, ...o.canibalizacion];
   const cupo: [Accion[], number][] = [
     [o.casiPrimera, 3],
     [o.ctrBajo, 2],
@@ -395,14 +401,15 @@ export function escogerJugadas(o: Oportunidades, enMedicion: Set<string> = new S
   const elegidas: Accion[] = [];
   const usadas = new Set<string>();
   const llave = (a: Accion) => `${a.tipo}:${a.clave}`;
+  for (const a of todas.filter((x) => libre(x) && (x.nivel ?? 1) >= 2).sort(porValor).slice(0, cuantas)) (elegidas.push(a), usadas.add(llave(a)));
   for (const [lista, n] of cupo) for (const a of lista.filter(libre).slice(0, n)) if (!usadas.has(llave(a))) (elegidas.push(a), usadas.add(llave(a)));
-  const resto = [...o.casiPrimera, ...o.ctrBajo, ...o.seApagan, ...o.canibalizacion].filter((a) => libre(a) && !usadas.has(llave(a))).sort((a, b) => b.clicsExtra - a.clicsExtra);
+  const resto = todas.filter((a) => libre(a) && !usadas.has(llave(a))).sort(porValor);
   for (const a of resto) {
     if (elegidas.length >= cuantas) break;
     elegidas.push(a);
     usadas.add(llave(a));
   }
-  return elegidas.sort((a, b) => b.clicsExtra - a.clicsExtra).slice(0, cuantas);
+  return elegidas.sort(porValor).slice(0, cuantas);
 }
 
 export function planDelMes(d: { hoy: string; mes: string; oportunidades: Oportunidades; enMedicion?: Set<string>; dias?: number }): ReporteEntrada {
@@ -425,7 +432,7 @@ export function planDelMes(d: { hoy: string; mes: string; oportunidades: Oportun
     bloques.push({
       tipo: 'pasos',
       titulo: `Las ${jugadas.length} jugadas de ${nombreMes(d.mes)}`,
-      texto: 'De la que más clics puede dar a la que menos. Cada una se registra como cambio al hacerla y se mide sola a los 28 días.',
+      texto: `${jugadas.some((a) => (a.nivel ?? 1) >= 2) ? 'Primero lo que busca tu cliente ideal, luego lo que más clics puede dar.' : 'De la que más clics puede dar a la que menos.'} Cada una se registra como cambio al hacerla y se mide sola a los 28 días.`,
       items: jugadas.map((a) => ({ titulo: `${NOMBRE_TIPO[a.tipo]}: ${a.busqueda ?? a.pagina ?? a.clave}`, texto: `${a.que} Hasta ${fmt(a.clicsExtra)} clics más.`, estado: 'espera' })),
     });
     bloques.push({

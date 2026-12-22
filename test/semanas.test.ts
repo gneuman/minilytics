@@ -83,7 +83,7 @@ describe('semanasDe contra la base', () => {
     const r = await semanasDe(env, site, { semanas: 2 });
     const ultima = r.semanas[r.semanas.length - 1];
     expect(ultima).toMatchObject({ inicio: '2026-12-07', fin: '2026-12-13', clics: 12, ia: { total: 1, porFuente: { ChatGPT: 1 } } });
-    expect(ultima.anotaciones.map((a) => a.texto)).toEqual(['título nuevo']);
+    expect(ultima.anotaciones.map((a) => a.texto)).toEqual(['December 2026 core update', 'December 2026 spam update', 'título nuevo']);
     expect(ultima.clicsMarca).toBeNull();
     expect(r.marcas).toEqual(['pulsopyme']);
   });

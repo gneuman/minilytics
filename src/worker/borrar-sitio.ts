@@ -8,6 +8,6 @@ export const TABLAS_DEL_SITIO = [
   'ia_preguntas', 'ia_respuestas', 'gsc_ia_diario', 'gsc_ia_paginas',
   'guardian404', 'guardian404_umbral',
   'seo_reportes', 'seo_articulos', 'seo_comentarios', 'seo_imagenes', 'seo_cambios', 'seo_descartes', 'seo_indexacion',
-  'seo_contexto', 'seo_redirects',
+  'seo_contexto', 'seo_redirects', 'seo_comprador', 'ia_citadas',
   'sitio_agentes', 'sitio_ficha', 'trabajos',
 ] as const;
