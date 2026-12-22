@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analizar, curvaCtr, esMarca, marcasDe, porBusqueda, tramoDe, type Fila } from '../src/worker/lib/oportunidades';
 import { comparar, enVentana, juntar } from '../src/worker/lib/google-updates';
 import { etiquetar, ultimas } from '../src/worker/lib/indexacion';
-import { atoradas, resultado, ventanas } from '../src/worker/lib/medir-cambios';
+import { atoradas, juzgar, resultado, ventanas } from '../src/worker/lib/medir-cambios';
 
 const f = (query: string, page: string, clicks: number, impressions: number, position: number): Fila => ({ query, page, clicks, impressions, position });
 
@@ -65,10 +65,10 @@ describe('oportunidades', () => {
 describe('google updates', () => {
   it('merges live incidents over the saved history, newest first, ranking only', () => {
     const l = juntar([
-      { id: 'nuevo', begin: '2026-11-10T10:00:00+00:00', end: null, external_desc: 'November 2026 core update', service_name: 'Ranking' },
+      { id: 'nuevo', begin: '2027-03-10T10:00:00+00:00', end: null, external_desc: 'March 2027 core update', service_name: 'Ranking' },
       { id: 'x', begin: '2026-11-01T00:00:00+00:00', external_desc: 'Crawling issue', service_name: 'Crawling' },
     ]);
-    expect(l[0]).toMatchObject({ id: 'nuevo', tipo: 'core', fin: null, inicio: '2026-11-10' });
+    expect(l[0]).toMatchObject({ id: 'nuevo', tipo: 'core', fin: null, inicio: '2027-03-10' });
     expect(l.some((a) => a.id === 'x')).toBe(false);
     expect(enVentana(l, '2026-05-25', '2026-05-30').map((a) => a.nombre)).toEqual(['May 2026 core update']);
   });
@@ -123,10 +123,24 @@ describe('medir cambios', () => {
     });
   });
 
-  it('judges by clicks when there are enough, else impressions', () => {
+  it('judges by clicks: 2 or more and 20%; impressions never decide', () => {
     expect(resultado({ clics: 10, impresiones: 100, posicion: 9 }, { clics: 20, impresiones: 100, posicion: 6 })).toMatchObject({ resultado: 'subio', por: 'clics', cambio: 100 });
-    expect(resultado({ clics: 1, impresiones: 100, posicion: 9 }, { clics: 2, impresiones: 80, posicion: 9 })).toMatchObject({ resultado: 'bajo', por: 'impresiones' });
+    expect(resultado({ clics: 1, impresiones: 100, posicion: 9 }, { clics: 3, impresiones: 80, posicion: 9 }).resultado).toBe('subio');
+    expect(resultado({ clics: 50, impresiones: 100, posicion: 9 }, { clics: 55, impresiones: 900, posicion: 9 }).resultado).toBe('igual');
     expect(resultado({ clics: 10, impresiones: 100, posicion: 9 }, { clics: 11, impresiones: 100, posicion: 9 }).resultado).toBe('igual');
+  });
+
+  it('says poco_trafico, not igual, when there are too few clicks', () => {
+    expect(resultado({ clics: 0, impresiones: 100, posicion: 9 }, { clics: 1, impresiones: 900, posicion: 9 }).resultado).toBe('poco_trafico');
+    expect(resultado({ clics: 5, impresiones: 100, posicion: 9 }, { clics: 5, impresiones: 100, posicion: 9 }).resultado).toBe('igual');
+    // Two changes nobody could judge don't make a page stuck.
+    expect(atoradas([{ url: '/a', dia: '2026-10-01', resultado: 'poco_trafico' }, { url: '/a', dia: '2026-11-01', resultado: 'poco_trafico' }])).toEqual([]);
+  });
+
+  it('judges a stored measurement with the rule of today', () => {
+    const vieja = JSON.stringify({ antes: { clics: 0, impresiones: 100, posicion: 9 }, despues: { clics: 0, impresiones: 400, posicion: 14 }, resultado: 'subio', por: 'impresiones', cambio: 300 });
+    expect(juzgar(vieja, 'subio')).toMatchObject({ resultado: 'poco_trafico', medicion: { por: 'clics', cambio: null } });
+    expect(juzgar(null, null)).toEqual({ medicion: null, resultado: null });
   });
 
   it('flags pages stuck after two changes that did not go up', () => {

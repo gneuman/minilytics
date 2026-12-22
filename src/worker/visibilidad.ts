@@ -37,12 +37,12 @@ import {
 
 const ownerDe = (site: Site): Owner => (site.client_id ? `client:${site.client_id}` : 'admin');
 
-async function preguntasDe(env: Env, siteId: string) {
+export async function preguntasDe(env: Env, siteId: string) {
   const r = await env.DB.prepare('SELECT id, pregunta FROM ia_preguntas WHERE site_id = ? ORDER BY creada, id').bind(siteId).all<{ id: string; pregunta: string }>();
   return r.results ?? [];
 }
 
-async function filasDe(env: Env, siteId: string) {
+export async function filasDe(env: Env, siteId: string) {
   const r = await env.DB.prepare(
     'SELECT pregunta_id, motor, fecha, nombrado, citado, fuentes, creada, texto FROM ia_respuestas WHERE site_id = ? ORDER BY creada',
   )

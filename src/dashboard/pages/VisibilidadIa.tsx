@@ -217,6 +217,8 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
             </div>
           </section>
 
+          <Citadas siteId={siteId} esAdmin={esAdmin} recarga={recarga} />
+
           {esAdmin && <Revisar siteId={siteId} estado={data} onAvance={() => setRecarga((x) => x + 1)} />}
 
           <section className="card overflow-hidden">
@@ -277,6 +279,140 @@ export function VisibilidadIa({ siteId }: { siteId: string }) {
 
       <RespuestaModal siteId={siteId} abierta={abierta} onClose={() => setAbierta(null)} />
     </main>
+  );
+}
+
+interface Citada {
+  url: string;
+  dominio: string;
+  titulo: string | null;
+  tipo: keyof typeof TIPO_PAGINA;
+  veces: number;
+  sinTi: number;
+  preguntas: string[];
+  sePide: boolean;
+  estado: 'contactada' | 'ganada' | 'descartada' | null;
+  menciona: 'si' | 'no' | 'no_se' | null;
+  enlaza: boolean;
+  razon: string | null;
+}
+interface CitadasDatos {
+  resumen: { paginas: number; porContactar: number; sinRevisar: number; teMencionan: number; contactadas: number; ganadas: number };
+  paginas: Citada[];
+}
+const TIPO_PAGINA = { lista: 'Lista', articulo: 'Artículo', directorio: 'Directorio', foro: 'Foro', video: 'Video', podcast: 'Podcast', red_social: 'Red social', servicio: 'Vende lo mismo', portada: 'Página de inicio', tienda: 'Tienda' } as const;
+const MENCION = {
+  si: { texto: 'Te menciona', clase: 'bg-emerald-100 text-emerald-800' },
+  no: { texto: 'No te menciona', clase: 'bg-amber-100 text-amber-800' },
+  no_se: { texto: 'No se pudo leer', clase: 'bg-stone-100 text-stone-500' },
+} as const;
+
+/** The pages assistants cite, whether they name you, and how the contact with each one goes. Free to check. */
+function Citadas({ siteId, esAdmin, recarga }: { siteId: string; esAdmin: boolean; recarga: number }) {
+  const [vuelta, setVuelta] = useState(0);
+  const { data, error: errorCarga } = useApi<CitadasDatos>(`/api/sites/${siteId}/ia/citadas`, recarga * 1000 + vuelta);
+  const [todas, setTodas] = useState(false);
+  const [revisando, setRevisando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (errorCarga) return <div className="card p-5 text-sm text-red-600">{errorCarga}</div>;
+  if (!data || !data.paginas.length) return null;
+  const { resumen: r } = data;
+  const utiles = data.paginas.filter((p) => p.sePide && p.estado !== 'descartada');
+  const lista = todas ? data.paginas : utiles.slice(0, 10);
+
+  async function hacer(f: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await f();
+      setVuelta((x) => x + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  async function revisar() {
+    setRevisando(true);
+    await hacer(() => api(`/api/sites/${siteId}/ia/citadas/revisar`, { method: 'POST', json: {} }));
+    setRevisando(false);
+  }
+
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
+        <div>
+          <div className="font-semibold">Páginas que cita la IA</div>
+          <p className="mt-1 max-w-2xl text-sm text-stone-600">
+            Si estas páginas te mencionan, es más fácil que la IA te nombre. {r.porContactar} por contactar, {r.contactadas} {r.contactadas === 1 ? 'contactada' : 'contactadas'}, {r.ganadas} {r.ganadas === 1 ? 'ganada' : 'ganadas'}.
+          </p>
+        </div>
+        {esAdmin && r.sinRevisar > 0 && (
+          <button className="btn" disabled={revisando} onClick={revisar}>
+            {revisando ? 'Leyendo páginas…' : `Revisar si te mencionan (faltan ${r.sinRevisar})`}
+          </button>
+        )}
+      </div>
+      {error && <p className="px-5 pt-3 text-sm text-red-600">{error}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead>
+            <tr className="text-left text-xs text-stone-500">
+              <th className="px-5 py-2 font-medium">Página</th>
+              <th className="w-28 px-2 py-2 font-medium">Tipo</th>
+              <th className="w-36 px-2 py-2 font-medium">Respuestas sin ti</th>
+              <th className="w-36 px-2 py-2 font-medium">¿Te menciona?</th>
+              <th className="w-52 px-5 py-2 font-medium">Seguimiento</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lista.map((p) => (
+              <tr key={p.url} className="border-t border-stone-100">
+                <td className="max-w-0 px-5 py-2.5">
+                  <a className="flex items-center gap-2 hover:underline" href={p.url} target="_blank" rel="noreferrer noopener" title={p.preguntas.join('\n')}>
+                    <Favicon domain={p.dominio} size={16} />
+                    <span className="truncate">{p.titulo || p.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+                  </a>
+                  <div className="truncate pl-6 text-xs text-stone-500">{p.dominio}</div>
+                </td>
+                <td className="px-2 py-2.5 text-stone-600">{TIPO_PAGINA[p.tipo]}</td>
+                <td className="px-2 py-2.5 tabular-nums text-stone-600">
+                  {p.sinTi} de {p.veces}
+                </td>
+                <td className="px-2 py-2.5">
+                  {p.menciona ? (
+                    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${MENCION[p.menciona].clase}`} title={p.razon ?? undefined}>
+                      {MENCION[p.menciona].texto}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-stone-500">Sin revisar</span>
+                  )}
+                </td>
+                <td className="px-5 py-2">
+                  {esAdmin ? (
+                    <select
+                      className="input py-1.5"
+                      aria-label={`Seguimiento de ${p.dominio}`}
+                      value={p.estado ?? ''}
+                      onChange={(e) => hacer(() => api(`/api/sites/${siteId}/ia/citadas`, { method: 'PUT', json: { url: p.url, estado: e.target.value || null } }))}
+                    >
+                      <option value="">Sin contactar</option>
+                      <option value="contactada">Contactada</option>
+                      <option value="ganada">Ganada</option>
+                      <option value="descartada">Descartada</option>
+                    </select>
+                  ) : (
+                    <span className="capitalize text-stone-600">{p.estado ?? 'Sin contactar'}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {data.paginas.length > Math.min(10, utiles.length) && (
+        <button className="w-full border-t border-stone-100 px-5 py-3 text-left text-sm text-stone-600 hover:bg-stone-50" onClick={() => setTodas(!todas)}>
+          {todas ? 'Ver solo las 10 primeras que se pueden pedir' : `Ver las ${data.paginas.length} páginas, también las que venden lo mismo, foros, videos y redes`}
+        </button>
+      )}
+    </section>
   );
 }
 

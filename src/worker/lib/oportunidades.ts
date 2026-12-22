@@ -8,6 +8,8 @@
  * striking distance, CTR underperformers against the site's own CTR curve, decay and cannibalization.
  */
 
+import { nivelDe, porValor, type Comprador, type Nivel } from './comprador';
+
 export interface Fila {
   query: string;
   page: string;
@@ -108,7 +110,12 @@ export interface Opciones {
   limite?: number;
   /** Keys already dismissed ("tipo:clave"): never suggested again. */
   descartes?: Set<string>;
+  /** Who buys on this site. Without it every action is level 1 and the order is by clicks. */
+  comprador?: Comprador | null;
 }
+
+/** Few people search what a buyer searches: 30 impressions would hide it. */
+const MIN_COMPRADOR = 10;
 
 export interface Accion {
   tipo: 'casi_primera' | 'ctr_bajo' | 'se_apaga' | 'canibalizacion';
@@ -117,6 +124,8 @@ export interface Accion {
   busqueda: string | null;
   /** Extra clicks over the same span as the data (`dias`) if it works, from the site's own curve (an estimate, not a promise). */
   clicsExtra: number;
+  /** 3 = page that sells, 2 = customer's topic, 1 = neutral, 0 = never buys here. */
+  nivel?: Nivel;
   que: string;
   datos: Record<string, unknown>;
 }
@@ -134,11 +143,15 @@ export function analizar(actual: Fila[], anterior: Fila[], o: Opciones = {}, pag
   const sinMarca = todas.filter((b) => !esMarca(b.busqueda, marcas));
   const curva = curvaCtr(sinMarca);
   const top3 = curva.tramos[0].ctr;
+  const nivel = (pagina: string | null, busqueda: string | null) => nivelDe(o.comprador, { pagina, busqueda });
+  const alcanza = (b: Busqueda, normal: number) =>
+    b.impresiones >= (nivel(b.paginas[0]?.pagina ?? null, b.busqueda) >= 2 ? Math.min(normal, MIN_COMPRADOR) : normal);
+  const conNivel = (a: Accion): Accion => ({ ...a, nivel: nivel(a.pagina, a.busqueda) });
   const vivo = (a: Accion) => !fuera.has(`${a.tipo}:${a.clave}`);
 
   // 1. Close to the top: average position 4–20 with impressions. Moving it to the top 3 is worth the most.
   const casiPrimera: Accion[] = sinMarca
-    .filter((b) => b.posicion >= 3.5 && b.posicion <= 20.5 && b.impresiones >= min)
+    .filter((b) => b.posicion >= 3.5 && b.posicion <= 20.5 && alcanza(b, min))
     .map((b) => ({
       tipo: 'casi_primera' as const,
       clave: b.busqueda,
@@ -149,12 +162,13 @@ export function analizar(actual: Fila[], anterior: Fila[], o: Opciones = {}, pag
       datos: { impresiones: b.impresiones, clics: b.clics, ctr: b.ctr, posicion: b.posicion },
     }))
     .filter(vivo)
-    .sort((a, b) => b.clicsExtra - a.clicsExtra)
+    .map(conNivel)
+    .sort(porValor)
     .slice(0, limite);
 
   // 2. Low CTR: already on page one, but gets under half the clicks the site gets at that position.
   const ctrBajo: Accion[] = sinMarca
-    .filter((b) => b.posicion <= 10.5 && b.impresiones >= Math.max(50, min) && b.ctr < curva.de(b.posicion) * 0.5)
+    .filter((b) => b.posicion <= 10.5 && alcanza(b, Math.max(50, min)) && b.ctr < curva.de(b.posicion) * 0.5)
     .map((b) => {
       const esperado = curva.de(b.posicion);
       return {
@@ -168,7 +182,8 @@ export function analizar(actual: Fila[], anterior: Fila[], o: Opciones = {}, pag
       };
     })
     .filter(vivo)
-    .sort((a, b) => b.clicsExtra - a.clicsExtra)
+    .map(conNivel)
+    .sort(porValor)
     .slice(0, limite);
 
   // 3. Losing clicks: pages that lost 30% of their clicks (5 or more) or 40% of their impressions (from 100+).
@@ -211,12 +226,13 @@ export function analizar(actual: Fila[], anterior: Fila[], o: Opciones = {}, pag
       },
     }))
     .filter(vivo)
-    .sort((a, b) => b.clicsExtra - a.clicsExtra || (b.datos.impresionesAntes as number) - (a.datos.impresionesAntes as number))
+    .map(conNivel)
+    .sort((a, b) => porValor(a, b) || (b.datos.impresionesAntes as number) - (a.datos.impresionesAntes as number))
     .slice(0, limite);
 
   // 4. Cannibalization: two or more pages, each with 10%+ of a search's impressions.
   const canibalizacion: Accion[] = sinMarca
-    .filter((b) => b.impresiones >= Math.max(50, min))
+    .filter((b) => alcanza(b, Math.max(50, min)))
     .map((b) => ({ b, peleando: b.paginas.filter((p) => p.impresiones / b.impresiones >= 0.1) }))
     .filter(({ peleando }) => peleando.length >= 2)
     .map(({ b, peleando }) => ({
@@ -232,11 +248,12 @@ export function analizar(actual: Fila[], anterior: Fila[], o: Opciones = {}, pag
       },
     }))
     .filter(vivo)
-    .sort((a, b) => b.clicsExtra - a.clicsExtra)
+    .map(conNivel)
+    .sort(porValor)
     .slice(0, limite);
 
   const acciones = [...casiPrimera, ...ctrBajo, ...seApagan, ...canibalizacion]
-    .sort((a, b) => b.clicsExtra - a.clicsExtra)
+    .sort(porValor)
     .slice(0, limite);
 
   const total = (filas: Fila[]) => filas.reduce((s, f) => ({ c: s.c + f.clicks, i: s.i + f.impressions }), { c: 0, i: 0 });

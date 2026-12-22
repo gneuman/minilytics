@@ -38,6 +38,14 @@ export const AI_TOOLS = [
     annotations: readOnly('AI answer'),
   },
   {
+    name: 'ai_cited_pages',
+    title: 'Pages the assistants cite',
+    description:
+      'The external pages ChatGPT, Claude, Gemini and Perplexity cite for the buyer questions, the most to win first: kind of page, questions, how many answers cite it without naming the site (sinTi), whether the page names the site (menciona: si, no, no_se = could not be read, null = not checked) and the follow-up (contactada, ganada, descartada). Free. Getting named on these pages is how assistants start naming the site. Never contact anyone without the owner\'s yes.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: readOnly('Pages the assistants cite'),
+  },
+  {
     name: 'ai_traffic',
     title: 'Visits sent by AI assistants',
     description: 'Visits that arrived from ChatGPT, Claude, Perplexity, Gemini, Copilot and others, against the previous period, with their entry pages. The "hidden traffic" of the monthly report. Free.',
@@ -140,6 +148,8 @@ export async function callAiTool(api: Api, name: string, a: Record<string, unkno
       const q = new URLSearchParams({ pregunta: String(a.question ?? ''), motor: String(a.engine ?? '') });
       return ok(api, `/api/v1/ia/respuesta?${q}`);
     }
+    case 'ai_cited_pages':
+      return ok(api, '/api/v1/ia/citadas');
     case 'ai_traffic':
       return ok(api, `/api/v1/read/ai?range=${a.range === '90d' ? '90d' : '30d'}`);
     case 'ai_add_questions': {

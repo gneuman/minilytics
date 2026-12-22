@@ -60,7 +60,7 @@ export const SEO_TOOLS = [
     name: 'seo_opportunities',
     title: 'SEO opportunities',
     description:
-      'Pages and searches worth working on, from Search Console: casi_primera (position 4-15), ctr_bajo (many impressions, few clicks), se_apaga (losing clicks) and canibalizacion (two URLs for one search), each with clicsExtra, an estimate (not a promise) of monthly clicks to gain.',
+      'Pages and searches worth working on, from Search Console: casi_primera (position 4-15), ctr_bajo (many impressions, few clicks), se_apaga (losing clicks) and canibalizacion (two URLs for one search), each with clicsExtra, an estimate (not a promise) of monthly clicks to gain. Ordered by nivel first (3 = a page that sells, 2 = a topic of the ideal customer, 1 = neutral, 0 = searches that never buy here) and then by clicsExtra, when the site has its buyer set (orden = comprador). Work from the top; leave nivel 0 alone.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -82,7 +82,7 @@ export const SEO_TOOLS = [
   {
     name: 'seo_changes',
     title: 'Logged changes and their result',
-    description: 'Changes logged on the site (URL, day, what changed, target search) and their measurement: clicks, impressions and position 28 days before vs 28 days after. Do not touch a URL whose measurement has not arrived yet.',
+    description: 'Changes logged on the site (URL, day, what changed, target search) and their measurement: clicks, impressions and position 28 days before vs 28 days after. resultado: subio, bajo, igual or poco_trafico (too few clicks to judge: never say it worked or failed). actualizaciones lists Google updates in the measured days: say so before crediting or blaming the change. Do not touch a URL whose measurement has not arrived yet.',
     inputSchema: sinArgs,
     annotations: readOnly('Logged changes'),
   },

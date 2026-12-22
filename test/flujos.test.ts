@@ -83,6 +83,13 @@ describe('reporte semanal', () => {
     expect(r.resumen).toMatch(/^120 clics de Google/);
   });
 
+  it('avisa cuando hay poco tráfico o una actualización de Google encima', () => {
+    const r = validarReporte(reporteSemanal({ ...base, medidos: [{ url: '/x', que: 'Título', dia: '2026-11-01', resultado: 'poco_trafico', cambio: 100, actualizaciones: ['November 2026 core update'] }] }) as any);
+    const [i] = r.bloques.find((b) => b.titulo === '¿Funcionaron los cambios?')!.items;
+    expect(i.titulo).toBe('Muy poco tráfico para juzgar: /x');
+    expect(i.texto).toBe('Título (salió el 1 nov). Ojo: en esas fechas hubo November 2026 core update de Google; el resultado puede ser de Google y no del cambio.');
+  });
+
   it('sin Search Console lo dice y sigue con visitas', () => {
     const r = validarReporte(reporteSemanal({ ...base, gsc: null, paginas: null, jugada: null, error: 'Search Console no está configurado en Minilytics' }) as any);
     expect(r.bloques[0].items.map((c: any) => c.etiqueta)).toEqual(['Visitas (todas las fuentes)', 'Ingresos']);
@@ -115,6 +122,15 @@ describe('plan del mes', () => {
     expect(r.bloques.map((b) => b.tipo)).toEqual(['cifras', 'pasos', 'tabla']);
     expect(r.bloques[1].items).toHaveLength(8);
     expect(r.bloques[0].items[3]).toMatchObject({ etiqueta: 'Clics posibles del plan', valor: '240' });
+  });
+
+  it('con comprador configurado, primero el cliente ideal y nunca lo que no compra', () => {
+    const con = (a: Accion, nivel: 0 | 1 | 2 | 3): Accion => ({ ...a, nivel });
+    const j = escogerJugadas({
+      casiPrimera: [con(acc('casi_primera', 'venta', 1), 3), con(acc('casi_primera', 'tema', 3), 2), con(acc('casi_primera', 'neutral', 50), 1), con(acc('casi_primera', 'airtable', 90), 0)],
+      ctrBajo: [], seApagan: [], canibalizacion: [],
+    });
+    expect(j.map((a) => a.clave)).toEqual(['venta', 'tema', 'neutral']);
   });
 
   it('sin oportunidades no inventa jugadas', () => {
