@@ -9,6 +9,7 @@ import { Referidor } from './pages/Referidor';
 import { ReportesSeo } from './pages/ReportesSeo';
 import { Flujos } from './pages/Flujos';
 import { Guardian404 } from './pages/Guardian404';
+import { PaginasSeo } from './pages/PaginasSeo';
 import { PorAprobar } from './pages/PorAprobar';
 import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
@@ -81,6 +82,10 @@ export function App() {
 function Rutas({ path, admin }: { path: string; admin: boolean }) {
   if (admin && /^\/clientes\/?$/.test(path)) return <Clientes />;
   if (admin && /^\/agentes\/?$/.test(path)) return <Agentes />;
+
+  if (/^\/paginas\/?$/.test(path)) return <PaginasSeo key="todos" />;
+  const paginas = /^\/site\/([\w-]+)\/paginas\/?$/.exec(path);
+  if (paginas) return <PaginasSeo key={paginas[1]} siteId={paginas[1]} />;
 
   // Settings and attribution are for the admin; a client reading a link to them lands on the dashboard.
   const settings = /^\/site\/([\w-]+)\/settings\/?$/.exec(path);
