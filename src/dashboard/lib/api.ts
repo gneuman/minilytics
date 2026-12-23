@@ -352,6 +352,10 @@ export interface SeoPagina {
   semanas: number[];
   sugerencia: string | null;
   enMedicion: { dia: string; que: string } | null;
+  /** 3 vende, 2 tema del cliente ideal, 1 neutral, 0 no compra aquí. */
+  nivel: 0 | 1 | 2 | 3;
+  cuidar: { estado: 'bien' | 'alerta'; motivo: string } | null;
+  prioridad: { tipo: 'recuperar' | 'cuidar' | 'clic' | 'subir'; clicsEnJuego: number; que: string } | null;
 }
 
 export interface SeoPaginas {

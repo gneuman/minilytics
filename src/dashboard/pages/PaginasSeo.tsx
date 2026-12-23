@@ -4,8 +4,8 @@ import { Delta, DeltaAbs } from '../components/Delta';
 import { api, type SeoPagina, type SeoPaginas, type Site } from '../lib/api';
 import { bucketLabel, fmtNumber } from '../lib/format';
 
-type Vista = 'todas' | 'baja' | 'sube' | 'nueva';
-type Orden = 'cambio' | 'impresiones' | 'clics' | 'posicion';
+type Vista = 'prioridad' | 'cuidar' | 'todas' | 'baja' | 'sube' | 'nueva';
+type Orden = 'prioridad' | 'cambio' | 'impresiones' | 'clics' | 'posicion';
 type Fila = SeoPagina & { sitio: SeoPaginas['sitio']; rangos: SeoPaginas['semanas'] };
 
 const ESTADO: Record<SeoPagina['estado'], [string, string]> = {
@@ -21,7 +21,9 @@ const TENDENCIA: Record<SeoPagina['tendencia'], [string, string]> = {
   estable: ['Estable', 'text-stone-500'],
   pocos_datos: ['Pocos datos', 'text-stone-400'],
 };
+const PRIORIDAD: Record<NonNullable<SeoPagina['prioridad']>['tipo'], string> = { recuperar: 'Recuperar', cuidar: 'Cayó esta semana', clic: 'Mejorar título', subir: 'Empujar' };
 const ORDENES: [Orden, string][] = [
+  ['prioridad', 'Qué va primero'],
   ['cambio', 'Mayor cambio'],
   ['impresiones', 'Impresiones'],
   ['clics', 'Clics'],
@@ -30,12 +32,31 @@ const ORDENES: [Orden, string][] = [
 const PAGINA = 50;
 const plural = (n: number, uno: string, varios: string) => `${fmtNumber(n)} ${n === 1 ? uno : varios}`;
 
+const enAlerta = (p: Fila) => p.cuidar?.estado === 'alerta';
+const pertenece: Record<Vista, (p: Fila) => boolean> = {
+  prioridad: (p) => !!p.prioridad,
+  cuidar: (p) => !!p.cuidar,
+  todas: () => true,
+  baja: (p) => p.tendencia === 'baja',
+  sube: (p) => p.tendencia === 'sube',
+  nueva: (p) => p.tendencia === 'nueva',
+};
+
 const comparar: Record<Orden, (a: Fila, b: Fila) => number> = {
+  // El mismo orden que recibe Simón (src/worker/lib/prioridades.ts).
+  prioridad: (a, b) =>
+    Number(!!b.prioridad) - Number(!!a.prioridad) ||
+    b.nivel - a.nivel ||
+    (b.prioridad?.clicsEnJuego ?? 0) - (a.prioridad?.clicsEnJuego ?? 0) ||
+    b.actual.impresiones - a.actual.impresiones,
   cambio: (a, b) => Math.abs(b.cambio) - Math.abs(a.cambio),
   impresiones: (a, b) => b.actual.impresiones - a.actual.impresiones,
   clics: (a, b) => b.actual.clics - a.actual.clics || b.actual.impresiones - a.actual.impresiones,
   posicion: (a, b) => (a.actual.posicion ?? 999) - (b.actual.posicion ?? 999),
 };
+
+/** En «Por cuidar», primero las que están cayendo. */
+const porCuidar = (a: Fila, b: Fila) => Number(enAlerta(b)) - Number(enAlerta(a)) || b.nivel - a.nivel || comparar.clics(a, b);
 
 /**
  * Qué páginas suben y cuáles bajan en Google, de un sitio o de todos: 28 días contra los 28
@@ -45,8 +66,8 @@ export function PaginasSeo({ siteId }: { siteId?: string }) {
   const [sitios, setSitios] = useState<SeoPaginas[]>([]);
   const [faltan, setFaltan] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [vista, setVista] = useState<Vista>('todas');
-  const [orden, setOrden] = useState<Orden>('cambio');
+  const [vista, setVista] = useState<Vista>('prioridad');
+  const [orden, setOrden] = useState<Orden>('prioridad');
   const [estado, setEstado] = useState('');
   const [sitio, setSitio] = useState('');
   const [buscar, setBuscar] = useState('');
@@ -88,12 +109,19 @@ export function PaginasSeo({ siteId }: { siteId?: string }) {
       .flatMap((s) => s.paginas.map((p): Fila => ({ ...p, sitio: s.sitio, rangos: s.semanas })))
       .filter((p) => (!estado || p.estado === estado) && (!q || p.pagina.toLowerCase().includes(q)));
   }, [sitios, sitio, estado, buscar]);
-  const filas = useMemo(() => base.filter((p) => vista === 'todas' || p.tendencia === vista).sort(comparar[orden]), [base, vista, orden]);
+  const filas = useMemo(() => base.filter(pertenece[vista]).sort(vista === 'cuidar' && orden === 'prioridad' ? porCuidar : comparar[orden]), [base, vista, orden]);
 
-  const grupo = (t: Vista) => base.filter((p) => p.tendencia === t);
+  const grupo = (v: Vista) => base.filter(pertenece[v]);
+  const alertas = grupo('cuidar').filter(enAlerta).length;
+  const irA = (v: Vista) => {
+    setVista(v);
+    setOrden(v === 'prioridad' || v === 'cuidar' ? 'prioridad' : 'cambio');
+  };
   const suma = (fs: Fila[]) => fs.reduce((a, p) => a + p.cambio, 0);
   const conSigno = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNumber(Math.abs(n))} impresiones`;
   const tarjetas: { v: Vista; titulo: string; n: number; detalle: string; color: string }[] = [
+    { v: 'prioridad', titulo: 'Qué hacer primero', n: grupo('prioridad').length, detalle: `${fmtNumber(grupo('prioridad').reduce((a, p) => a + p.prioridad!.clicsEnJuego, 0))} clics en juego`, color: 'text-ink' },
+    { v: 'cuidar', titulo: 'Por cuidar', n: grupo('cuidar').length, detalle: alertas ? `${fmtNumber(alertas)} en alerta` : 'Ninguna en alerta', color: alertas ? 'text-amber-700' : 'text-ink' },
     { v: 'baja', titulo: 'Bajan', n: grupo('baja').length, detalle: conSigno(suma(grupo('baja'))), color: 'text-red-600' },
     { v: 'sube', titulo: 'Suben', n: grupo('sube').length, detalle: conSigno(suma(grupo('sube'))), color: 'text-emerald-600' },
     { v: 'nueva', titulo: 'Nuevas', n: grupo('nueva').length, detalle: conSigno(suma(grupo('nueva'))), color: 'text-violet-600' },
@@ -123,12 +151,12 @@ export function PaginasSeo({ siteId }: { siteId?: string }) {
 
       {(conDatos.length > 0 || cargando) && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {tarjetas.map((x) => (
               <button
                 key={x.v}
                 aria-pressed={vista === x.v}
-                onClick={() => setVista(x.v)}
+                onClick={() => irA(x.v)}
                 className={`card px-4 py-3 text-left transition hover:bg-stone-50 ${vista === x.v ? 'ring-2 ring-stone-400' : ''}`}
               >
                 <div className="text-sm text-stone-500">{x.titulo}</div>
@@ -259,7 +287,8 @@ export function PaginasSeo({ siteId }: { siteId?: string }) {
       )}
       {conDatos.length > 0 && (
         <p className="text-xs text-stone-500">
-          Sube o baja cuando los clics cambian 30% o más (mínimo 5 clics); si no, cuando las impresiones cambian 20% o más. Con menos de 30 impresiones en ambos periodos se marca «Pocos datos». Las páginas con
+          «Qué hacer primero» ordena por lo que vende y luego por clics en juego (un estimado cada 28 días); deja fuera lo que no es de tu cliente y lo que se está midiendo. «Por cuidar» son las páginas con 5 clics
+          o más y las que venden: entran en alerta si caen más que el resto del sitio en la última semana. Sube o baja cuando los clics cambian 30% o más (mínimo 5 clics); si no, cuando las impresiones cambian 20% o más. Con menos de 30 impresiones en ambos periodos se marca «Pocos datos». Las páginas con
           redirección suman en la página a la que llegan.
         </p>
       )}
@@ -286,7 +315,14 @@ function Pagina({ p, conSitio }: { p: Fila; conSitio: boolean }) {
         {p.pagina === '/' ? 'Página de inicio' : p.pagina.replace(/^https?:\/\//, '')}
       </a>
       {conSitio && <div className="truncate text-xs text-stone-400">{p.sitio.dominio}</div>}
-      {p.sugerencia && !p.enMedicion && <div className="mt-0.5 text-xs text-stone-600">{p.sugerencia}</div>}
+      {(p.nivel === 3 || p.nivel === 2) && <span className="mr-1.5 text-xs font-medium text-violet-700">{p.nivel === 3 ? 'Página que vende' : 'Tema de tu cliente'}</span>}
+      {p.prioridad && (
+        <span className="text-xs font-medium text-ink">
+          {PRIORIDAD[p.prioridad.tipo]}
+          {p.prioridad.clicsEnJuego > 0 && ` · ${plural(p.prioridad.clicsEnJuego, 'clic', 'clics')} en juego`}
+        </span>
+      )}
+      {!p.enMedicion && <Consejo p={p} />}
       {p.enMedicion && (
         <div className="mt-0.5 text-xs text-violet-700" title={p.enMedicion.que}>
           Se cambió el {bucketLabel(p.enMedicion.dia, 'day')}: todavía se está midiendo, mejor no tocarla.
@@ -294,6 +330,12 @@ function Pagina({ p, conSitio }: { p: Fila; conSitio: boolean }) {
       )}
     </div>
   );
+}
+
+function Consejo({ p }: { p: Fila }) {
+  const texto = p.prioridad?.que ?? p.cuidar?.motivo ?? p.sugerencia;
+  if (!texto) return null;
+  return <div className={`mt-0.5 text-xs ${enAlerta(p) ? 'text-amber-700' : 'text-stone-600'}`}>{texto}</div>;
 }
 
 function Lugar({ p }: { p: Fila }) {
