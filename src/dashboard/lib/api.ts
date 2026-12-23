@@ -339,3 +339,26 @@ export interface Venta extends CobroAtribucion {
   /** Referrer taken from the visit's ?ref= or referral UTM. */
   referido_auto: string | null;
 }
+
+/** Una página de Search Console: últimos 28 días contra los 28 anteriores (src/worker/lib/paginas.ts). */
+export interface SeoPagina {
+  pagina: string;
+  estado: 'pagina1' | 'pagina2' | 'lejos' | 'sin_aparecer';
+  tendencia: 'sube' | 'baja' | 'nueva' | 'estable' | 'pocos_datos';
+  actual: { impresiones: number; clics: number; posicion: number | null };
+  anterior: { impresiones: number; clics: number; posicion: number | null };
+  cambio: number;
+  cambioPct: number | null;
+  semanas: number[];
+  sugerencia: string | null;
+  enMedicion: { dia: string; que: string } | null;
+}
+
+export interface SeoPaginas {
+  sitio: { id: string; nombre: string; dominio: string };
+  error: string | null;
+  datosHasta: string | null;
+  semanas: { inicio: string; fin: string }[];
+  total: number;
+  paginas: SeoPagina[];
+}
