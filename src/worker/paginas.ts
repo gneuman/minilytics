@@ -3,6 +3,9 @@
  *
  * - GET /api/v1/seo/paginas          agentes, con la llave.
  * - GET /api/sites/:id/seo/paginas   lo mismo para el tablero.
+ * - GET /api/v1/seo/prioridades      ?limite=10: solo qué atacar primero, qué cuidar y qué está en
+ *   medición (lib/prioridades.ts). Es lo que lee el SEO diario. Para no volver a ver una:
+ *   POST /api/v1/seo/oportunidades/descartar {tipo: "prioridad", clave: "/ruta/", nota}.
  *
  * Gratis: solo Search Console (una consulta por semana, en caché 6 h). No toca DataForSEO.
  */
@@ -10,8 +13,10 @@ import type { Context } from 'hono';
 import type { AppEnv, Env, Site } from './env';
 import { parseServiceAccount } from './lib/google';
 import { analizarPaginas, bloques, juntarSemanas, type PaginaSemanas } from './lib/paginas';
+import { enOrden, priorizar } from './lib/prioridades';
 import type { Semana } from './lib/semanas';
 import { redirectsDe, versionRedirects } from './redirects';
+import { compradorDe } from './seo-control';
 import { cacheGet, cacheSet, gscQuery, isoDay, resolveProperty } from './seo';
 
 const DAY = 86_400_000;
@@ -63,9 +68,14 @@ export async function paginasDe(env: Env, site: Site) {
   const sitio = { id: site.id, nombre: site.name, dominio: site.domain };
   const r = await leer(env, site);
   if ('error' in r) return { sitio, error: r.error, datosHasta: null, semanas: [], total: 0, paginas: [] };
-  const cambios = await env.DB.prepare('SELECT url, dia, que FROM seo_cambios WHERE site_id = ? AND dia >= ?')
-    .bind(site.id, isoDay(Date.now() - 40 * DAY))
-    .all<{ url: string; dia: string; que: string }>();
+  const [cambios, descartes, comprador] = await Promise.all([
+    env.DB.prepare('SELECT url, dia, que FROM seo_cambios WHERE site_id = ? AND dia >= ?')
+      .bind(site.id, isoDay(Date.now() - 40 * DAY))
+      .all<{ url: string; dia: string; que: string }>(),
+    env.DB.prepare('SELECT clave FROM seo_descartes WHERE site_id = ?').bind(site.id).all<{ clave: string }>(),
+    compradorDe(env, site.id),
+  ]);
+  const tendencias = analizarPaginas(r.paginas, cambios.results, site.domain, isoDay(Date.now()));
   return {
     sitio,
     error: null,
@@ -73,8 +83,28 @@ export async function paginasDe(env: Env, site: Site) {
     semanas: r.semanas,
     /** Páginas que Google mostró en las 10 semanas (la lista trae hasta 2,000). */
     total: r.total,
-    paginas: analizarPaginas(r.paginas, cambios.results, site.domain, isoDay(Date.now())),
+    paginas: priorizar(tendencias, r.paginas, comprador, new Set(descartes.results.map((d) => d.clave))),
   };
 }
 
 export const seoPaginas = async (c: Context<AppEnv>) => c.json(await paginasDe(c.env, c.get('site')));
+
+export async function seoPrioridades(c: Context<AppEnv>) {
+  const r = await paginasDe(c.env, c.get('site'));
+  if (r.error) return c.json({ sitio: r.sitio, error: r.error, prioridades: [], alertas: [], cuidar: [], enMedicion: [] });
+  const limite = Math.min(50, Math.max(1, Math.round(Number(c.req.query('limite'))) || 10));
+  const orden = enOrden(r.paginas);
+  const cuidar = r.paginas.filter((p) => p.cuidar).sort((a, b) => b.nivel - a.nivel || b.actual.clics - a.actual.clics);
+  return c.json({
+    sitio: r.sitio,
+    error: null,
+    datosHasta: r.datosHasta,
+    total: orden.length,
+    prioridades: orden.slice(0, limite).map((p) => ({ pagina: p.pagina, nivel: p.nivel, ...p.prioridad!, actual: p.actual, anterior: p.anterior, semanas: p.semanas })),
+    alertas: cuidar.filter((p) => p.cuidar!.estado === 'alerta').map((p) => ({ pagina: p.pagina, nivel: p.nivel, motivo: p.cuidar!.motivo, actual: p.actual, anterior: p.anterior, enMedicion: p.enMedicion })),
+    cuidar: cuidar.filter((p) => p.cuidar!.estado === 'bien').map((p) => ({ pagina: p.pagina, nivel: p.nivel, clics: p.actual.clics, posicion: p.actual.posicion })),
+    enMedicion: r.paginas.filter((p) => p.enMedicion).map((p) => ({ pagina: p.pagina, ...p.enMedicion! })),
+    nota:
+      'prioridades: una tarea por página, en orden. tipo: recuperar (viene bajando), cuidar (cayó esta semana), clic (la ven y no le dan clic), subir (cerca de los primeros lugares). nivel: 3 vende, 2 tema del cliente ideal, 1 neutral, 0 no compra aquí (nunca entra a prioridades). clicsEnJuego es un estimado cada 28 días, no una promesa. cuidar: no cambiarles URL ni título. enMedicion: no tocar hasta que se midan.',
+  });
+}

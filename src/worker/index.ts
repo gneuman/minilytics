@@ -38,7 +38,7 @@ import { iaCitadas, iaRevisarCitadas, iaSeguirCitada } from './citadas';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaSemanal, iaTrafico, revisarSemana } from './visibilidad';
 import { catalogo, correr } from './flujos';
 import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
-import { seoPaginas } from './paginas';
+import { seoPaginas, seoPrioridades } from './paginas';
 import { anotacionesDe, seoSemanas } from './semanas';
 import { guardarDesdeCuerpo, listaRedirects, borrarRedirect, seoBorrarRedirect, seoGuardarRedirects, seoRedirects } from './redirects';
 import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
@@ -267,6 +267,7 @@ app.post('/api/v1/seo/cambios', seoNuevoCambio);
 app.get('/api/v1/seo/comparar', seoComparar);
 app.get('/api/v1/seo/semanas', seoSemanas);
 app.get('/api/v1/seo/paginas', seoPaginas);
+app.get('/api/v1/seo/prioridades', seoPrioridades);
 app.get('/api/v1/seo/indexacion', seoIndexacion);
 app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
 // Timón (INT-2310): el siguiente paso del sitio y su contexto del negocio. See src/worker/siguiente.ts.
