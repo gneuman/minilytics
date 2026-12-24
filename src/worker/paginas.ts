@@ -8,6 +8,8 @@
  *   POST /api/v1/seo/oportunidades/descartar {tipo: "prioridad", clave: "/ruta/", nota}.
  *
  * Gratis: solo Search Console (una consulta por semana, en caché 6 h). No toca DataForSEO.
+ * Las conversiones por página salen de los propios eventos `goal` de Minilytics (90 días), sin contar
+ * el 404 ni las visitas que llegan de una IA (`modelo_*`): eso no es alguien que quiere comprar.
  */
 import type { Context } from 'hono';
 import type { AppEnv, Env, Site } from './env';
@@ -17,6 +19,7 @@ import { enOrden, priorizar } from './lib/prioridades';
 import type { Semana } from './lib/semanas';
 import { redirectsDe, versionRedirects } from './redirects';
 import { compradorDe } from './seo-control';
+import { soloRuta } from './lib/comprador';
 import { cacheGet, cacheSet, gscQuery, isoDay, resolveProperty } from './seo';
 
 const DAY = 86_400_000;
@@ -68,13 +71,26 @@ export async function paginasDe(env: Env, site: Site) {
   const sitio = { id: site.id, nombre: site.name, dominio: site.domain };
   const r = await leer(env, site);
   if ('error' in r) return { sitio, error: r.error, datosHasta: null, semanas: [], total: 0, paginas: [] };
-  const [cambios, descartes, comprador] = await Promise.all([
+  const [cambios, descartes, comprador, metas] = await Promise.all([
     env.DB.prepare('SELECT url, dia, que FROM seo_cambios WHERE site_id = ? AND dia >= ?')
       .bind(site.id, isoDay(Date.now() - 40 * DAY))
       .all<{ url: string; dia: string; que: string }>(),
     env.DB.prepare('SELECT clave FROM seo_descartes WHERE site_id = ?').bind(site.id).all<{ clave: string }>(),
     compradorDe(env, site.id),
+    env.DB.prepare(
+      `SELECT path, COUNT(DISTINCT visitor_id) AS n FROM events
+       WHERE site_id = ? AND type = 'goal' AND ts >= ? AND name <> '404' AND name NOT LIKE 'modelo\\_%' ESCAPE '\\'
+       GROUP BY path`,
+    )
+      .bind(site.id, Date.now() - 90 * DAY)
+      .all<{ path: string | null; n: number }>(),
   ]);
+  const conversiones = new Map<string, number>();
+  for (const m of metas.results) {
+    if (!m.path) continue;
+    const k = soloRuta(m.path);
+    conversiones.set(k, (conversiones.get(k) ?? 0) + m.n);
+  }
   const tendencias = analizarPaginas(r.paginas, cambios.results, site.domain, isoDay(Date.now()));
   return {
     sitio,
@@ -83,7 +99,7 @@ export async function paginasDe(env: Env, site: Site) {
     semanas: r.semanas,
     /** Páginas que Google mostró en las 10 semanas (la lista trae hasta 2,000). */
     total: r.total,
-    paginas: priorizar(tendencias, r.paginas, comprador, new Set(descartes.results.map((d) => d.clave))),
+    paginas: priorizar(tendencias, r.paginas, comprador, new Set(descartes.results.map((d) => d.clave)), conversiones),
   };
 }
 
@@ -100,11 +116,11 @@ export async function seoPrioridades(c: Context<AppEnv>) {
     error: null,
     datosHasta: r.datosHasta,
     total: orden.length,
-    prioridades: orden.slice(0, limite).map((p) => ({ pagina: p.pagina, nivel: p.nivel, ...p.prioridad!, actual: p.actual, anterior: p.anterior, semanas: p.semanas })),
+    prioridades: orden.slice(0, limite).map((p) => ({ pagina: p.pagina, nivel: p.nivel, conversiones: p.conversiones, ...p.prioridad!, actual: p.actual, anterior: p.anterior, semanas: p.semanas })),
     alertas: cuidar.filter((p) => p.cuidar!.estado === 'alerta').map((p) => ({ pagina: p.pagina, nivel: p.nivel, motivo: p.cuidar!.motivo, actual: p.actual, anterior: p.anterior, enMedicion: p.enMedicion })),
-    cuidar: cuidar.filter((p) => p.cuidar!.estado === 'bien').map((p) => ({ pagina: p.pagina, nivel: p.nivel, clics: p.actual.clics, posicion: p.actual.posicion })),
+    cuidar: cuidar.filter((p) => p.cuidar!.estado === 'bien').map((p) => ({ pagina: p.pagina, nivel: p.nivel, conversiones: p.conversiones, clics: p.actual.clics, posicion: p.actual.posicion })),
     enMedicion: r.paginas.filter((p) => p.enMedicion).map((p) => ({ pagina: p.pagina, ...p.enMedicion! })),
     nota:
-      'prioridades: una tarea por página, en orden. tipo: recuperar (viene bajando), cuidar (cayó esta semana), clic (la ven y no le dan clic), subir (cerca de los primeros lugares). nivel: 3 vende, 2 tema del cliente ideal, 1 neutral, 0 no compra aquí (nunca entra a prioridades). clicsEnJuego es un estimado cada 28 días, no una promesa. cuidar: no cambiarles URL ni título. enMedicion: no tocar hasta que se midan.',
+      'prioridades: una tarea por página, en orden. tipo: recuperar (viene bajando), cuidar (cayó esta semana), clic (la ven y no le dan clic), subir (cerca de los primeros lugares). nivel: 3 vende (en la ficha o con conversiones en 90 días), 2 tema del cliente ideal, 1 neutral, 0 no compra aquí (nunca entra a prioridades). clicsEnJuego es un estimado cada 28 días, no una promesa. cuidar: no cambiarles URL ni título. enMedicion: no tocar hasta que se midan.',
   });
 }
