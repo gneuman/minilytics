@@ -4,8 +4,8 @@ import { alertaDe, enOrden, priorizar, ritmoDelSitio } from '../src/worker/lib/p
 
 type S = [number, number, number];
 const pag = (pagina: string, antes: S, ahora: S, ultima: S = ahora): PaginaSemanas => ({ pagina, semanas: [antes, antes, antes, antes, antes, antes, ahora, ahora, ahora, ultima] });
-const correr = (ps: PaginaSemanas[], o: { comprador?: any; descartes?: string[]; cambios?: any[] } = {}) =>
-  priorizar(analizarPaginas(ps, o.cambios ?? [], 'uno.com', '2026-12-23'), ps, o.comprador ?? null, new Set(o.descartes ?? []));
+const correr = (ps: PaginaSemanas[], o: { comprador?: any; descartes?: string[]; cambios?: any[]; conversiones?: [string, number][] } = {}) =>
+  priorizar(analizarPaginas(ps, o.cambios ?? [], 'uno.com', '2026-12-23'), ps, o.comprador ?? null, new Set(o.descartes ?? []), new Map(o.conversiones ?? []));
 const una = (r: ReturnType<typeof correr>, k: string) => r.find((p) => p.pagina === k)!;
 
 describe('por cuidar', () => {
@@ -60,5 +60,30 @@ describe('qué va primero', () => {
     });
     expect(enOrden(r).map((p) => p.pagina)).toEqual(['/vende/', '/mucho/']);
     expect(una(r, '/midiendo/').cuidar?.estado).toBe('alerta');
+  });
+});
+
+describe('lo que vende de verdad', () => {
+  it('una página con conversiones cuenta como página que vende y se cuida', () => {
+    const r = correr([pag('/post/', [20, 0, 5], [20, 0, 5]), pag('/otro/', [20, 0, 5], [20, 0, 5])], { conversiones: [['/post', 2]] });
+    expect(una(r, '/post/').nivel).toBe(3);
+    expect(una(r, '/post/').conversiones).toBe(2);
+    expect(una(r, '/post/').cuidar?.estado).toBe('bien');
+    expect(una(r, '/otro/').conversiones).toBe(0);
+    expect(una(r, '/otro/').cuidar).toBeNull();
+  });
+
+  it('gana a la que no es del cliente según la ficha', () => {
+    const r = correr([pag('/n8n/', [100, 1, 8], [100, 1, 8])], { comprador: { venta: [], temas: [], fuera: ['n8n'] }, conversiones: [['/n8n', 1]] });
+    expect(una(r, '/n8n/').nivel).toBe(3);
+    expect(una(r, '/n8n/').prioridad).not.toBeNull();
+  });
+
+  it('entre las que venden, primero la que más conversiones trae, aunque tenga menos clics en juego', () => {
+    const r = correr([pag('/mucho/', [800, 2, 8], [800, 2, 8]), pag('/poco/', [60, 0, 15], [60, 0, 15]), pag('/nada/', [900, 2, 8], [900, 2, 8])], {
+      comprador: { venta: ['/mucho'], temas: [], fuera: [] },
+      conversiones: [['/poco', 3]],
+    });
+    expect(enOrden(r).map((p) => p.pagina)).toEqual(['/poco/', '/mucho/', '/nada/']);
   });
 });
