@@ -123,7 +123,8 @@ export async function requireApiKey(c: Context<AppEnv>, next: Next) {
   } finally {
     c.env = { ...c.env, DB: real };
     // Si anotar falla, la llamada ya se respondió: va a los logs, no se traga en silencio.
-    await anotarFilas(real, id, site.id, acc.filas).catch((e) => console.error('anotarFilas', e));
+    // Sin filas leídas no se escribe: el plan gratis también limita las escrituras de la cuenta.
+    if (acc.filas > 0) await anotarFilas(real, id, site.id, acc.filas).catch((e) => console.error('anotarFilas', e));
   }
 }
 
