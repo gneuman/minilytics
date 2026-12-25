@@ -111,7 +111,7 @@ export async function requireApiKey(c: Context<AppEnv>, next: Next) {
   // Tope por FILAS leídas (lib/filas-leidas.ts): el límite de D1 es de toda la cuenta y tumba la agenda.
   const real = c.env.DB;
   const id = await idLlave(llave);
-  const filas = await revisarFilas(real, id);
+  const filas = await revisarFilas(real, id, Date.now(), site.id);
   if (!filas.ok) {
     c.header?.('Retry-After', String(filas.segundos));
     return c.json({ error: filas.motivo }, 429);

@@ -84,6 +84,14 @@ describe('tope por filas leídas', () => {
     expect(r.ok).toBe(false);
   });
 
+  it('el tope de la llave es por sitio: un sitio lleno no corta a los demás', async () => {
+    const e = await montar();
+    const now = Date.parse('2026-12-25T20:00:00Z');
+    await anotarFilas(e.DB, 'maestra', 'uno', FILAS_POR_LLAVE_DIA, now);
+    expect((await revisarFilas(e.DB, 'maestra', now, 'uno')).ok).toBe(false);
+    expect((await revisarFilas(e.DB, 'maestra', now, 'dos')).ok).toBe(true);
+  });
+
   it('al otro día se reinicia', async () => {
     const e = await montar();
     const now = Date.parse('2026-12-25T20:00:00Z');

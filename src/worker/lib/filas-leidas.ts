@@ -9,7 +9,7 @@
  *
  * Aquí se cuenta lo que cada llamada leyó de verdad (meta.rows_read de D1) y se corta antes de que el
  * API se coma la cuenta:
- *  - por llave, al día: FILAS_POR_LLAVE_DIA (sumando todos los sitios de la llave);
+ *  - por llave y sitio, al día: FILAS_POR_LLAVE_DIA;
  *  - todo el API con llave junto, al día: FILAS_API_DIA. Lo que sobra queda para el tablero, la
  *    recolección de visitas y las otras apps de la cuenta.
  * Se guarda en la columna `filas` de topes_llave (la misma fila que cuenta las llamadas).
@@ -78,12 +78,17 @@ const diaUtc = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 export type TopeFilas = { ok: true } | { ok: false; segundos: number; motivo: string };
 
-/** ¿Esta llave (hash) y el API entero tienen todavía filas para hoy? */
-export async function revisarFilas(db: D1Database, llave: string, now = Date.now()): Promise<TopeFilas> {
+/**
+ * ¿Esta llave (hash) en este sitio, y el API entero, tienen todavía filas para hoy?
+ * Por llave Y sitio, como el tope de llamadas: la llave maestra la comparten todos los flujos de todos
+ * los sitios y 1 M para toda la operación cortaría llamadas legítimas. La cuenta la protege el total.
+ * Sin `sitio`, suma todos los sitios de la llave.
+ */
+export async function revisarFilas(db: D1Database, llave: string, now = Date.now(), sitio?: string): Promise<TopeFilas> {
   const dia = diaUtc(now);
   const r = await db
-    .prepare('SELECT COALESCE(SUM(filas), 0) AS total, COALESCE(SUM(CASE WHEN llave = ? THEN filas ELSE 0 END), 0) AS mia FROM topes_llave WHERE dia = ?')
-    .bind(llave, dia)
+    .prepare('SELECT COALESCE(SUM(filas), 0) AS total, COALESCE(SUM(CASE WHEN llave = ? AND (? IS NULL OR sitio = ?) THEN filas ELSE 0 END), 0) AS mia FROM topes_llave WHERE dia = ?')
+    .bind(llave, sitio ?? null, sitio ?? null, dia)
     .first<{ total: number; mia: number }>();
   const segundos = Math.max(1, Math.ceil((Date.parse(`${dia}T00:00:00Z`) + 24 * 3600_000 - now) / 1000));
   if (Number(r?.mia) >= FILAS_POR_LLAVE_DIA) {
