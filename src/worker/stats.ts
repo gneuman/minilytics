@@ -57,12 +57,16 @@ function filterSql(f: Filters): { sql: string; params: unknown[] } {
       params.push(v);
     }
   }
+  // INDEXED BY events_session (2026-12-25): sin él, SQLite elige events_site_type_time (site_id, type) y por
+  // CADA sesión recorre todos los pageviews del sitio desde siempre. Un breakdown con filtro de página leyó así
+  // ~23 M de filas por llamada (9.5 s) y 6 llamadas agotaron el límite diario de D1 de toda la cuenta.
+  // Con events_session solo lee los eventos de esa sesión. Ver test/eventos-indice.test.ts.
   if (f.page) {
-    parts.push(`EXISTS (SELECT 1 FROM events fe WHERE fe.site_id = s.site_id AND fe.session_id = s.id AND fe.type = 'pageview' AND fe.path = ?)`);
+    parts.push(`EXISTS (SELECT 1 FROM events fe INDEXED BY events_session WHERE fe.site_id = s.site_id AND fe.session_id = s.id AND fe.type = 'pageview' AND fe.path = ?)`);
     params.push(f.page);
   }
   if (f.goal) {
-    parts.push(`EXISTS (SELECT 1 FROM events fe WHERE fe.site_id = s.site_id AND fe.session_id = s.id AND fe.type = 'goal' AND fe.name = ?)`);
+    parts.push(`EXISTS (SELECT 1 FROM events fe INDEXED BY events_session WHERE fe.site_id = s.site_id AND fe.session_id = s.id AND fe.type = 'goal' AND fe.name = ?)`);
     params.push(f.goal);
   }
   return { sql: parts.length ? ' AND ' + parts.join(' AND ') : '', params };
