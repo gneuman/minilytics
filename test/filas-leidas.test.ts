@@ -2,7 +2,7 @@
 // Pasó el 27-nov, el 16-dic y el 25-dic. El tope de llamadas no alcanzaba (3,000 × ~6 mil filas = 18 M):
 // aquí se cuenta y se corta por filas leídas. Si este test truena, alguien quitó el tope por filas.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { requireApiKey } from '../src/worker/env';
+import { conTopeFilas, requireApiKey } from '../src/worker/env';
 import { FILAS_API_DIA, FILAS_POR_LLAVE_DIA, anotarFilas, contarFilas, revisarFilas } from '../src/worker/lib/filas-leidas';
 import { idLlave, reiniciarTopes } from '../src/worker/lib/tope-llave';
 import { d1 } from './d1';
@@ -90,6 +90,19 @@ describe('tope por filas leídas', () => {
     await anotarFilas(e.DB, 'h', 'uno', FILAS_POR_LLAVE_DIA, now);
     expect((await revisarFilas(e.DB, 'h', now)).ok).toBe(false);
     expect((await revisarFilas(e.DB, 'h', now + 5 * 3600_000)).ok).toBe(true);
+  });
+
+  it('el tablero también cuenta y se corta (llave «panel»)', async () => {
+    const e = await montar();
+    e.DB = conFilas(e.DB, 500);
+    const c = ctx(e);
+    await conTopeFilas(c, 'panel', 'uno', async () => {
+      await c.env.DB.prepare('SELECT COUNT(*) AS n FROM events').all();
+    });
+    expect((await e.DB.prepare('SELECT filas FROM topes_llave WHERE llave = ?').bind('panel').first()).filas).toBe(500);
+    await anotarFilas(e.DB, 'panel', 'uno', FILAS_POR_LLAVE_DIA);
+    const r: any = await conTopeFilas(ctx(e), 'panel', 'uno', async () => {});
+    expect(r.status).toBe(429);
   });
 
   it('los topes juntos quedan muy abajo del límite de la cuenta', () => {

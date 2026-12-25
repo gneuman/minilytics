@@ -106,12 +106,20 @@ export async function requireApiKey(c: Context<AppEnv>, next: Next) {
     return c.json({ error: tope.motivo }, 429);
   }
   c.set('site', site);
+  const id = await idLlave(llave);
+  return conTopeFilas(c, id, site.id, next);
+}
+
+/**
+ * Tope por FILAS leídas (lib/filas-leidas.ts) alrededor de una llamada: revisa lo gastado hoy por
+ * `llave` y por todos, cuenta lo que lee la llamada y lo anota al final. El límite de D1 es de toda la
+ * cuenta y al pasarlo cae también la agenda. Lo usan el API con llave y el tablero (llave «panel»).
+ */
+export async function conTopeFilas(c: Context<AppEnv>, llave: string, sitio: string, next: Next) {
   // Una llamada interna (el MCP llama al API por dentro) ya la cuenta la llamada de afuera.
   if (yaContado(c.env.DB)) return next();
-  // Tope por FILAS leídas (lib/filas-leidas.ts): el límite de D1 es de toda la cuenta y tumba la agenda.
   const real = c.env.DB;
-  const id = await idLlave(llave);
-  const filas = await revisarFilas(real, id);
+  const filas = await revisarFilas(real, llave);
   if (!filas.ok) {
     c.header?.('Retry-After', String(filas.segundos));
     return c.json({ error: filas.motivo }, 429);
@@ -123,7 +131,7 @@ export async function requireApiKey(c: Context<AppEnv>, next: Next) {
   } finally {
     c.env = { ...c.env, DB: real };
     // Si anotar falla, la llamada ya se respondió: va a los logs, no se traga en silencio.
-    await anotarFilas(real, id, site.id, acc.filas).catch((e) => console.error('anotarFilas', e));
+    await anotarFilas(real, llave, sitio, acc.filas).catch((e) => console.error('anotarFilas', e));
   }
 }
 

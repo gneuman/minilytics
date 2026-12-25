@@ -51,7 +51,7 @@ live in `src/worker/lib/tope-llave.ts`; don't raise them to make a loop fit. If 
 many pages, ask once for the aggregate (`breakdown` with `dim` and `limit`).
 
 On top of that, each call counts the **D1 rows it actually read**: **1,000,000 rows per key per day**
-(all its sites together) and **2,500,000 rows per day for the whole keyed API**. Past either, `429`
+(all its sites together) and **2,500,000 rows per day for the whole API** (keys and the dashboard together; the dashboard counts as key `panel`, 1,000,000 rows a day). Past either, `429`
 with `Retry-After`. Why: D1's free limit (5 M rows/day) is for the whole Cloudflare account, and
 when it runs out the booking page (gnb-agenda) and the other apps go down too (2026-12-25). Lives in
 `src/worker/lib/filas-leidas.ts`.
