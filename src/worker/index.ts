@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import { handleEvent } from './collect';
-import { conTopeFilas, forgetSite, getSite, requireApiKey, type AppEnv, type Site, type Who } from './env';
+import { forgetSite, getSite, requireApiKey, type AppEnv, type Site, type Who } from './env';
 import { AGENTES, agentesDelSitio, avanzar, configurarAgente, costos, decidir, esLlaveAgentes, ficha, guardarFicha, marcarHecho, mesDe, nuevaLlaveAgentes, proponer, trabajos } from './agentes';
 import { handleEventApi } from './events';
 import { hashPassword, passwordsMatch, randomId, signToken, verifyPassword, verifyToken } from './lib/crypto';
@@ -438,9 +438,7 @@ const requireAuth = async (c: Context<AppEnv>, next: Next) => {
   // Clients only read: no settings, keys, funnels, attribution or syncing.
   if (who.role === 'client' && c.req.method !== 'GET') return c.json({ error: 'Solo lectura' }, 403);
   c.set('who', who);
-  // El tablero también cuenta filas leídas (llave «panel»): una pantalla pesada no puede tumbar la cuenta.
-  const sitio = /^\/api\/sites\/([^/]+)/.exec(new URL(c.req.url).pathname)?.[1] ?? '-';
-  return conTopeFilas(c, 'panel', sitio, next);
+  await next();
 };
 const requireAdmin = async (c: Context<AppEnv>, next: Next) => {
   if (c.get('who')?.role !== 'admin') return c.json({ error: 'Solo el administrador' }, 403);
