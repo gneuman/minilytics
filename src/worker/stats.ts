@@ -5,6 +5,7 @@ import { cambiosPorBucket, impacto, listaCambios, type CambioDbRow, type CambioR
 import { normalizePath } from './collect';
 import { currencyDecimals } from './payments';
 import { decisiones } from './atribucion';
+import { sinBotsSql } from './lib/bots-probables';
 
 /** Filters that live on the session row (clicking a row in the dashboard adds one of these). */
 const SESSION_FILTERS = [
@@ -92,7 +93,7 @@ export function makeCtx(c: Context<AppEnv>): Ctx {
 function sessionsWhere(ctx: Ctx, from = ctx.range.from, to = ctx.range.to) {
   const f = filterSql(ctx.filters);
   return {
-    sql: `s.site_id = ? AND s.started_at >= ? AND s.started_at < ?${f.sql}`,
+    sql: `s.site_id = ? AND s.started_at >= ? AND s.started_at < ? AND ${sinBotsSql()}${f.sql}`,
     params: [ctx.site.id, from, to, ...f.params],
   };
 }
@@ -246,7 +247,7 @@ export async function cambios(ctx: Ctx) {
     db
       .prepare(
         `SELECT ${sb} AS dia, COUNT(DISTINCT s.visitor_id) AS visitors FROM sessions s
-         WHERE s.site_id = ? AND s.started_at >= ? AND s.started_at < ? AND s.visitor_id NOT LIKE 'ext:%'
+         WHERE s.site_id = ? AND s.started_at >= ? AND s.started_at < ? AND s.visitor_id NOT LIKE 'ext:%' AND ${sinBotsSql()}
          GROUP BY dia`,
       )
       .bind(site.id, range.from - 8 * DAY, Math.min(range.to + 9 * DAY, now)),

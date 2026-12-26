@@ -6,6 +6,7 @@
 import type { Env, Site } from './env';
 import { currencyDecimals } from './payments';
 import { isoDay, type GscKpis } from './seo';
+import { sinBotsSql } from './lib/bots-probables';
 
 const DAY = 86_400_000;
 const PERIOD_DAYS: Record<string, number> = { '7d': 7, '28d': 28, '90d': 90, '12m': 364 };
@@ -53,9 +54,9 @@ export async function portfolio(env: Env, period: string, grupo = 'mios') {
         } ORDER BY pinned DESC, position IS NULL, position, created_at`,
       )
       .bind(grupo),
-    db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id').bind(from, now),
-    db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id').bind(prevFrom, from),
-    db.prepare(`SELECT site_id, ${day} AS d, COUNT(DISTINCT visitor_id) AS v FROM sessions WHERE started_at >= ? AND started_at < ? GROUP BY site_id, d`).bind(prevFrom, now),
+    db.prepare(`SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? AND ${sinBotsSql('')} GROUP BY site_id`).bind(from, now),
+    db.prepare(`SELECT site_id, COUNT(DISTINCT visitor_id) AS v, COALESCE(SUM(pageviews), 0) AS pv FROM sessions WHERE started_at >= ? AND started_at < ? AND ${sinBotsSql('')} GROUP BY site_id`).bind(prevFrom, from),
+    db.prepare(`SELECT site_id, ${day} AS d, COUNT(DISTINCT visitor_id) AS v FROM sessions WHERE started_at >= ? AND started_at < ? AND ${sinBotsSql('')} GROUP BY site_id, d`).bind(prevFrom, now),
     db.prepare('SELECT site_id, COALESCE(SUM(amount), 0) AS r FROM payments WHERE ts >= ? AND ts < ? GROUP BY site_id').bind(from, now),
     db.prepare('SELECT site_id, COALESCE(SUM(amount), 0) AS r FROM payments WHERE ts >= ? AND ts < ? GROUP BY site_id').bind(prevFrom, from),
     db.prepare('SELECT site_id, COUNT(DISTINCT visitor_id) AS n FROM sessions WHERE started_at > ? AND last_seen_at > ? GROUP BY site_id').bind(now - 6 * 3_600_000, now - 5 * 60_000),
