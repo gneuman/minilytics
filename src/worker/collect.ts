@@ -86,6 +86,8 @@ export interface Geo {
   city: string | null;
   lat: number | null;
   lon: number | null;
+  /** Red de origen (cf.asOrganization). Solo sin proxy: detrás de uno, Cloudflare ve la red del proxy. */
+  red?: string | null;
 }
 
 /** City-level coordinates, rounded to 2 decimals (~1 km) so no precise location is ever stored. */
@@ -123,6 +125,7 @@ function geoOf(c: Context<AppEnv>): Geo {
     city: (cf?.city as string) ?? null,
     lat: coord(cf?.latitude, 90),
     lon: coord(cf?.longitude, 180),
+    red: clip(cf?.asOrganization, 100),
   };
 }
 
@@ -334,8 +337,8 @@ function newSession(
       .prepare(
         `INSERT OR IGNORE INTO sessions (site_id, id, visitor_id, started_at, last_seen_at, pageviews, hostname, entry_page, exit_page,
           referrer, referrer_domain, source, channel, utm_source, utm_medium, utm_campaign, utm_term, utm_content, ref,
-          country, region, city, browser, os, device, lat, lon)
-         VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          country, region, city, browser, os, device, lat, lon, red)
+         VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         site.id,
@@ -364,6 +367,7 @@ function newSession(
         device,
         geo.lat,
         geo.lon,
+        geo.red ?? null,
       ),
     // Separate statement so concurrent first events (pageview + goal racing) never double count.
     ...(pageviews
