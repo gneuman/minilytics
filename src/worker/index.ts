@@ -43,6 +43,7 @@ import { anotacionesDe, seoSemanas } from './semanas';
 import { guardarDesdeCuerpo, listaRedirects, borrarRedirect, seoBorrarRedirect, seoGuardarRedirects, seoRedirects } from './redirects';
 import { g404Barrido, g404Decisiones, g404GuardarUmbral, g404Issue, g404Lista, g404Umbral } from './guardian404';
 import { TABLAS_DEL_SITIO } from './borrar-sitio';
+import { sinBotsSql } from './lib/bots-probables';
 
 const app = new Hono<AppEnv>();
 const AUTH_COOKIE = 'ml_auth';
@@ -498,7 +499,7 @@ app.get('/api/sites', async (c) => {
     c.env.DB.prepare(
       `SELECT site_id, COUNT(DISTINCT visitor_id) AS visitors,
               COUNT(DISTINCT CASE WHEN last_seen_at > ? THEN visitor_id END) AS online
-       FROM sessions WHERE started_at > ? GROUP BY site_id`,
+       FROM sessions WHERE started_at > ? AND ${sinBotsSql('')} GROUP BY site_id`,
     ).bind(now - 5 * 60_000, now - 86_400_000),
   ]);
   const by = new Map((stats.results as any[]).map((r) => [r.site_id, r]));

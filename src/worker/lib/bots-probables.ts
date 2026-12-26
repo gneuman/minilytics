@@ -11,6 +11,10 @@
  * Qué cuenta como bot: escritorio, desde uno de estos países, una sola página y ninguna meta. No se
  * borra nada: la fila sigue en D1 y la regla solo la deja fuera de los números. Una visita de Singapur
  * desde el celular, con dos páginas o con una meta, sí cuenta.
+ *
+ * Dónde NO se aplica, a propósito: el desglose de páginas y el embudo sin filtros leen `events` sin unir con
+ * `sessions`. Unirlos siempre sumaría lecturas de D1 (límite de 5 M/día de toda la cuenta). Ahí los bots siguen
+ * sumando ~1 página vista cada uno. Tampoco en «en línea ahora» (ventana de 5 min).
  */
 export const PAISES_BOT = ['SG'] as const;
 
