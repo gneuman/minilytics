@@ -82,3 +82,22 @@ describe('los cambios entran por su índice parcial', () => {
     for (const step of steps) expect(step).toMatch(/^SEARCH (e|events) USING INDEX events_cambio_time \(site_id=\? AND ts>\? AND ts<\?\)/);
   });
 });
+
+/**
+ * Regresión del 2026-12-25: el flujo de agentes de producto pidió visitas por página de entrada filtradas por página
+ * (breakdown dim=entry_page con filtro page) para 6 productos. El EXISTS sobre eventos entraba por
+ * events_site_type_time (site_id, type) y recorría todos los pageviews del sitio por cada sesión: ~23 M filas por
+ * llamada, 6 llamadas y D1 bloqueado el resto del día. El filtro tiene que entrar por la sesión.
+ */
+describe('el filtro por página o meta entra por la sesión', () => {
+  it.each([
+    ['visitas por página de entrada filtradas por página', JSON.stringify({ page: '/productos/x' }), 'entry_page'],
+    ['fuentes filtradas por meta', JSON.stringify({ goal: 'compra' }), 'source'],
+  ])('%s', async (_name, filters, dim) => {
+    const plans: Plan[] = [];
+    await breakdown(ctx(d1(schemaDb(), plans), filters), dim as Parameters<typeof breakdown>[1]);
+    const steps = plans.filter(({ sql }) => /EXISTS \(SELECT 1 FROM events fe/.test(sql)).flatMap(({ plan }) => plan.filter((d) => /\bfe\b/.test(d)));
+    expect(steps.length).toBeGreaterThan(0);
+    for (const step of steps) expect(step).toMatch(/USING (COVERING )?INDEX events_session\b/);
+  });
+});

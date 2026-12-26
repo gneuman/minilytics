@@ -1,6 +1,7 @@
 import type { Context, Next } from 'hono';
 import { esLlaveAgentes } from './agentes';
-import { revisarTope } from './lib/tope-llave';
+import { anotarFilas, contarFilas, revisarFilas, yaContado } from './lib/filas-leidas';
+import { idLlave, revisarTope } from './lib/tope-llave';
 
 export interface Env {
   DB: D1Database;
@@ -105,7 +106,26 @@ export async function requireApiKey(c: Context<AppEnv>, next: Next) {
     return c.json({ error: tope.motivo }, 429);
   }
   c.set('site', site);
-  await next();
+  // Una llamada interna (el MCP llama al API por dentro) ya la cuenta la llamada de afuera.
+  if (yaContado(c.env.DB)) return next();
+  // Tope por FILAS leídas (lib/filas-leidas.ts): el límite de D1 es de toda la cuenta y tumba la agenda.
+  const real = c.env.DB;
+  const id = await idLlave(llave);
+  const filas = await revisarFilas(real, id, Date.now(), site.id);
+  if (!filas.ok) {
+    c.header?.('Retry-After', String(filas.segundos));
+    return c.json({ error: filas.motivo }, 429);
+  }
+  const acc = { filas: 0 };
+  c.env = { ...c.env, DB: contarFilas(real, acc) };
+  try {
+    await next();
+  } finally {
+    c.env = { ...c.env, DB: real };
+    // Si anotar falla, la llamada ya se respondió: va a los logs, no se traga en silencio.
+    // Sin filas leídas no se escribe: el plan gratis también limita las escrituras de la cuenta.
+    if (acc.filas > 0) await anotarFilas(real, id, site.id, acc.filas).catch((e) => console.error('anotarFilas', e));
+  }
 }
 
 /**
