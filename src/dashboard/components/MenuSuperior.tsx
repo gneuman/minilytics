@@ -43,6 +43,7 @@ export function MenuSuperior({ path }: { path: string }) {
   const delSitio = siteId
     ? [
         { a: `/site/${siteId}`, texto: t('nav.overview'), activo: resto === '' || resto === '/' },
+        { a: `/site/${siteId}/cerebro`, texto: t('nav.brain'), activo: resto.startsWith('/cerebro') },
         { a: `/site/${siteId}/paginas`, texto: t('nav.pages'), activo: resto.startsWith('/paginas') },
         { a: `/site/${siteId}/flujos`, texto: t('nav.flows'), activo: resto.startsWith('/flujos') },
         { a: `/site/${siteId}/seo/reportes`, texto: t('nav.reports'), activo: resto.startsWith('/seo/reportes') },
@@ -61,7 +62,7 @@ export function MenuSuperior({ path }: { path: string }) {
   /** Switching site keeps you in the same section (reports stay reports, settings stay settings). */
   function cambiarSitio(id: string) {
     if (!id) return;
-    const seccion = resto.startsWith('/paginas') ? '/paginas' : resto.startsWith('/flujos') ? '/flujos' : resto.startsWith('/seo/reportes') ? '/seo/reportes' : resto.startsWith('/ia') ? '/ia' : resto.startsWith('/404') ? '/404' : resto.startsWith('/por-aprobar') ? '/por-aprobar' : resto.startsWith('/atribuir') ? '/atribuir' : resto.startsWith('/settings') ? '/settings' : '';
+    const seccion = resto.startsWith('/paginas') ? '/paginas' : resto.startsWith('/flujos') ? '/flujos' : resto.startsWith('/seo/reportes') ? '/seo/reportes' : resto.startsWith('/ia') ? '/ia' : resto.startsWith('/404') ? '/404' : resto.startsWith('/cerebro') ? '/cerebro' : resto.startsWith('/por-aprobar') ? '/por-aprobar' : resto.startsWith('/atribuir') ? '/atribuir' : resto.startsWith('/settings') ? '/settings' : '';
     navigate(`/site/${id}${seccion}`);
   }
 

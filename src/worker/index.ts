@@ -38,6 +38,7 @@ import { iaCitadas, iaRevisarCitadas, iaSeguirCitada } from './citadas';
 import { iaEstado, iaGoogle, iaGoogleImportar, iaGuardarPreguntas, iaRespuesta, iaRevisar, iaSemanal, iaTrafico, revisarSemana } from './visibilidad';
 import { catalogo, correr } from './flujos';
 import { seoContexto, seoGuardarContexto, seoSiguiente } from './siguiente';
+import { CerebroError, cerebroAprendido, cerebroExportar, cerebroIdea, cerebroImportar, cerebroJuez, cerebroMetas, cerebroNumeros, cerebroPrueba, cerebroResumen, cerebroSemana, importar } from './cerebro';
 import { seoPaginas, seoPrioridades } from './paginas';
 import { anotacionesDe, seoSemanas } from './semanas';
 import { guardarDesdeCuerpo, listaRedirects, borrarRedirect, seoBorrarRedirect, seoGuardarRedirects, seoRedirects } from './redirects';
@@ -275,6 +276,20 @@ app.post('/api/v1/seo/indexacion/revisar', seoRevisarIndexacion);
 app.get('/api/v1/seo/siguiente', seoSiguiente);
 app.get('/api/v1/seo/contexto', seoContexto);
 app.put('/api/v1/seo/contexto', seoGuardarContexto);
+// Cerebro de marketing por sitio (GRO-1447): meta, cuaderno de pruebas, ideas, juez y página del lunes. See src/worker/cerebro.ts.
+app.use('/api/v1/cerebro', keyOAgente);
+app.use('/api/v1/cerebro/*', keyOAgente);
+app.get('/api/v1/cerebro', cerebroResumen);
+app.get('/api/v1/cerebro/juez', cerebroJuez);
+app.put('/api/v1/cerebro/metas', cerebroMetas);
+app.post('/api/v1/cerebro/pruebas', cerebroPrueba);
+app.post('/api/v1/cerebro/ideas', cerebroIdea);
+app.put('/api/v1/cerebro/aprendido', cerebroAprendido);
+app.get('/api/v1/cerebro/semanas/:lunes', cerebroSemana);
+app.put('/api/v1/cerebro/semanas/:lunes', cerebroSemana);
+app.post('/api/v1/cerebro/numeros', cerebroNumeros);
+app.get('/api/v1/cerebro/exportar', cerebroExportar);
+app.put('/api/v1/cerebro/importar', cerebroImportar);
 // 301s: the old URL adds up inside the new one (pages, resumen, oportunidades). See src/worker/redirects.ts.
 app.get('/api/v1/seo/redirects', seoRedirects);
 app.post('/api/v1/seo/redirects', seoGuardarRedirects);
@@ -723,6 +738,16 @@ app.post('/api/sites', async (c) => {
   )
     .bind(site.id, site.name, site.domain, site.timezone, site.currency, site.api_key, null, site.created_at)
     .run();
+  // Día 0: el cerebro de marketing nace con el sitio (vacío, su primer paso es la meta) o con el JSON del onboarding.
+  const cerebro = (b as { cerebro?: unknown }).cerebro;
+  if (cerebro && typeof cerebro === 'object') {
+    try {
+      await importar(c.env, site, cerebro, 'alta');
+    } catch (e) {
+      if (!(e instanceof CerebroError)) throw e;
+      return c.json({ ...publicSite(site), cerebro_error: e.message });
+    }
+  }
   return c.json(publicSite(site));
 });
 
@@ -972,6 +997,7 @@ app.post('/api/sites/:id/seo/sync', async (c) => {
 // ---------- stats
 
 app.get('/api/sites/:id/guardian404', g404Lista);
+app.get('/api/sites/:id/cerebro', cerebroResumen);
 app.put('/api/sites/:id/guardian404/umbral', requireAdmin, g404GuardarUmbral);
 app.get('/api/sites/:id/overview', async (c) => c.json(await overview(makeCtx(c))));
 

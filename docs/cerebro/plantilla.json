@@ -1,0 +1,13 @@
+{
+  "cerebro": 1,
+  "aprobada_por": "Nombre del dueño que dijo que sí a la meta",
+  "verdad": "# Lo que es verdad del negocio\n\n## Qué vende\n\n## A quién (y con qué palabras lo dice el cliente)\n\n## Pruebas (casos, cifras con permiso)\n\n## Competidores\n\n## Páginas que venden\n",
+  "metas": [
+    { "meta": "Reuniones de venta agendadas", "numero": "reuniones", "cuenta": 28, "inicio": 0, "objetivo": 10, "fecha": "2027-03-31" }
+  ],
+  "pruebas": [],
+  "ideas": [],
+  "aprendido": "# Lo aprendido\n\nSe lee antes de cada trabajo de marketing. Solo se escribe con lo que dice el juez.\n\n## Reglas de la casa\n\nFuncionó dos veces, en fechas distintas, y el dueño dijo que sí.\n\n## Repetir para confirmar\n\nFuncionó una vez.\n\n## Dejó de funcionar\n\n## Por saber\n",
+  "semanas": [],
+  "numeros": []
+}

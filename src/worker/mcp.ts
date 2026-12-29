@@ -13,6 +13,7 @@ import { cacheSet } from './seo';
 import { SEO_TOOLS, SEO_TOOL_NAMES, SeoToolError, callSeoTool, type Api } from './mcp-seo';
 import { TIMON_PROMPTS } from './timon-skills.gen';
 import { AI_TOOLS, AI_TOOL_NAMES, AiToolError, callAiTool } from './mcp-ia';
+import { CEREBRO_TOOLS, CEREBRO_TOOL_NAMES, CerebroToolError, callCerebroTool } from './mcp-cerebro';
 import { STARTER_PROMPTS } from './starter-skills.gen';
 import { STARTER_TOOLS, STARTER_TOOL_NAMES, StarterError, callStarterTool, starterActivo } from './starter';
 
@@ -31,6 +32,7 @@ const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05
 const LATEST = '2025-06-18';
 
 const INSTRUCTIONS = `Minilytics is the site owner's web analytics with revenue attribution: it links each payment (Stripe, Dodo Payments or its API) to the visitor and traffic source that brought it. This connection is for one website: the one its key belongs to.
+- Marketing brain: before any marketing work (content, offers, campaigns, growth ideas) call cerebro_next. It says the goal (a number and a date, set only by the owner), the one test running now, the ideas and what to do next. One test at a time; tests are logged before they go out; the judge (cerebro_verdict) decides what worked.
 - Periods: today, yesterday, 24h, 48h, 7d, 30d (default), 90d, 12m, all, or custom with from/to dates (YYYY-MM-DD, inclusive, in the site's timezone).
 - Money is in major units of the site's currency (e.g. 199.00 MXN). Refunds are negative.
 - "visitors" are unique people, "sessions" are visits. Bounce = a visit with one pageview and no goal.
@@ -539,7 +541,7 @@ export function getPrompt(name: string, args: Record<string, unknown> = {}, site
   return { description: p.description, messages: [{ role: 'user', content: { type: 'text', text: p.text + tarea } }] };
 }
 
-export const ALL_TOOLS = [...TOOLS, ...SEO_TOOLS, ...AI_TOOLS];
+export const ALL_TOOLS = [...TOOLS, ...CEREBRO_TOOLS, ...SEO_TOOLS, ...AI_TOOLS];
 const toolsDe = (site: Site) => (starterActivo(site) ? [...ALL_TOOLS, ...STARTER_TOOLS] : ALL_TOOLS);
 
 export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey: string, api?: Api): Promise<object | null> {
@@ -587,13 +589,16 @@ export async function handleRpc(env: Env, site: Site, msg: RpcRequest, limitKey:
         else if (SEO_TOOL_NAMES.has(name)) {
           if (!api) throw new ToolError('SEO tools are not available on this connection.');
           data = await callSeoTool(api, name, args);
+        } else if (CEREBRO_TOOL_NAMES.has(name)) {
+          if (!api) throw new ToolError('Marketing brain tools are not available on this connection.');
+          data = await callCerebroTool(api, name, args);
         } else if (AI_TOOL_NAMES.has(name)) {
           if (!api) throw new ToolError('AI visibility tools are not available on this connection.');
           data = await callAiTool(api, name, args);
         } else data = await callTool(env, site, name, args);
         return rpcResult(msg.id, { content: [{ type: 'text', text: JSON.stringify(data) }] });
       } catch (e) {
-        const known = e instanceof ToolError || e instanceof SeoToolError || e instanceof AiToolError || e instanceof StarterError;
+        const known = e instanceof ToolError || e instanceof SeoToolError || e instanceof AiToolError || e instanceof CerebroToolError || e instanceof StarterError;
         const text = known ? (e as Error).message : `Minilytics error: ${(e as Error).message}`;
         if (!known) console.error('mcp tool failed', name, e);
         return rpcResult(msg.id, { isError: true, content: [{ type: 'text', text }] });

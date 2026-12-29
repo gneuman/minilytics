@@ -10,4 +10,5 @@ export const TABLAS_DEL_SITIO = [
   'seo_reportes', 'seo_articulos', 'seo_comentarios', 'seo_imagenes', 'seo_cambios', 'seo_descartes', 'seo_indexacion',
   'seo_contexto', 'seo_redirects', 'seo_comprador', 'ia_citadas',
   'sitio_agentes', 'sitio_ficha', 'trabajos',
+  'cerebro_metas', 'cerebro_pruebas', 'cerebro_ideas', 'cerebro_numeros', 'cerebro_textos',
 ] as const;
