@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { classify } from '../shared/sources';
 import { getSite, type AppEnv, type Site } from './env';
 import { isOwnerVisit } from './owner';
-import { isBot, isDatacenter, parseUA } from './lib/ua';
+import { esCombinacionImposible, esHeadlessPorPista, isBot, isDatacenter, parseUA } from './lib/ua';
 import { creditedSessionSql } from './payments';
 
 const TYPES = new Set(['pageview', 'goal', 'outbound', 'ping', 'identify']);
@@ -59,6 +59,8 @@ export async function handleEvent(c: Context<AppEnv>) {
 
   const ua = c.req.header('user-agent') ?? '';
   if (isBot(ua)) return c.body(null, 202);
+  // Bots que fingen ser navegador: la pista de marca los delata, o una pantalla de celular con navegador de escritorio.
+  if (esHeadlessPorPista(c.req.header('sec-ch-ua')) || esCombinacionImposible(ua, Number(body.sw) || undefined)) return c.body(null, 202);
   const asOrg = (c.req.raw as { cf?: { asOrganization?: string } }).cf?.asOrganization;
   if (isDatacenter(asOrg)) return c.body(null, 202);
 

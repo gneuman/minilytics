@@ -22,10 +22,15 @@ export const PAISES_BOT = ['SG'] as const;
 export function sinBotsSql(a = 's.'): string {
   const paises = PAISES_BOT.map((p) => `'${p}'`).join(', ');
   // COALESCE: con país o dispositivo NULL, NOT(NULL AND …) da NULL y la fila se perdería.
-  return `NOT (COALESCE(${a}country, '') IN (${paises}) AND COALESCE(${a}device, '') = 'Desktop' AND ${a}pageviews <= 1 AND ${a}goals = 0)`;
+  // 29-dic: «celular» con sistema de escritorio y navegador Chromium, de cualquier país, una página y sin metas.
+  // Es la combinación imposible que desde hoy ya no entra (lib/ua.ts, esCombinacionImposible); esto limpia lo de antes.
+  const imposible = `(COALESCE(${a}device, '') = 'Mobile' AND COALESCE(${a}os, '') IN ('Windows', 'Mac OS', 'Linux') AND COALESCE(${a}browser, '') IN ('Chrome', 'Edge') AND ${a}pageviews <= 1 AND ${a}goals = 0)`;
+  return `NOT (COALESCE(${a}country, '') IN (${paises}) AND COALESCE(${a}device, '') = 'Desktop' AND ${a}pageviews <= 1 AND ${a}goals = 0) AND NOT ${imposible}`;
 }
 
 /** La misma regla para una visita ya leída (pruebas y reportes). */
-export function esBotProbable(s: { country: string | null; device: string | null; pageviews: number; goals: number }): boolean {
-  return (PAISES_BOT as readonly string[]).includes(s.country ?? '') && s.device === 'Desktop' && s.pageviews <= 1 && s.goals === 0;
+export function esBotProbable(s: { country: string | null; device: string | null; pageviews: number; goals: number; os?: string | null; browser?: string | null }): boolean {
+  if (s.pageviews > 1 || s.goals !== 0) return false;
+  if ((PAISES_BOT as readonly string[]).includes(s.country ?? '') && s.device === 'Desktop') return true;
+  return s.device === 'Mobile' && ['Windows', 'Mac OS', 'Linux'].includes(s.os ?? '') && ['Chrome', 'Edge'].includes(s.browser ?? '');
 }
