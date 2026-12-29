@@ -10,10 +10,14 @@ import { d1 } from './d1';
 const ctx = { waitUntil() {}, passThroughOnException() {} } as any;
 const DIA = 86_400_000;
 
+// El tope de llamadas es por llave y vive en memoria: cada prueba usa llaves nuevas para no toparse con 60 por minuto.
+let llaves = { uno: 'ml_uno', dos: 'ml_dos' };
 async function setup() {
   const DB = d1();
-  await DB.prepare("INSERT INTO sites (id, name, domain, timezone, currency, api_key, created_at) VALUES ('s1', 'Uno', 'uno.mx', 'UTC', 'MXN', 'ml_uno', 0)").run();
-  await DB.prepare("INSERT INTO sites (id, name, domain, timezone, currency, api_key, created_at) VALUES ('s2', 'Dos', 'dos.mx', 'UTC', 'MXN', 'ml_dos', 0)").run();
+  const n = Math.random().toString(36).slice(2, 10);
+  llaves = { uno: `ml_uno_${n}`, dos: `ml_dos_${n}` };
+  await DB.prepare("INSERT INTO sites (id, name, domain, timezone, currency, api_key, created_at) VALUES ('s1', 'Uno', 'uno.mx', 'UTC', 'MXN', ?, 0)").bind(llaves.uno).run();
+  await DB.prepare("INSERT INTO sites (id, name, domain, timezone, currency, api_key, created_at) VALUES ('s2', 'Dos', 'dos.mx', 'UTC', 'MXN', ?, 0)").bind(llaves.dos).run();
   return { DB, ASSETS: { fetch: async () => new Response('') }, ADMIN_PASSWORD: 'pw', SESSION_SECRET: 'secret-secret-secret-secret-secret' } as any;
 }
 
@@ -21,7 +25,7 @@ const pedir = async (e: any, path: string, init: { method?: string; body?: unkno
   const r = await app.fetch(
     new Request(`https://a.example${path}`, {
       method: init.method ?? 'GET',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${init.key ?? 'ml_uno'}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${init.key === 'ml_dos' ? llaves.dos : init.key === 'ml_nada' ? 'ml_nada' : (init.key ?? llaves.uno)}` },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     }),
     e,
@@ -30,7 +34,7 @@ const pedir = async (e: any, path: string, init: { method?: string; body?: unkno
   return { status: r.status, body: (await r.json()) as any };
 };
 
-const mcp = async (e: any, name: string, args: Record<string, unknown> = {}, key = 'ml_uno') => {
+const mcp = async (e: any, name: string, args: Record<string, unknown> = {}, key?: string) => {
   const r = await pedir(e, '/mcp', { method: 'POST', key, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } });
   const res = r.body.result;
   return { error: res.isError ? res.content[0].text : null, data: res.isError ? null : JSON.parse(res.content[0].text) };
@@ -159,6 +163,33 @@ describe('cerebro de marketing', () => {
     expect(site.cerebro_error).toBeUndefined();
     const m = await e.DB.prepare('SELECT meta, quien FROM cerebro_metas WHERE site_id = ?').bind(site.id).all();
     expect(m.results).toEqual([{ meta: 'Cotizaciones', quien: 'Cliente' }]);
+  });
+
+  it('una importación mala no deja nada a medias, y la historia larga sí entra', async () => {
+    const e = await setup();
+    const meta = { meta: 'Reuniones', numero: 'reuniones', cuenta: 28, objetivo: 12, fecha: '2027-01-26' };
+    await mcp(e, 'cerebro_set_goal', { goals: [meta], approved_by: 'Dueño' });
+    const dup = { cerebro: 1, aprobada_por: 'X', metas: [{ ...meta, objetivo: 99 }], numeros: [{ fecha: '2026-01-01', numero: 'r', valor: 1 }, { fecha: '2026-01-01', numero: 'r', valor: 2 }] };
+    expect((await pedir(e, '/api/v1/cerebro/importar', { method: 'PUT', body: dup })).status).toBe(400);
+    expect((await pedir(e, '/api/v1/cerebro')).body.metas[0].objetivo).toBe(12);
+    const sinQuien = { cerebro: 1, aprobada_por: 'Ana', metas: [meta, { ...meta, quien: '' }, { ...meta, objetivo: 5, quien: '' }] };
+    expect((await pedir(e, '/api/v1/cerebro/importar', { method: 'PUT', body: { ...sinQuien, aprobada_por: '' } })).status).toBe(400);
+    expect((await pedir(e, '/api/v1/cerebro/importar', { method: 'PUT', body: { cerebro: 1, semanas: [{ fecha: '2027-01-05', texto: 'martes no' }] } })).status).toBe(400);
+    expect((await pedir(e, '/api/v1/cerebro/importar', { method: 'PUT', body: { cerebro: 1, metas: [] } })).status).toBe(200);
+    expect((await pedir(e, '/api/v1/cerebro')).body.metas).toHaveLength(1); // lista vacía = no trae metas
+    expect((await pedir(e, '/api/v1/cerebro/metas', { method: 'PUT', body: { metas: [], aprobada_por: 'x' } })).status).toBe(400);
+    const largo = Array.from({ length: 2500 }, (_, i) => ({ fecha: new Date(Date.UTC(2020, 0, 1) + i * DIA).toISOString().slice(0, 10), numero: 'contactos', valor: i % 3 }));
+    expect((await pedir(e, '/api/v1/cerebro/importar', { method: 'PUT', body: { cerebro: 1, numeros: largo } })).body.numeros).toBe(2500);
+  });
+
+  it('cambiar una idea cambia solo lo que se manda', async () => {
+    const e = await setup();
+    await mcp(e, 'cerebro_add_idea', { idea: 'Webinar' });
+    await mcp(e, 'cerebro_add_idea', { id: '1', estado: 'aprobada' });
+    await mcp(e, 'cerebro_add_idea', { id: '1', idea: 'Webinar mensual' });
+    const r = await pedir(e, '/api/v1/cerebro');
+    expect(r.body.ideas_abiertas).toEqual([expect.objectContaining({ id: '1', idea: 'Webinar mensual', estado: 'aprobada' })]);
+    expect((await mcp(e, 'cerebro_add_idea', { id: '9', estado: 'probada' })).error).toMatch(/No hay idea 9/);
   });
 
   it('la plantilla del onboarding se instala tal cual', async () => {

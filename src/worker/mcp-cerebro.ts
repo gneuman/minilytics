@@ -85,7 +85,7 @@ export const CEREBRO_TOOLS = [
   {
     name: 'cerebro_add_idea',
     title: 'Add an idea',
-    description: 'Save an idea for later (or change an existing idea\'s state by sending its id and estado). Ideas wait here; the weekly review picks at most one as the next test.',
+    description: 'Save an idea for later. To change an existing idea, send its id with only what changes (estado and/or idea). Ideas wait here; the weekly review picks at most one as the next test.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -94,10 +94,9 @@ export const CEREBRO_TOOLS = [
         por_que: { type: 'string' },
         meta: { type: 'string', description: 'The goal number it serves.' },
         quien: { type: 'string' },
-        id: { type: 'string', description: 'Only to change the state of an existing idea.' },
+        id: { type: 'string', description: 'Only to change an existing idea.' },
         estado: { type: 'string', enum: ['nueva', 'aprobada', 'probada', 'descartada'] },
       },
-      required: ['idea'],
       additionalProperties: false,
     },
     annotations: escribe('Add an idea'),

@@ -234,13 +234,13 @@ export function validarPrueba(p: any): Omit<FilaPrueba, 'id'> & { id?: string } 
   return { id, fecha, que, por_que: texto(p?.por_que, 1000) || null, numero, espera, dias, quien: texto(p?.quien, 60) || null, meta: texto(p?.meta, 60) || null };
 }
 
-export function validarIdea(x: any, hoy: string): Omit<FilaIdea, 'id'> & { id?: string } {
+export function validarIdea(x: any, hoy: string): Omit<FilaIdea, 'id' | 'estado'> & { id?: string; estado: string | null } {
   const idea = texto(x?.idea, 1000);
-  if (!idea) throw new CerebroError('Falta «idea».');
-  const estado = texto(x?.estado, 20) || 'nueva';
-  if (!ESTADOS_IDEA.includes(estado)) throw new CerebroError(`«estado» es uno de: ${ESTADOS_IDEA.join(', ')}.`);
-  const fecha = esDia(x?.fecha) ? x.fecha : hoy;
   const id = x?.id == null || x.id === '' ? undefined : texto(String(x.id), 40);
+  if (!idea && !id) throw new CerebroError('Falta «idea».');
+  const estado = texto(x?.estado, 20) || null;
+  if (estado && !ESTADOS_IDEA.includes(estado)) throw new CerebroError(`«estado» es uno de: ${ESTADOS_IDEA.join(', ')}.`);
+  const fecha = esDia(x?.fecha) ? x.fecha : hoy;
   return { id, fecha, idea, trabajo: texto(x?.trabajo, 20) || null, por_que: texto(x?.por_que, 1000) || null, quien: texto(x?.quien, 60) || null, estado, meta: texto(x?.meta, 60) || null };
 }
 
@@ -262,7 +262,7 @@ async function siguienteId(env: Env, tabla: 'cerebro_pruebas' | 'cerebro_ideas',
 }
 
 export async function guardarMetas(env: Env, siteId: string, metas: unknown, aprobadaPor: string) {
-  if (!Array.isArray(metas) || metas.length > 5) throw new CerebroError('«metas» es una lista de 1 a 5 metas.');
+  if (!Array.isArray(metas) || metas.length < 1 || metas.length > 5) throw new CerebroError('«metas» es una lista de 1 a 5 metas.');
   if (!aprobadaPor) throw new CerebroError('La meta solo la pone el dueño: manda «aprobada_por» con su nombre. Si no la ha dicho, pregúntale antes; no la inventes.');
   const filas = metas.map((m, i) => validarMeta(m, i));
   const ahora = Date.now();
@@ -286,13 +286,21 @@ export async function anotarPrueba(env: Env, siteId: string, p: ReturnType<typeo
   return id;
 }
 
+/** Una idea nueva, o con `id` de una que ya existe: cambia solo lo que se manda (texto, estado). */
 export async function sumarIdea(env: Env, siteId: string, x: ReturnType<typeof validarIdea>, quien: string) {
+  if (x.id) {
+    const ya = await env.DB.prepare('SELECT idea, estado FROM cerebro_ideas WHERE site_id = ? AND id = ?').bind(siteId, x.id).first<{ idea: string; estado: string }>();
+    if (ya) {
+      await env.DB.prepare('UPDATE cerebro_ideas SET idea = ?, estado = ? WHERE site_id = ? AND id = ?')
+        .bind(x.idea || ya.idea, x.estado ?? ya.estado, siteId, x.id)
+        .run();
+      return x.id;
+    }
+    if (!x.idea) throw new CerebroError(`No hay idea ${x.id}. Para una nueva, manda «idea».`, 404);
+  }
   const id = x.id ?? (await siguienteId(env, 'cerebro_ideas', siteId));
-  await env.DB.prepare(
-    'INSERT INTO cerebro_ideas (site_id, id, fecha, idea, trabajo, por_que, quien, estado, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
-      'ON CONFLICT (site_id, id) DO UPDATE SET estado = excluded.estado',
-  )
-    .bind(siteId, id, x.fecha, x.idea, x.trabajo, x.por_que, x.quien ?? quien, x.estado, x.meta)
+  await env.DB.prepare('INSERT INTO cerebro_ideas (site_id, id, fecha, idea, trabajo, por_que, quien, estado, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(siteId, id, x.fecha, x.idea, x.trabajo, x.por_que, x.quien ?? quien, x.estado ?? 'nueva', x.meta)
     .run();
   return id;
 }
@@ -309,8 +317,8 @@ export async function guardarTexto(env: Env, siteId: string, tipo: 'aprendido' |
 }
 
 /** Sube números por día. Un día que ya tiene otro valor no se pisa sin `corregir` (como el juez de Python). */
-export async function subirNumeros(env: Env, siteId: string, filas: unknown, corregir: boolean) {
-  if (!Array.isArray(filas) || !filas.length || filas.length > 2000) throw new CerebroError('«filas» es una lista de 1 a 2,000 días.');
+/** Valida una lista de números sin escribir: cada fila y que ningún día venga dos veces con distinto valor. */
+export function validarNumeros(filas: unknown[]) {
   const ok = filas.map((f, i) => validarNumero(f, i));
   const vistos = new Map<string, number>();
   for (const f of ok) {
@@ -318,6 +326,14 @@ export async function subirNumeros(env: Env, siteId: string, filas: unknown, cor
     if (vistos.has(k) && vistos.get(k) !== f.valor) throw new CerebroError(`${f.numero} del ${f.fecha} viene dos veces con distinto valor. Deja solo el correcto.`);
     vistos.set(k, f.valor);
   }
+  return ok;
+}
+
+const SQL_NUMERO = 'INSERT INTO cerebro_numeros (site_id, fecha, numero, valor, fuente) VALUES (?, ?, ?, ?, ?) ON CONFLICT (site_id, numero, fecha) DO UPDATE SET valor = excluded.valor, fuente = excluded.fuente';
+
+export async function subirNumeros(env: Env, siteId: string, filas: unknown, corregir: boolean) {
+  if (!Array.isArray(filas) || !filas.length || filas.length > 2000) throw new CerebroError('«filas» es una lista de 1 a 2,000 días.');
+  const ok = validarNumeros(filas);
   if (!corregir) {
     const nums = [...new Set(ok.map((f) => f.numero))];
     const r = await env.DB.prepare(`SELECT fecha, numero, valor FROM cerebro_numeros WHERE site_id = ? AND numero IN (${nums.map(() => '?').join(',')})`)
@@ -329,9 +345,8 @@ export async function subirNumeros(env: Env, siteId: string, filas: unknown, cor
       throw new CerebroError(`${choque.numero} del ${choque.fecha} ya dice ${antes.get(`${choque.numero}|${choque.fecha}`)} y ahora llega ${choque.valor}. Si el nuevo es el correcto, manda corregir: true.`, 409);
     }
   }
-  const sql = 'INSERT INTO cerebro_numeros (site_id, fecha, numero, valor, fuente) VALUES (?, ?, ?, ?, ?) ON CONFLICT (site_id, numero, fecha) DO UPDATE SET valor = excluded.valor, fuente = excluded.fuente';
   for (let i = 0; i < ok.length; i += 100) {
-    await env.DB.batch(ok.slice(i, i + 100).map((f) => env.DB.prepare(sql).bind(siteId, f.fecha, f.numero, f.valor, f.fuente)));
+    await env.DB.batch(ok.slice(i, i + 100).map((f) => env.DB.prepare(SQL_NUMERO).bind(siteId, f.fecha, f.numero, f.valor, f.fuente)));
   }
   return ok.length;
 }
@@ -367,15 +382,21 @@ export async function exportar(env: Env, site: Site) {
 export async function importar(env: Env, site: Site, j: any, quien: string) {
   if (!j || typeof j !== 'object' || Number(j.cerebro) !== FORMATO) throw new CerebroError(`No es un cerebro instalable: falta "cerebro": ${FORMATO}.`);
   const hoy = hoyDe(site);
-  const metas = Array.isArray(j.metas) ? j.metas.map((m: any, i: number) => validarMeta(m, i)) : null;
-  if (metas && metas.length && !texto(j.aprobada_por ?? j.metas[0]?.quien, 60)) {
+  // Una lista vacía de metas es «no trae metas»: nunca borra la que hay.
+  const metas = Array.isArray(j.metas) && j.metas.length ? j.metas.map((m: any, i: number) => validarMeta(m, i)) : null;
+  if (metas && metas.length > 5) throw new CerebroError('Máximo 5 metas.');
+  const aprobo = (i: number) => texto(j.metas[i]?.quien, 60) || texto(j.aprobada_por, 60);
+  if (metas && metas.some((_m: unknown, i: number) => !aprobo(i))) {
     throw new CerebroError('Las metas solo las pone el dueño: manda «aprobada_por» (o «quien» en cada meta).');
   }
   const pruebas = Array.isArray(j.pruebas) ? j.pruebas.map(validarPrueba) : null;
   const ideas = Array.isArray(j.ideas) ? j.ideas.map((x: any) => validarIdea(x, hoy)) : null;
   const semanas = Array.isArray(j.semanas) ? j.semanas : [];
-  for (const s of semanas) if (!esDia(s?.fecha) || typeof s?.texto !== 'string') throw new CerebroError('Cada semana trae {fecha: AAAA-MM-DD, texto}.');
-  const numeros = Array.isArray(j.numeros) && j.numeros.length ? j.numeros.map((f: any, i: number) => validarNumero(f, i)) : [];
+  for (const s of semanas) {
+    if (!esDia(s?.fecha) || typeof s?.texto !== 'string') throw new CerebroError('Cada semana trae {fecha: AAAA-MM-DD, texto}.');
+    if (lunesDe(s.fecha) !== s.fecha) throw new CerebroError(`La semana ${s.fecha} no es lunes; esa semana es la del ${lunesDe(s.fecha)}.`);
+  }
+  const numeros = Array.isArray(j.numeros) && j.numeros.length ? validarNumeros(j.numeros) : [];
   if (pruebas) {
     pruebas.forEach((p: any, i: number) => (p.id = p.id ?? String(i + 1)));
     const ids = pruebas.map((p: any) => p.id);
@@ -391,7 +412,7 @@ export async function importar(env: Env, site: Site, j: any, quien: string) {
     metas.forEach((m: any, i: number) =>
       q.push(
         env.DB.prepare('INSERT INTO cerebro_metas (site_id, orden, meta, numero, cuenta, inicio, objetivo, fecha, quien, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .bind(site.id, i, m.meta, m.numero, m.cuenta, m.inicio, m.objetivo, m.fecha, texto(j.metas[i]?.quien ?? j.aprobada_por, 60), ahora),
+          .bind(site.id, i, m.meta, m.numero, m.cuenta, m.inicio, m.objetivo, m.fecha, aprobo(i), ahora),
       ),
     );
   }
@@ -409,7 +430,7 @@ export async function importar(env: Env, site: Site, j: any, quien: string) {
     for (const x of ideas) {
       q.push(
         env.DB.prepare('INSERT INTO cerebro_ideas (site_id, id, fecha, idea, trabajo, por_que, quien, estado, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .bind(site.id, x.id, x.fecha, x.idea, x.trabajo, x.por_que, x.quien ?? quien, x.estado, x.meta),
+          .bind(site.id, x.id, x.fecha, x.idea, x.trabajo, x.por_que, x.quien ?? quien, x.estado ?? 'nueva', x.meta),
       );
     }
   }
@@ -420,8 +441,12 @@ export async function importar(env: Env, site: Site, j: any, quien: string) {
     const actual = await env.DB.prepare('SELECT texto FROM seo_contexto WHERE site_id = ? ORDER BY actualizado DESC LIMIT 1').bind(site.id).first<{ texto: string }>();
     if (actual?.texto !== verdad) q.push(env.DB.prepare('INSERT INTO seo_contexto (site_id, actualizado, texto, quien) VALUES (?, ?, ?, ?)').bind(site.id, ahora, verdad, quien));
   }
+  // Todo ya se validó: ahora se escribe. Los números van por tandas, sin tope (la historia crece un día a la vez).
   if (q.length) await env.DB.batch(q);
-  const n = numeros.length ? await subirNumeros(env, site.id, numeros, true) : 0;
+  for (let i = 0; i < numeros.length; i += 100) {
+    await env.DB.batch(numeros.slice(i, i + 100).map((f) => env.DB.prepare(SQL_NUMERO).bind(site.id, f.fecha, f.numero, f.valor, f.fuente)));
+  }
+  const n = numeros.length;
   return { metas: metas?.length ?? null, pruebas: pruebas?.length ?? null, ideas: ideas?.length ?? null, semanas: semanas.length, numeros: n, verdad: verdad.length >= 40 };
 }
 
