@@ -489,6 +489,52 @@ n8n schedule (Mexico City time): Wednesdays 7:00 `reporte_semanal` (Search Conso
 
 ---
 
+## Marketing brain (`/api/v1/cerebro`, GRO-1447)
+
+Every site is born with its marketing brain, empty: on day 0 its first step is the goal. It is the same method as
+the free «cerebro de marketing» folder and Gabriel's own brain in gnb-meta, with the **same judge**: `src/worker/lib/juez.ts`
+is `juez.py` (version 1.0) in TypeScript, and `test/juez.test.ts` demands the same words and numbers on 40 cases that
+`juez.py` generated (`python3 scripts/cerebro/paridad.py` regenerates them; `scripts/cerebro/juez.py` is the copy).
+
+Five drawers:
+
+| Drawer | Where |
+|---|---|
+| What is true | The business meta of Timón (`seo_contexto`, `/api/v1/seo/contexto`). Not repeated here. |
+| The goal | `cerebro_metas`: a number and a date. Only the owner sets it, so every save carries who approved it. |
+| The memory | `cerebro_pruebas` (the notebook: written **before** something goes out, never rewritten), `cerebro_ideas`, and «lo aprendido» (`cerebro_textos`). |
+| The judge | `lib/juez.ts`. Code, not AI. A day that is missing is a day not known: never a zero. |
+| The numbers | Counted by Minilytics itself: `visitantes` (unique people per day, without likely bots) and `meta:<goal name>` (goals per day). From outside (meetings booked, new contacts…): `cerebro_numeros`, one row per day. |
+
+Same keys as the rest of `/api/v1`: the site key, or the agents key plus `x-sitio`. Each key sees and writes only its site.
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/cerebro` | **Start here.** `{siguiente: {paso, quien, que}, metas, pruebas_en_curso, ideas_abiertas, aprendido, ultima_semana, numeros, veredictos, cuantas}`. Steps in order: `verdad` (no business meta), `meta` (no goal: the owner decides), `numeros` (the goal's number has no data), `prueba` (no test running), `semana` (no page for this Monday), `trabajar`. `?hoy=` to look as of another day. |
+| PUT | `/api/v1/cerebro/metas` | `{metas: [{meta, numero, cuenta?, inicio?, objetivo, fecha}], aprobada_por}`. Replaces the goals (1 to 5). Without `aprobada_por`, 400. |
+| POST | `/api/v1/cerebro/pruebas` | `{que, por_que?, numero, espera: sube\|baja, dias, fecha, meta?, quien?, id?}`. 409 if the id exists. |
+| POST | `/api/v1/cerebro/ideas` | `{idea, trabajo?, por_que?, meta?, quien?}`; with `id` + `estado` (nueva, aprobada, probada, descartada) it changes an idea's state. |
+| PUT | `/api/v1/cerebro/aprendido` | `{texto}` (markdown). |
+| GET/PUT | `/api/v1/cerebro/semanas/:lunes` | The Monday page (`{texto}`); the date must be a Monday. |
+| POST | `/api/v1/cerebro/numeros` | `{filas: [{fecha, numero, valor, fuente?}], corregir?}`. A day with another value is refused (409) unless `corregir: true`; an empty value is refused (never a zero for an unknown day); `visitantes` and `meta:*` are refused (Minilytics counts them). |
+| GET | `/api/v1/cerebro/juez` | The verdicts (`metas`, `pruebas`, `cortadas`, `texto` = the same `veredictos.md` the Python judge writes). `?hoy=`, `?picos=1`. |
+| GET | `/api/v1/cerebro/exportar` | The whole brain as the installable JSON. |
+| PUT | `/api/v1/cerebro/importar` | Installs that JSON: goals, tests, ideas and «lo aprendido» it brings are replaced; weekly pages and numbers are added or corrected day by day; what it doesn't bring is left alone; everything is validated before anything is written. Installing the same JSON twice changes nothing. |
+
+**Installable JSON** (`docs/cerebro/plantilla.json` is the onboarding template):
+`{cerebro: 1, aprobada_por, verdad?, metas[], pruebas[], ideas[], aprendido?, semanas[{fecha, texto}], numeros[{fecha, numero, valor, fuente}]}`.
+`POST /api/sites` accepts it as `cerebro` to install it on the day of the alta (`cerebro_error` in the answer if it was refused; the site is created anyway).
+
+**Gabriel's brain** lives in gnb-meta (`operacion/areas/growth/cerebro/`) and that is the source: it is copied here every day
+and on every change (n8n «Cerebro de marketing · gnb-meta → Minilytics»), one way. Clients' brains are written here directly.
+
+**MCP.** Ten tools that call these routes inside with the same key: `cerebro_next` (start here), `cerebro_set_goal`,
+`cerebro_log_test`, `cerebro_add_idea`, `cerebro_verdict`, `cerebro_save_learned`, `cerebro_week`, `cerebro_save_week`,
+`cerebro_add_numbers`, `cerebro_export`. None spends, publishes or deletes. Client rule in the descriptions: reports in the
+client's language, without technical words, never naming the measuring tool; changes on a recurring client's site are approved first.
+
+The dashboard shows it in **Cerebro** (`/site/<id>/cerebro`, `GET /api/sites/:id/cerebro`), to the admin and to the client who owns the site.
+
 ## AI visibility (`/api/v1/ia`, GRO-1166)
 
 Whether ChatGPT, Claude, Gemini and Perplexity name the site when a buyer asks. Same data as the dashboard's

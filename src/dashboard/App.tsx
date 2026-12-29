@@ -3,6 +3,7 @@ import { api } from './lib/api';
 import { YoContext, type Yo } from './lib/yo';
 import { MenuSuperior } from './components/MenuSuperior';
 import { Agentes } from './pages/Agentes';
+import { Cerebro } from './pages/Cerebro';
 import { Atribuir } from './pages/Atribuir';
 import { Clientes } from './pages/Clientes';
 import { Referidor } from './pages/Referidor';
@@ -100,6 +101,8 @@ function Rutas({ path, admin }: { path: string; admin: boolean }) {
   if (flujos) return <Flujos siteId={flujos[1]} />;
   const ia = /^\/site\/([\w-]+)\/ia\/?$/.exec(path);
   if (ia) return <VisibilidadIa siteId={ia[1]} />;
+  const cerebro = /^\/site\/([\w-]+)\/cerebro\/?$/.exec(path);
+  if (cerebro) return <Cerebro siteId={cerebro[1]} />;
   const g404 = /^\/site\/([\w-]+)\/404\/?$/.exec(path);
   if (g404) return <Guardian404 siteId={g404[1]} />;
   const site = /^\/site\/([\w-]+)\/?$/.exec(path);

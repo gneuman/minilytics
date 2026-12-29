@@ -31,7 +31,9 @@ describe('protocolo MCP', () => {
       expect(t.inputSchema.properties.site).toBeUndefined();
       // Escriben solo la auditoría (gasta créditos, por eso destructiveHint), la meta de Timón (versión nueva, nunca borra)
       // y las de visibilidad en IA que agregan preguntas, preguntan (con confirm) o guardan un reporte (GRO-1166).
-      const escriben = ['run_site_audit', 'seo_save_context', 'ai_add_questions', 'ai_check', 'report_save'];
+      // El cerebro de marketing (GRO-1447) escribe su cuaderno, sin borrar ni gastar.
+      const escriben = ['run_site_audit', 'seo_save_context', 'ai_add_questions', 'ai_check', 'report_save',
+        'cerebro_set_goal', 'cerebro_log_test', 'cerebro_add_idea', 'cerebro_save_learned', 'cerebro_save_week', 'cerebro_add_numbers'];
       expect(t.annotations.readOnlyHint).toBe(!escriben.includes(t.name));
       expect(t.annotations.destructiveHint).toBe(t.name === 'run_site_audit');
     }
