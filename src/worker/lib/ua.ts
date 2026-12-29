@@ -65,3 +65,21 @@ export function parseUA(ua: string, screenWidth?: number): ParsedUA {
   if (device === 'Desktop' && screenWidth && screenWidth < 600) device = 'Mobile';
   return { browser, os, device };
 }
+
+/**
+ * Combinación que ningún aparato real da (2026-12-29): un navegador que dice ser de escritorio
+ * (Windows, o Mac/Linux con Chrome o Edge) con una pantalla de menos de 600 px. Los bots que el filtro
+ * de Singapur ya tiraba (`bots-probables.ts`) cambiaron a pantalla chica para pasar como «celular».
+ * Un iPhone o Android con «ver versión de escritorio» manda Mac/Linux con Safari o sin «Chrome/», y queda fuera.
+ */
+export function esCombinacionImposible(ua: string, screenWidth?: number): boolean {
+  if (!screenWidth || screenWidth >= 600) return false;
+  if (/Mobi|iPhone|iPad|iPod|Android|CrOS/.test(ua)) return false;
+  if (/Windows/.test(ua)) return true;
+  return /Macintosh|Mac OS X|Linux/.test(ua) && /Chrome\/|Edg\//.test(ua) && !/CriOS|EdgiOS/.test(ua);
+}
+
+/** Chrome automático que esconde «HeadlessChrome» en el user agent, pero no en la pista de marca (`sec-ch-ua`). */
+export function esHeadlessPorPista(secChUa: string | null | undefined): boolean {
+  return !!secChUa && /headless/i.test(secChUa);
+}
