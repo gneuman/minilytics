@@ -12,6 +12,7 @@ import { cacheGet, cacheSet, fetchDr, gscTop, seoSummary } from './seo';
 import { posiciones, recogerTodo } from './rankings';
 import { candidatosBlitz } from './lib/blitz';
 import { estimar, investigacionGuardada, investigar, normalizar } from './lib/investigar';
+import { diaValido, recibo } from './recibo';
 import { precioPara, prepagar, seoActivo } from './creditos';
 
 const quien = (c: Context<AppEnv>) => (c.req.header('x-quien') || c.req.query('quien') || 'api').slice(0, 40);
@@ -150,6 +151,16 @@ export async function seoDr(c: Context<AppEnv>) {
 export const seoPosiciones = async (c: Context<AppEnv>) => c.json(await posiciones(c.env, c.get('site')));
 export const seoGasto = async (c: Context<AppEnv>) =>
   c.json({ ...(await gastoDelMes(c.env)), cuenta: saldoVisible(await saldo(c.env), (await multiplicadores(c.env)).propio) });
+/**
+ * Yesterday's receipt (or ?dia=AAAA-MM-DD), ready to send: n8n only delivers `texto` (INT-2513). It
+ * names every caller of the account, so a client site's key gets 403, like reporte-todos.
+ */
+export async function seoRecibo(c: Context<AppEnv>) {
+  if (c.get('site').client_id) return c.json({ error: 'Solo con la llave de un sitio propio' }, 403);
+  const dia = c.req.query('dia');
+  if (dia !== undefined && !diaValido(dia)) return c.json({ error: 'dia va como AAAA-MM-DD' }, 400);
+  return c.json(await recibo(c.env, dia));
+}
 /** Collects the queued DataForSEO tasks now (free). For n8n or anyone who doesn't want to wait for the daily run. */
 export const seoRecoger = async (c: Context<AppEnv>) => c.json(await recogerTodo(c.env));
 
