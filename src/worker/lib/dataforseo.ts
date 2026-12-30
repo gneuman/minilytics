@@ -139,6 +139,24 @@ function inicioDeMes(now = Date.now()) {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
 }
 
+export interface GastoDeQuien {
+  quien: string;
+  gasto: number;
+  llamadas: number;
+  deCache: number;
+}
+
+/** Spend with the admin's key by caller in [desde, hasta), most expensive first. */
+export async function gastoPorQuien(env: Env, desde: number, hasta = Number.MAX_SAFE_INTEGER): Promise<GastoDeQuien[]> {
+  const r = await env.DB.prepare(
+    `SELECT COALESCE(quien, ?) AS quien, COALESCE(SUM(cost), 0) AS gasto, COUNT(*) AS llamadas, COALESCE(SUM(cached), 0) AS deCache FROM dataforseo_log
+     WHERE ts >= ? AND ts < ? AND (owner IS NULL OR owner = 'admin') GROUP BY 1 ORDER BY gasto DESC, llamadas DESC`,
+  )
+    .bind('sin nombre', desde, hasta)
+    .all<GastoDeQuien>();
+  return r.results;
+}
+
 /** Spend this calendar month (UTC) with the admin's key, calls made and calls served from cache. */
 export async function gastoDelMes(env: Env) {
   const r = await env.DB.prepare(
@@ -147,12 +165,7 @@ export async function gastoDelMes(env: Env) {
   )
     .bind(inicioDeMes())
     .first<{ gasto: number; llamadas: number; de_cache: number }>();
-  const porQuien = await env.DB.prepare(
-    `SELECT COALESCE(quien, ?) AS quien, COALESCE(SUM(cost), 0) AS gasto, COUNT(*) AS llamadas FROM dataforseo_log
-     WHERE ts >= ? AND (owner IS NULL OR owner = 'admin') GROUP BY 1 ORDER BY gasto DESC`,
-  )
-    .bind('sin nombre', inicioDeMes())
-    .all<{ quien: string; gasto: number; llamadas: number }>();
+  const porQuien = await gastoPorQuien(env, inicioDeMes());
   const cred = await credenciales(env);
   return {
     configurado: !!cred,
@@ -162,7 +175,7 @@ export async function gastoDelMes(env: Env) {
     llamadas: r?.llamadas ?? 0,
     deCache: r?.de_cache ?? 0,
     pendientes: (await env.DB.prepare("SELECT COUNT(*) AS n FROM dfs_tareas WHERE estado = 'pendiente'").first<{ n: number }>())?.n ?? 0,
-    porQuien: porQuien.results,
+    porQuien,
   };
 }
 

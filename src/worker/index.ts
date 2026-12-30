@@ -23,7 +23,7 @@ import { gscProperties, gscTop, seoSummary, syncAll, syncDr, syncGsc } from './s
 import { portfolio } from './portfolio';
 import { crearReferidor, paginaReferidor, ranking, slug } from './referidores';
 import { revisarIndexacionDelDia, seoCambios, seoComprador, seoGuardarComprador, seoComparar, seoDescartar, seoDescartes, seoIndexacion, seoNuevoCambio, seoOportunidades, seoRevisarIndexacion } from './seo-control';
-import { seoBlitz, seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
+import { seoBlitz, seoDr, seoGasto, seoInvestigar, seoPosiciones, seoRecibo, seoRecoger, seoReporteTodos, seoResumen, seoSerp, seoVolumen } from './seo-api';
 import { posiciones, recogerTodo, syncRankingsAll } from './rankings';
 import { borrarLlave, gastoDelMes, guardarAjuste, guardarLlave, multiplicadores, saldo, saldoVisible, ajuste, DfsError } from './lib/dataforseo';
 import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './creditos';
@@ -127,6 +127,7 @@ app.get('/api/v1/seo/dr', seoDr);
 app.get('/api/v1/seo/posiciones', seoPosiciones);
 app.get('/api/v1/seo/blitz', seoBlitz);
 app.get('/api/v1/seo/gasto', seoGasto);
+app.get('/api/v1/seo/gasto/recibo', seoRecibo);
 app.post('/api/v1/seo/recoger', seoRecoger);
 app.post('/api/v1/seo/investigar', seoInvestigar);
 // SEO reports (baseline, plan, measurement): the agent posts them, the dashboard shows them.
