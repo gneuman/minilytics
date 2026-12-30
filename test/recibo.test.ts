@@ -28,12 +28,13 @@ describe('recibo diario de gasto (INT-2513)', () => {
     expect(r.texto).toBe('🧾 Datos de SEO. Dic: 1.80 de 5.00 USD (36 %). 29-dic: 0.30 USD · simon 0.20 (2 llamadas, 1 de caché) · sin nombre 0.10 (1 llamada, 0 de caché)');
   });
 
-  it('el día 1 cierra el mes que terminó', async () => {
+  it('el día 1 ya cuenta el mes nuevo (UTC, como el tope) y avisa', async () => {
     const e = env();
-    await anotar(e, '2026-12-31T20:00:00Z', 'simon', 2);
-    await anotar(e, '2027-01-01T12:00:00Z', 'simon', 1);
+    await anotar(e, '2026-12-31T20:00:00Z', 'simon', 0.5);
+    await anotar(e, '2027-01-01T02:00:00Z', 'simon', 4.5); // 31-dic a las 20:00 en CDMX, enero para el tope
     const r = await recibo(e, undefined, Date.parse('2027-01-01T14:40:00Z'));
-    expect([r.dia, r.mes.mes, r.mes.gasto]).toEqual(['2026-12-31', '2026-12', 2]);
+    expect([r.dia, r.ayer.gasto, r.mes.mes, r.mes.gasto]).toEqual(['2026-12-31', 5, '2027-01', 4.5]);
+    expect(r.texto).toMatch(/^⚠️ Datos de SEO: simon lleva 90 % del tope\. Ene: 4\.50 de 5\.00 USD \(90 %\)\. 31-dic: 5\.00 USD/);
   });
 
   it('el mes cuadra con /seo/gasto', async () => {
@@ -67,6 +68,14 @@ describe('recibo diario de gasto (INT-2513)', () => {
     expect(r.texto).toMatch(/ · y \d+ más$/);
     expect(armarRecibo('2026-12-29', 5, [fila('<!channel>', 0.001)], []).texto).toMatch(/!channel menos de 0\.01 \(/);
     expect(armarRecibo('2026-12-29', 5, [fila('<!channel>', 0.001)], []).texto).not.toContain('<!');
+  });
+
+  it('con muchas alertas conserva el total y el día; los nombres no hacen ligas', () => {
+    const muchos = Array.from({ length: 5 }, (_, i) => fila(`${'x'.repeat(39)}${i}`, 4.2));
+    const t = armarRecibo('2026-12-29', 5, muchos, muchos).texto;
+    expect(t).toContain('y 3 más. Dic: 21.00 de 5.00 USD (420 %). 29-dic: 21.00 USD');
+    expect(t.length).toBeLessThanOrEqual(LARGO);
+    expect(armarRecibo('2026-12-29', 5, [fila('@channel https://x.com', 1)], []).texto).not.toMatch(/@|:\/\//);
   });
 
   it('403 con la llave de un cliente y 400 con un día que no existe', async () => {

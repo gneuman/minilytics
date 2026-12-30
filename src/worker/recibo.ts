@@ -35,14 +35,15 @@ const suma = (filas: GastoDeQuien[]) => ({
 /** Cents, but never "0.00" for something that did cost (nor "<", which Slack reads as a link). */
 const usd = (n: number) => (n > 0 && n < 0.01 ? 'menos de 0.01' : n.toFixed(2));
 /** The name comes from a header: no Slack links or mentions. */
-const nombre = (s: string) => s.replace(/[<>|&*_`~\s]+/g, ' ').trim() || 'sin nombre';
+const nombre = (s: string) => s.replace(/:\/\/|[<>|&*_`~@\s\x00-\x1f]+/g, ' ').trim() || 'sin nombre';
 
 /** Pure: the receipt from the rows of the day and of the month. */
-export function armarRecibo(dia: string, tope: number, delDia: GastoDeQuien[], delMes: GastoDeQuien[]): Recibo {
+export function armarRecibo(dia: string, tope: number, delDia: GastoDeQuien[], delMes: GastoDeQuien[], delQueMes = dia.slice(0, 7)): Recibo {
   const ayer = suma(delDia);
-  const mes = { mes: dia.slice(0, 7), ...suma(delMes) };
+  const mes = { mes: delQueMes, ...suma(delMes) };
   const pct = (n: number) => Math.floor((n / tope) * 100 + 1e-9);
-  const mesCorto = MESES[Number(dia.slice(5, 7)) - 1];
+  const corto = (iso: string) => MESES[Number(iso.slice(5, 7)) - 1];
+  const mesCorto = corto(delQueMes);
 
   const pasados = delMes.filter((f) => f.gasto >= tope * AVISO);
   const alertas = pasados.map((f) => `${nombre(f.quien)} lleva ${pct(f.gasto)} % del tope`);
@@ -52,8 +53,8 @@ export function armarRecibo(dia: string, tope: number, delDia: GastoDeQuien[], d
   }
 
   const cabeza =
-    (alertas.length ? `⚠️ Datos de SEO: ${alertas.join(' y ')}. ` : '🧾 Datos de SEO. ') +
-    `${mesCorto[0].toUpperCase()}${mesCorto.slice(1)}: ${usd(mes.gasto)} de ${usd(tope)} USD (${pct(mes.gasto)} %). ${Number(dia.slice(8))}-${mesCorto}: `;
+    (alertas.length ? `⚠️ Datos de SEO: ${alertas.slice(0, 2).join(' y ')}${alertas.length > 2 ? ` y ${alertas.length - 2} más` : ''}. ` : '🧾 Datos de SEO. ') +
+    `${mesCorto[0].toUpperCase()}${mesCorto.slice(1)}: ${usd(mes.gasto)} de ${usd(tope)} USD (${pct(mes.gasto)} %). ${Number(dia.slice(8))}-${corto(dia)}: `;
   let detalle = 'sin llamadas.';
   if (delDia.length) {
     const partes = delDia.map((f) => `${nombre(f.quien)} ${usd(f.gasto)} (${f.llamadas} ${f.llamadas === 1 ? 'llamada' : 'llamadas'}, ${f.deCache} de caché)`);
@@ -76,12 +77,14 @@ export async function recibo(env: Env, dia?: string, now = Date.now()): Promise<
   const mediodia = Date.parse(`${dia}T18:00:00Z`);
   const desde = startOfDay(mediodia, ZONA);
   const hasta = startOfDay(desde + DIA * 1.5, ZONA);
-  // The cap counts the UTC month. The month is the day's, so the 1st closes the month that ended.
-  const [a, m] = dia.split('-').map(Number);
+  // The cap counts the UTC month, so the month is the one running when the day ends in Mexico City: the
+  // receipt always matches /seo/gasto and on the 1st it already warns about the new month.
+  const fin = new Date(hasta - 1);
+  const [a, m] = [fin.getUTCFullYear(), fin.getUTCMonth()];
   const [tope, delDia, delMes] = await Promise.all([
     presupuesto(env),
     gastoPorQuien(env, desde, hasta),
-    gastoPorQuien(env, Date.UTC(a, m - 1, 1), Date.UTC(a, m, 1)),
+    gastoPorQuien(env, Date.UTC(a, m, 1), Date.UTC(a, m + 1, 1)),
   ]);
-  return armarRecibo(dia, tope, delDia, delMes);
+  return armarRecibo(dia, tope, delDia, delMes, fin.toISOString().slice(0, 7));
 }
