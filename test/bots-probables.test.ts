@@ -60,3 +60,17 @@ describe('bots probables (Singapur, 2026-12-26)', () => {
     expect(n?.n).toBe(7);
   });
 });
+
+describe('posibles_bots=1 y dim=red (2027-01-02)', () => {
+  it('con conBots vuelven a contar las visitas de bot', async () => {
+    const ctx = await sembrar();
+    const o = await overview({ ...ctx, conBots: true });
+    expect(o.current.visitors).toBe(7);
+  });
+  it('el desglose por red agrupa por sessions.red', async () => {
+    const ctx = await sembrar();
+    await ctx.db.prepare(`UPDATE sessions SET red = 'Red X' WHERE id IN ('bot1', 'bot2')`).run();
+    const rows = await breakdown({ ...ctx, conBots: true }, 'red');
+    expect(rows.find((r) => r.label === 'Red X')?.visitors).toBe(2);
+  });
+});
