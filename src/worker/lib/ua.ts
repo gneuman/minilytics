@@ -17,7 +17,7 @@ export function isBot(ua: string): boolean {
 // 2027-01-02 (INT-2527): redes vistas en sessions.red detrás de visitas de EE. UU. de 1 página: escáneres de
 // ligas de correo (Palo Alto Networks, Bird.com) y proxies/hosting (HostRoyale, code200, Packethub, IPNetZone, NetLab).
 const DATACENTER_RE =
-  /amazon|aws|google cloud|google llc|microsoft|azure|digitalocean|linode|akamai|ovh|hetzner|alibaba|tencent|huawei cloud|oracle|vultr|choopa|contabo|leaseweb|m247|scaleway|online s\.a\.s|hostinger|datacamp|cdn77|zenlayer|psychz|colocrossing|g-core|byteplus|bytedance|palo alto networks|bird\.com|hostroyale|code200|packethub|ipnetzone|netlab global/i;
+  /amazon|aws|google cloud|google llc|microsoft|azure|digitalocean|linode|akamai|ovh|hetzner|alibaba|tencent|huawei cloud|oracle|vultr|choopa|contabo|leaseweb|m247|scaleway|online s\.a\.s|hostinger|datacamp|cdn77|zenlayer|psychz|colocrossing|g-core|byteplus|bytedance|palo alto networks|bird\.com|hostroyale|code200|packethub|ipnetzone|netlab global|aceville/i;
 
 /** Does the request come from a hosting provider rather than a consumer ISP? `asOrg` is Cloudflare's `cf.asOrganization`. */
 export function isDatacenter(asOrg: string | null | undefined): boolean {
