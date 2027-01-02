@@ -34,6 +34,8 @@ export interface Site {
   gsc_property?: string | null;
   pinned?: number | boolean;
   seo_activo?: number | boolean;
+  /** 1 = el agente publica en su fecha aunque nadie haya aprobado. */
+  publica_sin_aprobar?: number | boolean;
   starter_activo?: number | boolean;
   /** Client who owns the site (sees it read-only); null = yours. */
   client_id?: string | null;

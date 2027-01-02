@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, siguienteArticulo } from '../src/worker/articulos';
+import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porActualizar, porAprobar, siguienteArticulo } from '../src/worker/articulos';
 import { borrarReporte } from '../src/worker/reportes';
 import { d1 } from './d1';
 
@@ -168,5 +168,50 @@ describe('revisión desde el Dream 100', () => {
     expect(tokenRevisorValido({ REVISOR_TOKEN: t } as any, `Bearer ${t}y`)).toBe(false);
     expect(tokenRevisorValido({ REVISOR_TOKEN: 'corto' } as any, 'Bearer corto')).toBe(false);
     expect(tokenRevisorValido({} as any, 'Bearer ')).toBe(false);
+  });
+});
+
+describe('publicar en su fecha sin aprobación', () => {
+  const pub = (x = {}) => ({ estado: 'publicado', url: 'https://a.com/uno/', ...x });
+  async function conFecha() {
+    const e = await base();
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'borrador', contenido: '# Uno' }, 'agente', 'simon');
+    return e;
+  }
+  const prender = (e: any) => e.DB.prepare("UPDATE sites SET publica_sin_aprobar = 1 WHERE id = 'a'").run();
+
+  it('solo en el sitio que lo tiene prendido, y diciendo qué se corrigió', async () => {
+    const e = await conFecha();
+    await expect(marcarArticulo(e, 'a', 'p1', 1, pub({ correccion: 'ok' }), 'agente', 'simon')).rejects.toThrow(/no está aprobado/);
+    await prender(e);
+    await expect(marcarArticulo(e, 'a', 'p1', 1, pub(), 'agente', 'simon')).rejects.toThrow(/correccion/);
+    const a = await marcarArticulo(e, 'a', 'p1', 1, pub({ correccion: 'ortografía: 2 acentos' }), 'agente', 'simon');
+    expect(a).toMatchObject({ estado: 'publicado', tras_publicar: 'pendiente' });
+    expect(a.comentarios.at(-1)!.texto).toMatch(/sin revisión de una persona.*2 acentos/);
+    expect((await porAprobar(e, 'a', true)).map((x) => x.n)).toEqual([1]);
+    expect(await porAprobar(e, 'a')).toEqual([]);
+    // Lo que nadie escribió, o lo que tiene cambios pedidos, no se publica.
+    await expect(marcarArticulo(e, 'a', 'p1', 3, pub({ correccion: 'x' }), 'agente', 'simon')).rejects.toThrow();
+  });
+
+  it('se revisa después: sin cambios sale de la lista; corregido, el agente lo sube', async () => {
+    const e = await conFecha();
+    await prender(e);
+    await marcarArticulo(e, 'a', 'p1', 1, pub({ correccion: 'ok' }), 'agente', 'simon');
+    expect((await marcarArticulo(e, 'a', 'p1', 1, { estado: 'publicado' }, 'admin', 'Gabriel')).tras_publicar).toBeNull();
+    const c = await marcarArticulo(e, 'a', 'p1', 1, { contenido: '# Uno corregido' }, 'admin', 'Gabriel');
+    expect(c).toMatchObject({ estado: 'publicado', tras_publicar: 'actualizar', url: 'https://a.com/uno/' });
+    expect(await porActualizar(e, 'a')).toEqual([{ reporte_id: 'p1', n: 1, url: 'https://a.com/uno/' }]);
+    await marcarArticulo(e, 'a', 'p1', 1, { ...pub(), leido: c.actualizado }, 'agente', 'simon');
+    expect(await porActualizar(e, 'a')).toEqual([]);
+  });
+
+  it('si la persona lo mueve mientras se publica, queda por actualizar', async () => {
+    const e = await conFecha();
+    await prender(e);
+    await marcarArticulo(e, 'a', 'p1', 1, { estado: 'cambios' }, 'admin', 'Gabriel');
+    await expect(marcarArticulo(e, 'a', 'p1', 1, pub({ correccion: 'ok' }), 'agente', 'simon')).rejects.toThrow();
+    const a = await marcarArticulo(e, 'a', 'p1', 1, pub({ correccion: 'ok', leido: 1 }), 'agente', 'simon');
+    expect(a.tras_publicar).toBe('actualizar');
   });
 });
