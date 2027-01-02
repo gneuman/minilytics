@@ -8,7 +8,9 @@ import { evaluarCalidad, validarAfirmaciones } from './lib/calidad';
  * The state of each article in an SEO plan. The plan says what to write; this says where each one is.
  * The draft lives here (Markdown, with its frontmatter), not in an outside doc: Gabriel reads it under
  * «Por aprobar», comments, asks for changes or approves, and the agent takes it from here whenever it
- * runs. Nothing goes live without his yes (decision 2026-11-28).
+ * runs. Nothing goes live without his yes (decision 2026-11-28), except on a site with `publica_sin_aprobar`
+ * (Gabriel, 2027-01-02): there the date wins, the agent corrects the draft itself and publishes it, and whoever
+ * reviews does it afterwards (`tras_publicar`).
  */
 export const ESTADOS = ['por_escribir', 'borrador', 'cambios', 'aprobado', 'publicado', 'descartado'] as const;
 export type EstadoArticulo = (typeof ESTADOS)[number];
@@ -19,6 +21,8 @@ export type EstadoArticulo = (typeof ESTADOS)[number];
  */
 export type Quien = 'agente' | 'admin' | 'revisor';
 const MAX_CONTENIDO = 200_000;
+/** What is left to do once it is live: a person's review (`pendiente`) or taking their fix to the site (`actualizar`). */
+export type TrasPublicar = 'pendiente' | 'actualizar' | null;
 
 /** Which moves each side may make. The agent never approves; Gabriel can do anything (fix a mistake, mark a manual upload). */
 const PASOS: Record<Quien, Partial<Record<EstadoArticulo, EstadoArticulo[]>>> = {
@@ -49,6 +53,7 @@ interface Fila {
   quien: string | null;
   actualizado: number | null;
   tiene_contenido: number;
+  tras_publicar: TrasPublicar;
 }
 
 /** The social pieces and the newsletter draft that go out with the post (same shape scripts/distribuir-seo.mjs reads). */
@@ -101,7 +106,7 @@ export async function articulosDelPlan(env: Env, siteId: string, reporteId: stri
     .filter((b) => b.tipo === 'articulos')
     .flatMap((b) => b.items ?? []);
   const filas = await env.DB.prepare(
-    'SELECT n, estado, doc_url, url, nota, quien, actualizado, contenido IS NOT NULL AS tiene_contenido FROM seo_articulos WHERE reporte_id = ? AND site_id = ?',
+    'SELECT n, estado, doc_url, url, nota, quien, actualizado, tras_publicar, contenido IS NOT NULL AS tiene_contenido FROM seo_articulos WHERE reporte_id = ? AND site_id = ?',
   )
     .bind(reporteId, siteId)
     .all<Fila>();
@@ -122,6 +127,7 @@ export async function articulosDelPlan(env: Env, siteId: string, reporteId: stri
       quien: f?.quien ?? null,
       actualizado: f?.actualizado ?? null,
       tiene_contenido: !!f?.tiene_contenido,
+      tras_publicar: f?.tras_publicar ?? null,
     };
   });
 }
@@ -181,13 +187,30 @@ export async function leerImagen(env: Env, siteId: string, reporteId: string, n:
   return { tipo: r.tipo, bytes: out };
 }
 
-/** Everything waiting on Gabriel across the site's plans: drafts to read, newest first. */
-export async function porAprobar(env: Env, siteId: string) {
+/** ¿Este sitio publica en su fecha aunque nadie haya aprobado? */
+export async function publicaSinAprobar(env: Env, siteId: string) {
+  const s = await env.DB.prepare('SELECT publica_sin_aprobar FROM sites WHERE id = ?').bind(siteId).first<{ publica_sin_aprobar: number }>();
+  return !!s?.publica_sin_aprobar;
+}
+
+/** Published articles whose text a person fixed afterwards, in any plan of the site: the agent takes the fix to the site. */
+export async function porActualizar(env: Env, siteId: string) {
+  const r = await env.DB.prepare("SELECT reporte_id, n, url FROM seo_articulos WHERE site_id = ? AND estado = 'publicado' AND tras_publicar = 'actualizar' ORDER BY actualizado")
+    .bind(siteId)
+    .all<{ reporte_id: string; n: number; url: string | null }>();
+  return r.results;
+}
+
+/**
+ * Everything waiting on Gabriel across the site's plans: drafts to read, newest first. With `publicados`, also
+ * what went live without a person's review, or with a fix still to be taken to the site.
+ */
+export async function porAprobar(env: Env, siteId: string, publicados = false) {
   const planes = (await listarReportes(env, siteId)).filter((r) => r.tipo === 'plan');
   const out = [];
   for (const p of planes) {
     for (const a of (await articulosDelPlan(env, siteId, p.id)) ?? []) {
-      if (a.estado === 'borrador' || a.estado === 'cambios' || a.estado === 'aprobado') out.push({ ...a, plan: p.titulo });
+      if (a.estado === 'borrador' || a.estado === 'cambios' || a.estado === 'aprobado' || (publicados && a.estado === 'publicado' && a.tras_publicar)) out.push({ ...a, plan: p.titulo });
     }
   }
   const orden: Partial<Record<EstadoArticulo, number>> = { borrador: 0, cambios: 1, aprobado: 2 };
@@ -226,7 +249,7 @@ export async function marcarArticulo(
   siteId: string,
   reporteId: string,
   n: number,
-  cambio: { estado?: unknown; doc_url?: unknown; url?: unknown; nota?: unknown; contenido?: unknown; distribucion?: unknown; afirmaciones?: unknown },
+  cambio: { estado?: unknown; doc_url?: unknown; url?: unknown; nota?: unknown; contenido?: unknown; distribucion?: unknown; afirmaciones?: unknown; correccion?: unknown; leido?: unknown },
   quien: Quien,
   nombre: string,
 ) {
@@ -250,7 +273,18 @@ export async function marcarArticulo(
   const permitidos = PASOS[quien][estado] ?? [];
   // Gabriel can always edit an article without moving it (spelling, a sentence, a social piece).
   const soloEditar = (quien === 'admin' && estado === actual.estado && actual.estado !== 'por_escribir') || (quien === 'revisor' && editaTexto && editableRevisor && estado === actual.estado);
-  if (!soloEditar && !permitidos.includes(actual.estado)) {
+  // La persona movió el artículo mientras el agente lo publicaba: lo que está en vivo ya no es lo último que dijo.
+  const cambioDespues = typeof cambio.leido === 'number' && (actual.actualizado ?? 0) > cambio.leido;
+  // Publicar en su fecha sin aprobación (solo los sitios que lo tienen prendido). «cambios» solo cuando los pidieron a media publicación.
+  const sinAprobar =
+    quien === 'agente' &&
+    estado === 'publicado' &&
+    (actual.estado === 'borrador' || (actual.estado === 'cambios' && cambioDespues)) &&
+    (await publicaSinAprobar(env, siteId));
+  const correccion = typeof cambio.correccion === 'string' ? cambio.correccion.trim() : '';
+  if (sinAprobar && !correccion) throw new Error('Para publicar sin aprobación manda correccion: qué se revisó y qué se corrigió (ortografía, estilo, datos)');
+  if (sinAprobar && !actual.tiene_contenido) throw new Error(`El artículo #${n} no tiene su texto aquí: sin él nadie puede revisarlo después`);
+  if (!soloEditar && !sinAprobar && !permitidos.includes(actual.estado)) {
     throw new Error(
       quien === 'agente' && estado === 'publicado'
         ? `El artículo #${n} no está aprobado (está «${actual.estado}»): Gabriel lo aprueba en Minilytics antes de publicarlo`
@@ -274,14 +308,19 @@ export async function marcarArticulo(
     if (quien === 'revisor') throw new Error('Quien revisa no cambia el libro de afirmaciones');
     validarAfirmaciones(cambio.afirmaciones);
   }
+  let tras: TrasPublicar = null;
+  if (estado === 'publicado') {
+    if (quien === 'agente') tras = cambioDespues ? 'actualizar' : sinAprobar || actual.tras_publicar === 'pendiente' ? 'pendiente' : null;
+    else if (actual.estado === 'publicado') tras = contenido !== undefined || actual.tras_publicar === 'actualizar' ? 'actualizar' : cambio.estado === 'publicado' ? null : actual.tras_publicar;
+  }
   const nota = typeof cambio.nota === 'string' ? cambio.nota.trim().slice(0, 300) || null : actual.nota;
   if (estado === 'por_escribir') {
     await env.DB.prepare('DELETE FROM seo_articulos WHERE reporte_id = ? AND n = ? AND site_id = ?').bind(reporteId, n, siteId).run();
   } else {
     await env.DB.prepare(
-      `INSERT INTO seo_articulos (reporte_id, n, site_id, estado, doc_url, url, nota, quien, actualizado, contenido, distribucion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO seo_articulos (reporte_id, n, site_id, estado, doc_url, url, nota, quien, actualizado, contenido, distribucion, tras_publicar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (reporte_id, n) DO UPDATE SET estado = excluded.estado, doc_url = excluded.doc_url, url = excluded.url, nota = excluded.nota,
-         quien = excluded.quien, actualizado = excluded.actualizado, contenido = CASE WHEN ? THEN excluded.contenido ELSE seo_articulos.contenido END,
+         quien = excluded.quien, actualizado = excluded.actualizado, tras_publicar = excluded.tras_publicar, contenido = CASE WHEN ? THEN excluded.contenido ELSE seo_articulos.contenido END,
          distribucion = CASE WHEN ? THEN excluded.distribucion ELSE seo_articulos.distribucion END`,
     )
       .bind(
@@ -296,12 +335,14 @@ export async function marcarArticulo(
         Date.now(),
         contenido ?? null,
         distribucion ? JSON.stringify(distribucion) : null,
+        tras,
         contenido === undefined ? 0 : 1,
         distribucion === undefined ? 0 : 1,
       )
       .run();
   }
   if (estado !== 'por_escribir' && cambio.afirmaciones !== undefined) await guardarAfirmaciones(env, siteId, reporteId, n, cambio.afirmaciones);
+  if (sinAprobar) await comentar(env, siteId, reporteId, n, `Salió en su fecha sin revisión de una persona. Corrección automática: ${correccion}`.slice(0, 4000), nombre);
   // Pedir cambios abre otra versión: la revisión con otro modelo puede empezar de cero.
   if (estado === 'cambios' && actual.estado !== 'cambios' && quien !== 'agente') await permitirReinicio(env, siteId, reporteId, n);
   // Tell the agent in the thread that Gabriel changed the text, so it doesn't overwrite it from its copy.

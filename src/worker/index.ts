@@ -30,7 +30,7 @@ import { moverCreditos, movimientos, saldoCreditos, seoDelSitio } from './credit
 import { borrarReporte, guardarReporte, leerReporte, listarReportes, validarReporte } from './reportes';
 import { registrarRevision } from './calidad';
 import { EJES_TEXTO, FRASE_INYECCION, MINIMO_RUBRICA, NIVELES, PROMPT_REVISION } from './lib/calidad';
-import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porAprobar, editarRevision, revisar, siguienteArticulo } from './articulos';
+import { articulosDelPlan, comentar, guardarImagen, leerArticulo, leerImagen, marcarArticulo, porActualizar, porAprobar, publicaSinAprobar, editarRevision, revisar, siguienteArticulo } from './articulos';
 import { requireRevisor } from './revision';
 import { borrarAtribucion, guardarAtribucion, ventas, listaAtribucion, piezasAntes, preguntar, reporteAtribucion } from './atribucion';
 import { resolveRange } from './lib/time';
@@ -146,14 +146,15 @@ app.get('/api/v1/seo/reportes/:rid', async (c) => {
   return r ? c.json(r) : c.json({ error: 'No existe ese reporte' }, 404);
 });
 // The plan's articles and their state. The agent leaves a «borrador» with its doc link and may only
-// mark «publicado» what Gabriel approved here (src/worker/articulos.ts).
+// mark «publicado» what Gabriel approved here, or any draft on a site with publica_sin_aprobar (src/worker/articulos.ts).
 app.get('/api/v1/seo/plan', async (c) => {
   const site = c.get('site');
   const plan = (await listarReportes(c.env, site.id)).find((r) => r.tipo === 'plan');
   if (!plan) return c.json({ error: 'Este sitio todavía no tiene plan' }, 404);
   const articulos = (await articulosDelPlan(c.env, site.id, plan.id)) ?? [];
   const siguiente = await siguienteArticulo(c.env, site.id, plan.id);
-  return c.json({ reporte_id: plan.id, titulo: plan.titulo, fecha: plan.fecha, siguiente, articulos });
+  const [publica_sin_aprobar, por_actualizar] = await Promise.all([publicaSinAprobar(c.env, site.id), porActualizar(c.env, site.id)]);
+  return c.json({ reporte_id: plan.id, titulo: plan.titulo, fecha: plan.fecha, publica_sin_aprobar, por_actualizar, siguiente, articulos });
 });
 app.get('/api/v1/seo/reportes/:rid/articulos', async (c) => {
   try {
@@ -951,7 +952,7 @@ app.post('/api/sites/:id/flujos/:fid/correr', requireAdmin, async (c) => {
     return c.json({ error: (e as Error).message }, 400);
   }
 });
-app.get('/api/sites/:id/seo/por-aprobar', async (c) => c.json(await porAprobar(c.env, c.get('site').id)));
+app.get('/api/sites/:id/seo/por-aprobar', async (c) => c.json(await porAprobar(c.env, c.get('site').id, true)));
 app.get('/api/sites/:id/seo/reportes/:rid/articulos/:n/imagenes/:nombre', async (c) => {
   const img = await leerImagen(c.env, c.get('site').id, c.req.param('rid') ?? '', Number(c.req.param('n')), c.req.param('nombre') ?? '');
   return img ? new Response(img.bytes, { headers: { 'Content-Type': img.tipo, 'Cache-Control': 'private, max-age=300' } }) : c.json({ error: 'No existe esa imagen' }, 404);

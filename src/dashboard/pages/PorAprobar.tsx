@@ -19,6 +19,7 @@ interface Item {
   quien: string | null;
   actualizado: number | null;
   tiene_contenido: boolean;
+  tras_publicar?: 'pendiente' | 'actualizar' | null;
 }
 interface Articulo extends Item {
   contenido: string | null;
@@ -92,8 +93,13 @@ const ETIQUETA: Partial<Record<Estado, [string, string]>> = {
 const cuando = (ms: number | null) =>
   ms ? new Date(ms).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 
-function Chip({ e }: { e: Estado }) {
-  const [t, c] = ETIQUETA[e] ?? ['Por escribir', 'bg-stone-100 text-stone-600'];
+const TRAS: Record<'pendiente' | 'actualizar', [string, string]> = {
+  pendiente: ['Publicado, sin revisar', 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'],
+  actualizar: ['Corregido, falta subirlo', 'bg-sky-50 text-sky-700'],
+};
+
+function Chip({ e, tras }: { e: Estado; tras?: 'pendiente' | 'actualizar' | null }) {
+  const [t, c] = (tras && TRAS[tras]) ?? ETIQUETA[e] ?? ['Por escribir', 'bg-stone-100 text-stone-600'];
   return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${c}`}>{t}</span>;
 }
 
@@ -109,8 +115,11 @@ export function PorAprobar({ siteId, reporteId, n }: { siteId: string; reporteId
 
 function Lista({ siteId }: { siteId: string }) {
   const { data, error } = useApi<Item[]>(`/api/sites/${siteId}/seo/por-aprobar`);
+  const { data: sites } = useApi<Site[]>('/api/sites');
+  const porFecha = !!sites?.find((s) => s.id === siteId)?.publica_sin_aprobar;
   const esperan = data?.filter((a) => a.estado === 'borrador') ?? [];
-  const resto = data?.filter((a) => a.estado !== 'borrador') ?? [];
+  const salieron = data?.filter((a) => a.tras_publicar === 'pendiente') ?? [];
+  const resto = data?.filter((a) => a.estado !== 'borrador' && a.tras_publicar !== 'pendiente') ?? [];
   const fila = (a: Item) => (
     <button
       key={`${a.reporte_id}-${a.n}`}
@@ -126,14 +135,14 @@ function Lista({ siteId }: { siteId: string }) {
           {cuando(a.actualizado)}
         </span>
       </span>
-      <Chip e={a.estado} />
+      <Chip e={a.estado} tras={a.tras_publicar} />
     </button>
   );
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:py-12">
       <div>
         <h1 className="text-2xl font-semibold">Por aprobar</h1>
-        <p className="mt-1 text-sm text-stone-500">Lo que escribió el agente y espera tu sí. Ábrelo, léelo aquí, comenta y apruébalo o pide cambios. Nada se publica sin tu aprobación.</p>
+        <p className="mt-1 text-sm text-stone-500">Lo que escribió el agente y espera tu sí. Ábrelo, léelo aquí, comenta y apruébalo o pide cambios. {porFecha ? 'Cada artículo sale en su fecha con corrección automática, aunque nadie lo haya revisado. Lo que corrijas después se sube al sitio en la siguiente corrida.' : 'Nada se publica sin tu aprobación.'}</p>
       </div>
       {error && <div className="card p-6 text-sm text-red-600">{error}</div>}
       {!data && !error && <div className="card h-24 animate-pulse bg-stone-50" />}
@@ -141,6 +150,12 @@ function Lista({ siteId }: { siteId: string }) {
         <div className="card divide-y divide-stone-100">
           {esperan.map(fila)}
           {!esperan.length && <div className="p-8 text-center text-sm text-stone-500">Nada espera tu sí ahora. Cuando el agente escriba un artículo del plan, aparece aquí.</div>}
+        </div>
+      )}
+      {salieron.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-medium text-stone-500">Ya publicados, sin revisar</h2>
+          <div className="card divide-y divide-stone-100">{salieron.map(fila)}</div>
         </div>
       )}
       {resto.length > 0 && (
@@ -158,11 +173,15 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
   const { data: a, error, setData } = useApi<Articulo>(base);
   const esAdmin = useEsAdmin();
   const { data: sites } = useApi<Site[]>('/api/sites');
-  const dominio = sites?.find((s) => s.id === siteId)?.domain;
+  const sitio = sites?.find((s) => s.id === siteId);
+  const dominio = sitio?.domain;
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
   // Edit mode: the whole post (Markdown) and its social pieces + newsletter, to fix spelling fast.
   const [edicion, setEdicion] = useState<{ contenido: string; distribucion: Distribucion } | null>(null);
+  const publicado = a?.estado === 'publicado';
+  // Ya publicado, las piezas están en D100: aquí solo se corrige el texto.
+  const edPiezas = publicado ? null : edicion;
   const editar = () => {
     if (!a) return;
     setEdicion({ contenido: a.contenido ?? '', distribucion: a.distribucion ?? { piezas: [], newsletter: {} } });
@@ -172,7 +191,7 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
     if (!edicion) return;
     const dist = { ...edicion.distribucion, piezas: edicion.distribucion.piezas.filter((p) => p.texto.trim()) };
     const tieneDist = dist.piezas.length > 0 || Object.values(dist.newsletter ?? {}).some((v) => v.trim());
-    await marcar({ contenido: edicion.contenido, ...(tieneDist ? { distribucion: dist } : {}) });
+    await marcar({ contenido: edicion.contenido, ...(tieneDist && !publicado ? { distribucion: dist } : {}) });
     setEdicion(null);
   }
 
@@ -219,7 +238,7 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
         <>
           <header className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-sm text-stone-500">
-              <Chip e={a.estado} />
+              <Chip e={a.estado} tras={a.tras_publicar} />
               <span>
                 Artículo #{a.n} del plan{a.quien ? ` · ${a.quien}, ${cuando(a.actualizado)}` : ''}
               </span>
@@ -230,6 +249,39 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
             {a.busqueda && <p className="text-sm text-stone-500">Búsqueda: «{a.busqueda}»{a.herramienta ? ` · lleva a ${a.herramienta}` : ''}</p>}
           </header>
 
+          {esAdmin && publicado && (a.tras_publicar || !!sitio?.publica_sin_aprobar) && a.contenido && (
+            <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-sm backdrop-blur">
+              {edicion ? (
+                <>
+                  <button className="btn-dark" disabled={ocupado} onClick={guardar}>
+                    Guardar y subir al sitio
+                  </button>
+                  <button className="btn" disabled={ocupado} onClick={() => setEdicion(null)}>
+                    Cancelar
+                  </button>
+                </>
+              ) : (
+                <>
+                  {a.tras_publicar === 'pendiente' && (
+                    <button className="btn-dark" disabled={ocupado} onClick={() => marcar({ estado: 'publicado' })}>
+                      Ya lo revisé
+                    </button>
+                  )}
+                  <button className="btn" disabled={ocupado} onClick={editar}>
+                    Editar
+                  </button>
+                </>
+              )}
+              {a.url && (
+                <a className="btn" href={a.url} target="_blank" rel="noreferrer">
+                  Ver en el sitio
+                </a>
+              )}
+              <span className="w-full text-xs text-stone-500">
+                {a.tras_publicar === 'actualizar' ? 'Tu corrección se sube al sitio en la siguiente corrida.' : 'Ya está en el sitio. Lo que corrijas aquí se sube en la siguiente corrida. Las piezas de redes se corrigen en D100.'}
+              </span>
+            </div>
+          )}
           {esAdmin && (a.estado === 'borrador' || a.estado === 'cambios' || a.estado === 'aprobado') && (
             <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-sm backdrop-blur">
               {a.estado !== 'aprobado' && (
@@ -342,27 +394,27 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
             </section>
           )}
 
-          {(edicion || a.distribucion) && (
+          {(edPiezas || a.distribucion) && (
             <section className="space-y-3">
               <div>
                 <h2 className="font-semibold">Piezas para redes y newsletter</h2>
-                <p className="text-sm text-stone-500">Salen con el post cuando se publica. {edicion ? 'Corrígelas aquí y guarda.' : 'Para corregirlas, dale Editar.'}</p>
+                <p className="text-sm text-stone-500">{publicado ? 'Ya salieron hacia D100: ahí se corrigen y se aprueban.' : `Salen con el post cuando se publica. ${edPiezas ? 'Corrígelas aquí y guarda.' : 'Para corregirlas, dale Editar.'}`}</p>
               </div>
-              {(edicion ? edicion.distribucion.piezas : a.distribucion!.piezas).map((p, i) => (
+              {(edPiezas ? edPiezas.distribucion.piezas : a.distribucion!.piezas).map((p, i) => (
                 <div key={i} className="card space-y-2 p-4">
                   <div className="flex items-center justify-between text-xs text-stone-500">
                     <b className="text-stone-700">{PIEZA[p.tipo] ?? p.tipo}</b>
                     <span className={p.texto.length > 1200 || p.texto.length < 300 ? 'text-amber-700' : ''}>{p.texto.length} caracteres (300 a 1,200)</span>
                   </div>
-                  {edicion ? (
+                  {edPiezas ? (
                     <textarea
                       className="input min-h-[180px] w-full text-sm"
                       spellCheck
                       lang="es-MX"
                       value={p.texto}
                       onChange={(e) => {
-                        const piezas = edicion.distribucion.piezas.map((x, j) => (j === i ? { ...x, texto: e.target.value } : x));
-                        setEdicion({ ...edicion, distribucion: { ...edicion.distribucion, piezas } });
+                        const piezas = edPiezas.distribucion.piezas.map((x, j) => (j === i ? { ...x, texto: e.target.value } : x));
+                        setEdicion({ ...edPiezas, distribucion: { ...edPiezas.distribucion, piezas } });
                       }}
                     />
                   ) : (
@@ -370,29 +422,29 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
                   )}
                 </div>
               ))}
-              {edicion && edicion.distribucion.piezas.length === 0 && (
+              {edPiezas && edPiezas.distribucion.piezas.length === 0 && (
                 <button
                   className="btn"
                   onClick={() =>
-                    setEdicion({ ...edicion, distribucion: { ...edicion.distribucion, piezas: ['li', 'tip', 'pregunta'].map((tipo) => ({ tipo, texto: '' })) } })
+                    setEdicion({ ...edPiezas, distribucion: { ...edPiezas.distribucion, piezas: ['li', 'tip', 'pregunta'].map((tipo) => ({ tipo, texto: '' })) } })
                   }
                 >
                   Agregar las 3 piezas
                 </button>
               )}
-              {(edicion || a.distribucion?.newsletter) && (
+              {(edPiezas || a.distribucion?.newsletter) && (
                 <div className="card space-y-3 p-4">
                   <b className="text-xs text-stone-700">Newsletter (candidato; nunca se envía solo)</b>
                   {NEWSLETTER.map(([k, etiqueta, filas]) => {
-                    const valor = (edicion ? edicion.distribucion.newsletter : a.distribucion?.newsletter)?.[k] ?? '';
-                    if (!edicion && !valor) return null;
+                    const valor = (edPiezas ? edPiezas.distribucion.newsletter : a.distribucion?.newsletter)?.[k] ?? '';
+                    if (!edPiezas && !valor) return null;
                     return (
                       <label key={k} className="block space-y-1">
                         <span className="text-xs text-stone-500">
                           {etiqueta}
                           {k === 'asunto' && valor && <span className={valor.length > 40 ? ' text-red-600' : ''}> · {valor.length}</span>}
                         </span>
-                        {edicion ? (
+                        {edPiezas ? (
                           <textarea
                             className="input w-full text-sm"
                             rows={filas}
@@ -400,7 +452,7 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
                             lang="es-MX"
                             value={valor}
                             onChange={(e) =>
-                              setEdicion({ ...edicion, distribucion: { ...edicion.distribucion, newsletter: { ...(edicion.distribucion.newsletter ?? {}), [k]: e.target.value } } })
+                              setEdicion({ ...edPiezas, distribucion: { ...edPiezas.distribucion, newsletter: { ...(edPiezas.distribucion.newsletter ?? {}), [k]: e.target.value } } })
                             }
                           />
                         ) : (
@@ -411,7 +463,7 @@ function Detalle({ siteId, reporteId, n }: { siteId: string; reporteId: string; 
                   })}
                 </div>
               )}
-              {edicion && (
+              {edPiezas && (
                 <button className="btn-dark" disabled={ocupado} onClick={guardar}>
                   Guardar cambios
                 </button>
