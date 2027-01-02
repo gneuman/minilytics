@@ -64,6 +64,7 @@ These accept the same range/filter params the dashboard uses:
 |---|---|---|
 | `range` | `today`, `yesterday`, `24h`, `2d`, `7d`, `30d`, `90d`, `12mo`, `all` | Time window. Default: `7d`. |
 | `from` / `to` | `?from=1790575200000&to=1793110725925` | Custom range in epoch ms (overrides `range`). |
+| `posibles_bots` | `?posibles_bots=1` | Include the visits counted as likely bots (desktop, Singapore, 1 page, no goal; `src/worker/lib/bots-probables.ts`). Off by default: use it to inspect them, not to report. |
 | `filters` | `?filters={"channel":"Organic Search"}` | URL-encoded JSON; restricts to matching sessions. Keys: `channel`, `source`, `referrer_domain`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `ref`, `country`, `region`, `city`, `browser`, `os`, `device`, `entry_page`, `exit_page`, `hostname`, `page`, `goal`. |
 
 Money in responses is in **major currency units** (e.g. `29.99`, not `2999`) for the summary
@@ -123,7 +124,7 @@ Rows for one dimension, ranked by visitors. `limit` default 100, max 500.
 
 `dim` values: `source`, `channel`, `campaign`, `keyword`, `utm_source`, `utm_medium`, `utm_content`,
 `ref`, `country`, `region`, `city`, `browser`, `os`, `device`, `entry_page`, `exit_page`, `hostname`,
-`referrer`.
+`referrer`, `red` (network the visit came from, Cloudflare's `asOrganization`, recorded since 2026-12-26).
 
 ```bash
 curl "https://minilytics.gneuman.workers.dev/api/v1/read/breakdown?dim=entry_page&limit=20" \

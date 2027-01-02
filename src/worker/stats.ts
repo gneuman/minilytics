@@ -81,19 +81,21 @@ export interface Ctx {
   range: Range;
   filters: Filters;
   offset: number;
+  /** `?posibles_bots=1`: incluye las visitas que `sinBotsSql` deja fuera (para revisarlas, no para reportar). */
+  conBots?: boolean;
 }
 
 export function makeCtx(c: Context<AppEnv>): Ctx {
   const site = c.get('site');
   const q = c.req.query();
   const range = resolveRange(q, site.timezone, site.created_at);
-  return { db: c.env.DB, site, range, filters: parseFilters(q.filters), offset: tzOffset(site.timezone, range.to) };
+  return { db: c.env.DB, site, range, filters: parseFilters(q.filters), offset: tzOffset(site.timezone, range.to), conBots: q.posibles_bots === '1' };
 }
 
 function sessionsWhere(ctx: Ctx, from = ctx.range.from, to = ctx.range.to) {
   const f = filterSql(ctx.filters);
   return {
-    sql: `s.site_id = ? AND s.started_at >= ? AND s.started_at < ? AND ${sinBotsSql()}${f.sql}`,
+    sql: `s.site_id = ? AND s.started_at >= ? AND s.started_at < ?${ctx.conBots ? '' : ` AND ${sinBotsSql()}`}${f.sql}`,
     params: [ctx.site.id, from, to, ...f.params],
   };
 }
@@ -283,6 +285,8 @@ const SESSION_DIMS: Record<string, string> = {
   exit_page: 's.exit_page',
   hostname: 's.hostname',
   referrer: 's.referrer',
+  // Red de origen (cf.asOrganization), desde el 26-dic-2026. Para ver de qué red llegan los posibles bots.
+  red: 's.red',
 };
 
 export interface BreakdownRow {
