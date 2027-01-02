@@ -130,7 +130,7 @@ describe('AI traffic', () => {
 
 it('isDatacenter: redes de escáneres y proxies vistas el 2027-01-02', async () => {
   const { isDatacenter } = await import('../src/worker/lib/ua');
-  for (const r of ['Palo Alto Networks, Inc', 'Bird.com Inc.', 'HostRoyale Technologies Pvt Ltd', 'UAB code200', 'Packethub United States', 'IPNetZone', 'NetLab Global'])
+  for (const r of ['Palo Alto Networks, Inc', 'Bird.com Inc.', 'HostRoyale Technologies Pvt Ltd', 'UAB code200', 'Packethub United States', 'IPNetZone', 'NetLab Global', 'ACEVILLE PTE.LTD.'])
     expect(isDatacenter(r)).toBe(true);
   for (const r of ['Comcast Cable Communications, LLC', 'AT&T Enterprises, LLC', 'Verizon Business', 'RCN', 'Telmex'])
     expect(isDatacenter(r)).toBe(false);
